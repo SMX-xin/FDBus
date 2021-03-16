@@ -35,12 +35,12 @@ public:
 
     int32_t build()
     {
-        return mMessage.ByteSize();
+        return mMessage.ByteSizeLong();
     }
 
     int32_t bufferSize()
     {
-        return mMessage.ByteSize();
+        return mMessage.ByteSizeLong();
     }
 
     const uint8_t *buffer()

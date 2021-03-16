@@ -19,7 +19,6 @@
 #include <common_base/CBaseEndpoint.h>
 #include <common_base/CFdbSession.h>
 #include <utils/Log.h>
-#include <iostream>
 
 CFdbBaseContext::CFdbBaseContext(const char *worker_name)
     : CBaseWorker(worker_name)
@@ -53,7 +52,6 @@ CFdbBaseContext::~CFdbBaseContext()
 {
     if (!mEndpointContainer.getContainer().empty())
     {
-        std::cout << "CFdbBaseContext: Unable to destroy context since there are active endpoint!" << std::endl;
     }
 }
 
