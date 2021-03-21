@@ -48,7 +48,9 @@ CFdbSession *CClientSocket::connect()
     bool blocking_mode = (mSocket->getAddress().mType == FDB_SOCKET_IPC) ?
                           mOwner->enableIpcBlockingMode() : mOwner->enableTcpBlockingMode();
     do {
-        sock_imp = socket->connect(blocking_mode);
+        sock_imp = socket->connect(blocking_mode,
+                                   mOwner->getKeepAliveInterval(),
+                                   mOwner->getKeepAliveRetries());
         if (sock_imp)
         {
             break;

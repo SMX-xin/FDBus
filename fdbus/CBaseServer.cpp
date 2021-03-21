@@ -40,7 +40,9 @@ void CServerSocket::onInput()
     bool blocking_mode = (mSocket->getAddress().mType == FDB_SOCKET_IPC) ?
                           mOwner->enableIpcBlockingMode() : mOwner->enableTcpBlockingMode();
     auto socket = fdb_dynamic_cast_if_available<CServerSocketImp *>(mSocket);
-    auto sock_imp = socket->accept(blocking_mode);
+    auto sock_imp = socket->accept(blocking_mode,
+                                   mOwner->getKeepAliveInterval(),
+                                   mOwner->getKeepAliveRetries());
     if (sock_imp)
     {
         auto session = new CFdbSession(FDB_INVALID_ID, this, sock_imp);

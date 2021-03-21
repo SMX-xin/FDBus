@@ -30,6 +30,8 @@ CBaseEndpoint::CBaseEndpoint(const char *name, CBaseWorker *worker, CFdbBaseCont
     , mSnAllocator(1)
     , mEpid(FDB_INVALID_ID)
     , mEventRouter(this)
+    , mKeepAliveInterval(0)
+    , mKeepAliveRetries(0)
 {
     autoRemove(false);
     mContext = context ? context : FDB_CONTEXT;

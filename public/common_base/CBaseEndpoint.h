@@ -235,6 +235,22 @@ public:
     void deleteSession(FdbSessionId_t session_id);
     void deleteSession(CFdbSessionContainer *container);
 
+    void keepAlive(int32_t interval, int32_t retries)
+    {
+        mKeepAliveInterval = interval;
+        mKeepAliveRetries = retries;
+    }
+
+    int32_t getKeepAliveInterval() const
+    {
+        return mKeepAliveInterval;
+    }
+
+    int32_t getKeepAliveRetries() const
+    {
+        return mKeepAliveRetries;
+    }
+
 protected:
     std::string mNsName;
     CFdbToken::tTokenList mTokens;
@@ -280,6 +296,9 @@ private:
     FdbObjectId_t mSnAllocator;
     FdbEndpointId_t mEpid;
     CFdbEventRouter mEventRouter;
+
+    int32_t mKeepAliveInterval;
+    int32_t mKeepAliveRetries;
     
     CFdbSession *preferredPeer();
     void checkAutoRemove();
