@@ -379,6 +379,10 @@ public:
     bool sendLog(FdbMsgCode_t code, IFdbMsgBuilder &builder);
     bool sendLog(FdbMsgCode_t code, const uint8_t *buffer, int32_t size);
     static const int32_t mMaxTraceLogSize = 4096;
+    void appendLineEnd(bool append)
+    {
+        mAppendLineEnd = append;
+    }
 protected:
     void onBroadcast(CBaseJob::Ptr &msg_ref);
     void onOnline(FdbSessionId_t sid, bool is_first);
@@ -415,6 +419,8 @@ private:
 
     static const char *mLogHead;
     static const char *mBreakMark;
+
+    static bool mAppendLineEnd;
 
     bool checkLogEnabledByMessageType(EFdbMessageType type);
     bool checkHostEnabled(const CFdbParcelableArray<std::string> &host_tbl);

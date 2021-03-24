@@ -33,6 +33,8 @@
 
 using namespace std::placeholders;
 
+bool CLogProducer::mAppendLineEnd = false;
+
 const char *CLogProducer::mLogHead =
     "+==============================================================================+\n"
     "|                                 START LOGGING...                             |\n"
@@ -328,13 +330,15 @@ void CLogProducer::logFDBus(CFdbMessage *msg, const char *receiver_name, CBaseEn
                          << msg->objectId()
                          ;
 
+    uint8_t option = mAppendLineEnd ? FDB_LOG_APPEND_LINE_END : 0;
     if (!msg->mStringData.empty())
     {
-        builder.serializer() << true << msg->mStringData;
+        option |= FDB_LOG_IS_STRING;
+        builder.serializer() << option << msg->mStringData;
     }
     else
     {
-        builder.serializer() << false;
+        builder.serializer() << option;
         int32_t log_size = msg->getPayloadSize();
         if ((mRawDataClippingSize >= 0) && (mRawDataClippingSize < log_size))
         {
@@ -384,12 +388,14 @@ void CLogProducer::logTrace(EFdbLogLevel log_level, const char *tag, const char 
     sysdep_gettimestamp(date_buf, sizeof(date_buf), 1, 0);
     date_buf[63] = '\0';
     std::string date_str = date_buf;
+    uint8_t option = mAppendLineEnd ? FDB_LOG_APPEND_LINE_END : 0;
     CFdbRawMsgBuilder builder;
     builder.serializer() << (uint32_t)mPid
                          << tag
                          << (proxy ? proxy->hostName().c_str() : "Unknown")
                          << date_buf
                          << (uint8_t)log_level
+                         << option
                          << info;
 
     sendLog(NFdbBase::REQ_TRACE_LOG, builder);
@@ -407,6 +413,7 @@ void CLogProducer::printTrace(EFdbLogLevel log_level, const char *tag, const cha
     trace_info.mHostName = (proxy ? proxy->hostName().c_str() : "Unknown");
     trace_info.mTimeStamp = date_buf;
     trace_info.mLogLevel = log_level;
+    trace_info.mOptions = mAppendLineEnd ? FDB_LOG_APPEND_LINE_END : 0;
     trace_info.mData = info ? info : "\n";
     CLogPrinter::outputTraceLog(trace_info, std::cout);
 }
@@ -519,6 +526,15 @@ bool CLogProducer::sendLog(FdbMsgCode_t code, const uint8_t *buffer, int32_t siz
         }
         msg->setCallable(std::bind(&CLogProducer::callSendLog, this, _1));
         return context()->sendAsync(msg);
+    }
+}
+
+void fdbLogAppendLineEnd(fdb_bool_t append)
+{
+    CLogProducer *logger = FDB_CONTEXT->getLogger();
+    if (logger)
+    {
+        logger->appendLineEnd(!!append);
     }
 }
 

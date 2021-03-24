@@ -446,6 +446,7 @@ int main(int argc, char **argv)
 {
     /* start fdbus context thread */
     FDB_CONTEXT->start();
+    fdbLogAppendLineEnd(true);
     FDB_CONTEXT->registerNsWatchdogListener([](const tNsWatchdogList &dropped_list)
         {
             for (auto it = dropped_list.begin(); it != dropped_list.end(); ++it)

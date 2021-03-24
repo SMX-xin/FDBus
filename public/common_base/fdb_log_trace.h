@@ -17,10 +17,18 @@
 #ifndef __FDB_LOG_TRACE_H__
 #define __FDB_LOG_TRACE_H__
 
+#include <common_base/common_defs.h>
+
 #ifdef __cplusplus
 extern "C"
 {
 #endif
+/*
+ * fdb_true: append line-end at the end of each log
+ * fdb_false: do not append line-end; assuming line-end is already appended
+ */
+void fdbLogAppendLineEnd(fdb_bool_t append);
+
 void fdb_print_debug(const char *tag, ...);
 void fdb_print_info(const char *tag, ...);
 void fdb_print_warning(const char *tag, ...);

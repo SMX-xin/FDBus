@@ -20,6 +20,9 @@
 #include <iostream>
 #include <common_base/CFdbMessage.h>
 
+#define FDB_LOG_APPEND_LINE_END (1 << 0)
+#define FDB_LOG_IS_STRING       (1 << 1)
+
 class CFdbSimpleDeserializer;
 class CLogPrinter
 {
@@ -38,9 +41,9 @@ public:
         int32_t mPayloadSize;
         FdbMsgSn_t mMsgSn;
         FdbObjectId_t mObjId;
-        bool mIsString;
         const void *mData;
         int32_t mDataSize;
+        uint8_t mOptions;
     };
     struct TraceInfo
     {
@@ -49,6 +52,7 @@ public:
         std::string mHostName;
         std::string mTimeStamp;
         uint8_t mLogLevel;
+        uint8_t mOptions;
         const char *mData;
     };
     CLogPrinter();

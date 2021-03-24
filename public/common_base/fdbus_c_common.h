@@ -24,12 +24,6 @@ extern "C"
 {
 #endif
 
-/* For C that doesn't define 'boolean' type */
-#define fdb_false 0
-#define fdb_true (!fdb_false)
-
-typedef uint8_t fdb_bool_t;
-
 typedef struct fdb_subscribe_item_tag
 {
     FdbMsgCode_t event_code;

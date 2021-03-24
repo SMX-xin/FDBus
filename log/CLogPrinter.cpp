@@ -40,7 +40,7 @@ void CLogPrinter::outputFdbLog(LogInfo &log_info, std::ostream &output)
            << log_info.mTimeStamp << "+ {"
            << std::endl;
 
-    if (log_info.mIsString)
+    if (log_info.mOptions & FDB_LOG_IS_STRING)
     {
         if (log_info.mData)
         {
@@ -50,6 +50,10 @@ void CLogPrinter::outputFdbLog(LogInfo &log_info, std::ostream &output)
     else
     {
         output << "No log! Data size: " << log_info.mDataSize << std::endl << "}" << std::endl;
+    }
+    if (log_info.mOptions & FDB_LOG_APPEND_LINE_END)
+    {
+        output << std::endl;
     }
 }
 
@@ -68,8 +72,8 @@ void CLogPrinter::outputFdbLog(CFdbSimpleDeserializer &deserializer, CFdbMessage
                  >> info.mPayloadSize
                  >> info.mMsgSn
                  >> info.mObjId
-                 >> info.mIsString;
-    if (info.mIsString)
+                 >> info.mOptions;
+    if (info.mOptions & FDB_LOG_IS_STRING)
     {
         fdb_string_len_t str_len;
         deserializer >> str_len;
@@ -100,6 +104,10 @@ void CLogPrinter::outputTraceLog(TraceInfo &trace_info, std::ostream &output)
            << trace_info.mTag << "+" << trace_info.mPid << "@" << trace_info.mHostName << "+"
            << trace_info.mTimeStamp << "+ "
            << trace_info.mData;
+    if (trace_info.mOptions & FDB_LOG_APPEND_LINE_END)
+    {
+        output << std::endl;
+    }
 }
 
 void CLogPrinter::outputTraceLog(CFdbSimpleDeserializer &deserializer, CFdbMessage *trace_msg, std::ostream &output)
@@ -109,7 +117,8 @@ void CLogPrinter::outputTraceLog(CFdbSimpleDeserializer &deserializer, CFdbMessa
                  >> info.mTag
                  >> info.mHostName
                  >> info.mTimeStamp
-                 >> info.mLogLevel;
+                 >> info.mLogLevel
+                 >> info.mOptions;
     if (info.mLogLevel >= FDB_LL_MAX)
     {
         return;
