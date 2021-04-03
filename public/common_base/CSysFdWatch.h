@@ -24,22 +24,6 @@ class CFdEventLoop;
 class CSysFdWatch
 {
 private:
-    struct CInputDataChunk
-    {
-        uint8_t *mBuffer;
-        int32_t mSize;
-        int32_t mConsumed;
-        CInputDataChunk()
-            : mBuffer(0)
-            , mSize(0)
-            , mConsumed(0)
-        {}
-        CInputDataChunk(uint8_t *buffer, int32_t size, int32_t consumed = 0)
-            : mBuffer(buffer)
-            , mSize(size)
-            , mConsumed(consumed)
-        {}
-    };
     struct COutputDataChunk
     {
         uint8_t *mBuffer;
@@ -135,6 +119,18 @@ public:
     }
 
 protected:
+    static const int32_t mDefaultInputChunkZize = ((1 << 15) - 0xbad);
+    struct CInputDataChunk
+    {
+        uint8_t *mBuffer;
+        int32_t mSize;
+        int32_t mOffset;
+        int32_t mConsumed;
+        CInputDataChunk();
+        ~CInputDataChunk();
+        void checkBufferSize();
+    };
+    CInputDataChunk mInputChunk;
     /*-----------------------------------------------------------------------------
      * The virtual function should be implemented by subclass
      *---------------------------------------------------------------------------*/
@@ -177,7 +173,7 @@ protected:
         return revents;
     }
 
-    virtual void onInputReady(const uint8_t *data, int32_t size)
+    virtual void onInputReady()
     {}
 
     virtual int32_t writeStream(const uint8_t *data, int32_t size)
@@ -197,8 +193,6 @@ protected:
             delete[] buffer;
         }
     }
-
-    void submitInput(uint8_t *buffer, int32_t size, bool trigger_read);
 
     void submitOutput(const uint8_t *msg_buffer, int32_t msg_size,
                       const uint8_t *log_buffer, int32_t log_size);
@@ -227,7 +221,6 @@ private:
     bool mEnable;
     bool mFatalError;
     CFdEventLoop *mEventLoop;
-    CInputDataChunk mInputChunk;
     tOutputChunkList mOutputChunkList;
     int32_t mInputRecursiveDepth;
     

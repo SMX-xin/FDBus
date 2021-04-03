@@ -73,7 +73,51 @@ void CSysFdWatch::updateFlags(uint32_t mask, uint32_t value)
     }
 }
 
-CSysFdWatch::COutputDataChunk::COutputDataChunk(const uint8_t *msg_buffer, int32_t msg_size, int32_t consumed,
+CSysFdWatch::CInputDataChunk::CInputDataChunk()
+    : mBuffer(0)
+    , mSize(0)
+    , mOffset(0)
+    , mConsumed(0)
+{}
+
+CSysFdWatch::CInputDataChunk::~CInputDataChunk()
+{
+    if (mBuffer)
+    {
+        free(mBuffer);
+    }
+}
+
+void CSysFdWatch::CInputDataChunk::checkBufferSize()
+{
+    if (!mBuffer)
+    {
+        mSize = mDefaultInputChunkZize;
+        mBuffer = (uint8_t *)malloc(mSize);
+        mOffset = 0;
+        mConsumed = 0;
+    }
+    else if (!mConsumed)
+    {
+        mOffset = 0;
+    }
+    else if ((mOffset + mConsumed) >= (mSize - (mSize >> 4)))
+    {
+        if (mConsumed < (mSize >> 1))
+        {
+            memcpy(mBuffer, mBuffer + mOffset, mConsumed);
+            mOffset = 0;
+        }
+        else
+        {
+            mSize += mConsumed << 1;
+            mBuffer = (uint8_t*)realloc(mBuffer, mSize);
+        }
+    }
+}
+
+CSysFdWatch::COutputDataChunk::COutputDataChunk(const uint8_t *msg_buffer, int32_t msg_size,
+                                                int32_t consumed,
                                                 const uint8_t *log_buffer, int32_t log_size)
     : mSize(msg_size)
     , mConsumed(consumed)
@@ -104,47 +148,6 @@ CSysFdWatch::COutputDataChunk::~COutputDataChunk()
     {
         delete[] mBuffer;
     }
-}
-
-void CSysFdWatch::submitInput(uint8_t *buffer, int32_t size, bool trigger_read)
-{
-    if (!buffer || fatalError())
-    {
-        return;
-    }
-    if ((mInputRecursiveDepth > FDB_MAX_RECURSIVE_SIZE) || !trigger_read)
-    {
-        mInputChunk.mBuffer = buffer;
-        mInputChunk.mSize = size;
-        mInputChunk.mConsumed = 0;
-        return;
-    }
-
-    mInputRecursiveDepth++;
-    try
-    {
-        auto consumed = readStream(buffer, size);
-        if (consumed < 0)
-        {
-            fatalError(true);
-            onInputReady(buffer, consumed); // consumed < 0 means error happens
-        }
-        else if (consumed < size)
-        {
-            mInputChunk.mBuffer = buffer;
-            mInputChunk.mSize = size;
-            mInputChunk.mConsumed = consumed;
-        }
-        else
-        {
-            onInputReady(buffer, size);
-        }
-    }
-    catch (...)
-    {
-        LOG_E("CSysFdWatch: Exception received at line %d of file %s!\n", __LINE__, __FILE__);
-    }
-    mInputRecursiveDepth--;
 }
 
 void CSysFdWatch::submitOutput(const uint8_t *msg_buffer, int32_t msg_size,
@@ -189,21 +192,20 @@ void CSysFdWatch::processInput()
         return;
     }
 
-    auto buffer = mInputChunk.mBuffer + mInputChunk.mConsumed;
-    auto size = mInputChunk.mSize - mInputChunk.mConsumed;
-    auto consumed = readStream(buffer, size);
-    if (consumed < 0)
+    mInputChunk.checkBufferSize();
+
+    auto buffer = mInputChunk.mBuffer + mInputChunk.mOffset + mInputChunk.mConsumed;
+    auto size = mInputChunk.mSize - mInputChunk.mOffset - mInputChunk.mConsumed;
+    auto num_read = readStream(buffer, size);
+    if (num_read < 0)
     {
         fatalError(true);
-        onInputReady(mInputChunk.mBuffer, consumed); // consumed < size means error happens
+        onInputReady();
     }
-    else if (consumed < size)
+    else if (num_read > 0)
     {
-        mInputChunk.mConsumed += consumed;
-    }
-    else
-    {
-        onInputReady(mInputChunk.mBuffer, mInputChunk.mSize);
+        mInputChunk.mConsumed += num_read;
+        onInputReady();
     }
 }
 

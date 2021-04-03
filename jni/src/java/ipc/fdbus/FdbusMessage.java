@@ -77,7 +77,7 @@ public class FdbusMessage
     {
         initialize(0, sid, msg_code, null, payload, null, Fdbus.FDB_ST_OK);
     }
-    public FdbusMessage(long handle, int sid, int msg_code, byte[] payload)
+    public FdbusMessage(int sid, int msg_code, byte[] payload, long handle)
     {
         initialize(handle, sid, msg_code, null, payload, null, Fdbus.FDB_ST_OK);
     }
@@ -146,7 +146,8 @@ public class FdbusMessage
         boolean ret = fdb_reply(mNativeHandle,
                                 builder.toBuffer(),
                                 builder.toString());
-        destroy();
+        mNativeHandle = 0;
+
         return ret;
     }
 
@@ -173,7 +174,6 @@ public class FdbusMessage
                                     topic,
                                     builder.toBuffer(),
                                     builder.toString());
-        destroy();
         return ret;
     }
 
@@ -190,7 +190,7 @@ public class FdbusMessage
         return fdb_log_enabled(mNativeHandle);
     }
 
-    private void destroy()
+    public void destroy()
     {
         long handle = mNativeHandle;
         mNativeHandle = 0;

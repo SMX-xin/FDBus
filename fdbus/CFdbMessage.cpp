@@ -969,32 +969,34 @@ void CFdbMessage::sendStatus(CFdbSession *session, int32_t error_code, const cha
     }
 }
 
-bool CFdbMessage::needReply(CBaseJob::Ptr &msg_ref)
-{
-    return (needReply() && msg_ref.unique());
-}
-
 void CFdbMessage::autoReply(CFdbSession *session
                             , CBaseJob::Ptr &msg_ref
                             , int32_t error_code
                             , const char *description)
 {
     auto fdb_msg = castToMessage<CFdbMessage *>(msg_ref);
-    if (fdb_msg->needReply(msg_ref))
+    if (fdb_msg->needReply() && msg_ref.unique())
     {
         fdb_msg->sendStatus(session, error_code, description);
     }
 }
 
+void CFdbMessage::doAutoReply(CBaseJob::Ptr &msg_ref, int32_t error_code, const char *description)
+{
+    if (needReply())
+    {
+        setStatusMsg(error_code, description, FDB_MT_STATUS);
+        setCallable(std::bind(&CFdbMessage::dispatchMsg, this, _1));
+        mContext->sendAsync(msg_ref);
+    }
+}
+
 void CFdbMessage::autoReply(CBaseJob::Ptr &msg_ref, int32_t error_code, const char *description)
 {
-    auto fdb_msg = castToMessage<CFdbMessage *>(msg_ref);
-    if (fdb_msg->needReply(msg_ref))
+    if (msg_ref.unique())
     {
         auto fdb_msg = castToMessage<CFdbMessage *>(msg_ref);
-        fdb_msg->setStatusMsg(error_code, description, FDB_MT_STATUS);
-        fdb_msg->setCallable(std::bind(&CFdbMessage::dispatchMsg, fdb_msg, _1));
-        fdb_msg->mContext->sendAsync(msg_ref);
+        fdb_msg->doAutoReply(msg_ref, error_code, description);
     }
 }
 

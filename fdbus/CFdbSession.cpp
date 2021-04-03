@@ -46,7 +46,7 @@ CFdbSession::CFdbSession(FdbSessionId_t sid, CFdbSessionContainer *container, CS
 
     if (mContainer->owner()->enableAysncRead())
     {
-        submitInput(mPrefixBuffer, sizeof(mPrefixBuffer), false);
+        mInputChunk.checkBufferSize();
     }
 }
 
@@ -73,6 +73,11 @@ CFdbSession::~CFdbSession()
     descriptor(0);
 
     mContainer->callSessionDestroyHook(this);
+    if (mPayloadBuffer)
+    {
+        delete[] mPayloadBuffer;
+        mPayloadBuffer = 0;
+    }
 }
 
 bool CFdbSession::sendMessage(const uint8_t *buffer, int32_t size)
@@ -255,14 +260,9 @@ bool CFdbSession::receiveData(uint8_t *buf, int32_t size)
     return true;
 }
 
-void CFdbSession::parsePrefix(const uint8_t *data, int32_t size)
+void CFdbSession::parsePrefix(const uint8_t *data)
 {
-    if (size < 0)
-    {
-        return;
-    }
-    mPayloadBuffer = 0;
-    mMsgPrefix.deserialize(mPrefixBuffer);
+    mMsgPrefix.deserialize(data);
     int32_t data_size = mMsgPrefix.mTotalLength - CFdbMessage::mPrefixSize;
     if (data_size < 0)
     {
@@ -285,10 +285,13 @@ void CFdbSession::parsePrefix(const uint8_t *data, int32_t size)
     }
 }
 
-void CFdbSession::processPayload(const uint8_t *data, int32_t size)
+void CFdbSession::processPayload()
 {
+    const uint8_t *data = mPayloadBuffer + CFdbMessage::mPrefixSize;
+    int32_t size = mMsgPrefix.mTotalLength - CFdbMessage::mPrefixSize;
     if (size < 0)
     {
+        fatalError(true);
         if (mPayloadBuffer)
         {
             delete[] mPayloadBuffer;
@@ -302,12 +305,12 @@ void CFdbSession::processPayload(const uint8_t *data, int32_t size)
     if (!parser.parse(data, mMsgPrefix.mHeadLength))
     {
         LOG_E("CFdbSession: Session %d: Unable to deserialize message head!\n", mSid);
+        fatalError(true);
         if (mPayloadBuffer)
         {
             delete[] mPayloadBuffer;
             mPayloadBuffer = 0;
         }
-        fatalError(true);
         return;
     }
 
@@ -346,13 +349,15 @@ void CFdbSession::processPayload(const uint8_t *data, int32_t size)
             break;
         default:
             LOG_E("CFdbSession: Message %d: Unknown type!\n", (int32_t)head.serial_number());
-            delete[] mPayloadBuffer;
-            mPayloadBuffer = 0;
             fatalError(true);
             break;
     }
 
-    mPayloadBuffer = 0;
+    if (mPayloadBuffer)
+    {
+        delete[] mPayloadBuffer;
+        mPayloadBuffer = 0;
+    }
 }
 
 int32_t CFdbSession::writeStream(const uint8_t *data, int32_t size)
@@ -365,40 +370,72 @@ int32_t CFdbSession::readStream(uint8_t *data, int32_t size)
     return mSocket->recv(data, size);
 }
 
-void CFdbSession::onInputReady(const uint8_t *data, int32_t size)
+void CFdbSession::onInputReady()
 {
-    if (data == mPrefixBuffer)
+    while (1)
     {
-        parsePrefix(data, size);
+        if (fatalError())
+        {
+            if (mPayloadBuffer)
+            {
+                delete[] mPayloadBuffer;
+                mPayloadBuffer = 0;
+            }
+            break;
+        }
         if (mPayloadBuffer)
         {
-            submitInput(mPayloadBuffer + CFdbMessage::mPrefixSize,
-                        mMsgPrefix.mTotalLength - CFdbMessage::mPrefixSize, true);
+            if (mInputChunk.mConsumed < (int32_t)mMsgPrefix.mTotalLength)
+            {
+                break;
+            }
+            memcpy(mPayloadBuffer, mInputChunk.mBuffer + mInputChunk.mOffset,
+                   mMsgPrefix.mTotalLength);
+            mInputChunk.mOffset += mMsgPrefix.mTotalLength;
+            mInputChunk.mConsumed -= mMsgPrefix.mTotalLength;
+            processPayload();
         }
-    }
-    else
-    {
-        processPayload(data, size);
-        submitInput(mPrefixBuffer, sizeof(mPrefixBuffer), true);
+        else
+        {
+            if (mInputChunk.mConsumed < CFdbMessage::mPrefixSize)
+            {
+                break;
+            }
+            parsePrefix(mInputChunk.mBuffer + mInputChunk.mOffset);
+        }
     }
 }
 
 void CFdbSession::onInput()
 {
-    if (receiveData(mPrefixBuffer, sizeof(mPrefixBuffer)))
-    {
-        parsePrefix(mPrefixBuffer, sizeof(mPrefixBuffer));
-    }
     if (fatalError())
     {
         return;
     }
-
+    uint8_t prefix_buffer[CFdbMessage::mPrefixSize];
+    if (receiveData(prefix_buffer, sizeof(prefix_buffer)))
+    {
+        parsePrefix(prefix_buffer);
+    }
+    if (fatalError())
+    {
+        if (mPayloadBuffer)
+        {
+            delete[] mPayloadBuffer;
+            mPayloadBuffer = 0;
+        }
+        return;
+    }
     if (receiveData(mPayloadBuffer + CFdbMessage::mPrefixSize,
                      mMsgPrefix.mTotalLength - CFdbMessage::mPrefixSize))
     {
-        processPayload(mPayloadBuffer + CFdbMessage::mPrefixSize,
-                       mMsgPrefix.mTotalLength - CFdbMessage::mPrefixSize);
+        processPayload();
+    }
+
+    if (mPayloadBuffer)
+    {
+        delete[] mPayloadBuffer;
+        mPayloadBuffer = 0;
     }
 }
 
@@ -508,6 +545,7 @@ void CFdbSession::doResponse(NFdbBase::CFdbMessageHeader &head)
             msg->update(head, mMsgPrefix);
             msg->decodeDebugInfo(head);
             msg->replaceBuffer(mPayloadBuffer, head.payload_size(), mMsgPrefix.mHeadLength);
+            mPayloadBuffer = 0;
             if (!msg->sync())
             {
                 switch (head.type())
@@ -544,10 +582,6 @@ void CFdbSession::doResponse(NFdbBase::CFdbMessageHeader &head)
                     break;
                 }
             }
-        }
-        else
-        {
-            delete[] mPayloadBuffer;
         }
 
         msg_ref->terminate(msg_ref);

@@ -36,6 +36,8 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusMessage_fdb_1reply
     if (!msg)
     {
         FDB_LOG_E("Java_FdbusMessage_fdb_1reply: msg pointer is corrupted!\n");
+        msg_ref->reset();
+        delete msg_ref;
         return false;
     }
 
@@ -62,6 +64,9 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusMessage_fdb_1reply
     {
         env->ReleaseByteArrayElements(pb_data, c_array, 0);
     }
+
+    msg_ref->reset();
+    delete msg_ref;
     
     return ret;
 }
@@ -121,7 +126,7 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusMessage_fdb_1broadcast
     {
         env->ReleaseStringUTFChars(filter, c_filter);
     }
-    
+
     return ret;
 }
 
@@ -134,7 +139,14 @@ JNIEXPORT void JNICALL Java_ipc_fdbus_FdbusMessage_fdb_1destroy
     {
         return;
     }
-    CFdbMessage::autoReply(*msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
+
+    auto msg = castToMessage<CFdbMessage *>(*msg_ref);
+    // why 2? because msg_ref holds another ref count
+    if (msg->needReply() && (msg_ref->use_count() <= 2))
+    {
+        msg->doAutoReply(*msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
+    }
+
     msg_ref->reset();
     delete msg_ref;
 }

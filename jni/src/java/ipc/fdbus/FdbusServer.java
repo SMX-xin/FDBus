@@ -240,7 +240,7 @@ public class FdbusServer
     {
         if (mFdbusListener != null)
         {
-            FdbusMessage msg = new FdbusMessage(msg_handle, sid, msg_code, payload);
+            FdbusMessage msg = new FdbusMessage(sid, msg_code, payload, msg_handle);
             try {
                 mFdbusListener.onInvoke(msg);
             } catch (Exception e) {
@@ -253,12 +253,13 @@ public class FdbusServer
     {
         if (mFdbusListener != null)
         {
-            FdbusMessage msg = new FdbusMessage(msg_handle, sid, 0, null);
+            FdbusMessage msg = new FdbusMessage(sid, 0, null, msg_handle);
             try {
                 mFdbusListener.onSubscribe(msg, sub_list);
             } catch (Exception e) {
                 System.out.println(e);
             }
+            msg.destroy();
         }
     }
 }

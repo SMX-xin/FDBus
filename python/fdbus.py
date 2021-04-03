@@ -651,7 +651,7 @@ class FdbusReplyHandle():
                                    msg_data,
                                    data_size,
                                    castToChar(log_data))
-        self.destroy()
+        self.reply_handle = None
     
     """
     public method
@@ -792,11 +792,12 @@ class FdbusServer(object):
                 items.append({'event_code': c_items[i].event_code,
                               'topic' : str(c_items[i].topic)})
 
+            handle = FdbusReplyHandle(reply_handle)
             try:
-                self.onSubscribe(items,
-                                 FdbusReplyHandle(reply_handle))
+                self.onSubscribe(items, handle)
             except Exception as e:
                 print('Except in onSubscribe: ', e)
+            handle.destroy();
         return fdb_server_subscribe_fn_t(callOnSubscribe)
 
     # public method

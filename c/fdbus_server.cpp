@@ -100,7 +100,7 @@ void CCServer::onInvoke(CBaseJob::Ptr &msg_ref)
     auto fdb_msg = castToMessage<CFdbMessage *>(msg_ref);
     if (fdb_msg)
     {
-        auto reply_handle = new CBaseJob::Ptr(msg_ref);
+        CBaseJob::Ptr *reply_handle = fdb_msg->needReply() ? new CBaseJob::Ptr(msg_ref) : 0;
         mServer->handles->on_invoke_func(mServer,
                                 fdb_msg->session(),
                                 fdb_msg->code(),
@@ -249,11 +249,16 @@ fdb_bool_t fdb_message_reply(void *reply_handle,
 
     auto msg_ref = (CBaseJob::Ptr *)reply_handle;
     auto msg = castToMessage<CFdbMessage *>(*msg_ref);
+    fdb_bool_t ret = fdb_false;
     if (msg)
     {
-        return msg->reply(*msg_ref, msg_data, data_size, log_data);
-    }
-    return fdb_false;
+        ret = msg->reply(*msg_ref, msg_data, data_size, log_data);
+    } 
+
+    msg_ref->reset();
+    delete msg_ref;
+
+    return ret;
 }
 
 fdb_bool_t fdb_message_broadcast(void *reply_handle,
@@ -270,11 +275,13 @@ fdb_bool_t fdb_message_broadcast(void *reply_handle,
 
     auto msg_ref = (CBaseJob::Ptr *)reply_handle;
     auto msg = castToMessage<CFdbMessage *>(*msg_ref);
+    fdb_bool_t ret = fdb_false;
     if (msg)
     {
-        return msg->broadcast(msg_code, msg_data, data_size, topic, log_data);
+        ret = msg->broadcast(msg_code, msg_data, data_size, topic, log_data);
     }
-    return fdb_false;
+
+    return ret;
 }
 
 void fdb_message_destroy(void *reply_handle)
@@ -283,10 +290,19 @@ void fdb_message_destroy(void *reply_handle)
     {
         return;
     }
+
     auto msg_ref = (CBaseJob::Ptr *)reply_handle;
+    auto msg = castToMessage<CFdbMessage *>(*msg_ref);
+    // why 2? because msg_ref holds another ref count
+    if (msg->needReply() && (msg_ref->use_count() <= 2))
+    {
+        msg->doAutoReply(*msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
+    }
     msg_ref->reset();
+
     delete msg_ref;
 }
+
 void fdb_server_enable_event_cache(fdb_server_t *handle, fdb_bool_t enable)
 {
     if (!handle || !handle->native_handle)

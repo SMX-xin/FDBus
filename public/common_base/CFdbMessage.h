@@ -548,12 +548,12 @@ public:
     static bool feedDog(CBaseJob::Ptr &msg_ref);
     static bool kickDog(CBaseJob::Ptr &msg_ref, CBaseWorker *worker, tCallableFn fn);
 
-    bool needReply(CBaseJob::Ptr &msg_ref);
     bool needReply()
     {
         return (mFlag & (MSG_FLAG_REPLIED | MSG_FLAG_NOREPLY_EXPECTED)) == 0;
     }
     static void autoReply(CBaseJob::Ptr &msg_ref, int32_t error_code, const char *description = 0);
+    void doAutoReply(CBaseJob::Ptr &msg_ref, int32_t error_code, const char *description);
     void callPostProcessing(Ptr &msg_ref)
     {
         if (mCallable.mPostFunc)

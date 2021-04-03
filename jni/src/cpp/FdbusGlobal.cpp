@@ -222,7 +222,7 @@ void CGlobalParam::callAction(jobject callback, CBaseJob::Ptr &msg_ref, ECallbak
             goto _release;
         }
         jmethodID constructor;
-        constructor = env->GetMethodID(CFdbusMessageParam::mClass, "<init>", "(JII[B)V");
+        constructor = env->GetMethodID(CFdbusMessageParam::mClass, "<init>", "(II[BJ)V");
         if (!constructor)
         {
             FDB_LOG_E("CGlobalParam::callAction: unable to get constructor.\n");
@@ -233,10 +233,10 @@ void CGlobalParam::callAction(jobject callback, CBaseJob::Ptr &msg_ref, ECallbak
         msg_handle = msg->needReply() ? new CBaseJob::Ptr(msg_ref) : 0;
         jmsg = env->NewObject(CFdbusMessageParam::mClass,
                               constructor,
-                              msg_handle,
                               msg->session(),
                               msg->code(),
-                              createRawPayloadBuffer(env, msg));
+                              createRawPayloadBuffer(env, msg),
+                              msg_handle);
         if (!jmsg)
         {
             delete msg_handle;

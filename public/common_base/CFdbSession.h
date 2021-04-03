@@ -113,13 +113,15 @@ public:
     }
     uint8_t *payloadBuffer()
     {
-        return mPayloadBuffer;
+        auto buffer = mPayloadBuffer;
+        mPayloadBuffer = 0;
+        return buffer;
     }
 protected:
     void onInput();
     void onError();
     void onHup();
-    void onInputReady(const uint8_t *data, int32_t size);
+    void onInputReady();
     int32_t writeStream(const uint8_t *data, int32_t size);
     int32_t readStream(uint8_t *data, int32_t size);
 private:
@@ -131,8 +133,8 @@ private:
     void doSubscribeReq(NFdbBase::CFdbMessageHeader &head, bool subscribe);
     void doUpdate(NFdbBase::CFdbMessageHeader &head);
     bool receiveData(uint8_t *buf, int32_t size);
-    void parsePrefix(const uint8_t *data, int32_t size);
-    void processPayload(const uint8_t *data, int32_t size);
+    void parsePrefix(const uint8_t *data);
+    void processPayload();
 
     PendingMsgTable_t mPendingMsgTable;
     FdbSessionId_t mSid;
@@ -145,7 +147,6 @@ private:
     CFdbSocketAddr mUDPAddr;
     CBASE_tProcId mPid;
     uint8_t *mPayloadBuffer;
-    uint8_t mPrefixBuffer[CFdbMessage::mPrefixSize];
     CFdbMsgPrefix mMsgPrefix;
 };
 
