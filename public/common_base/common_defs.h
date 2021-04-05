@@ -142,7 +142,8 @@ enum EFdbQOS
     // reliable connection like TCP, UDS
     FDB_QOS_RELIABLE,
     // unreliable connection like UDP
-    FDB_QOS_BEST_EFFORTS
+    FDB_QOS_BEST_EFFORTS,
+    FDB_QOS_INVALID,
 };
 
 #define FDB_EVENT_GROUP_SHIFT 24
