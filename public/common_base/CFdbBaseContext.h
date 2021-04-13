@@ -32,7 +32,7 @@ public:
     CFdbBaseContext(const char *worker_name = "FDBusContext");
     virtual ~CFdbBaseContext();
     bool start(uint32_t flag = FDB_WORKER_ENABLE_FD_LOOP);
-    bool init();
+    bool init(uint32_t flag = FDB_WORKER_DEFAULT);
 
     CBaseEndpoint *getEndpoint(FdbEndpointId_t server_id);
     FdbEndpointId_t registerEndpoint(CBaseEndpoint *endpoint);

@@ -548,36 +548,37 @@ CBaseWorker::~CBaseWorker()
 
 bool CBaseWorker::init(uint32_t flag)
 {
-    if (!mEventLoop)
+    if (mEventLoop)
     {
+        return true;
+    }
+
+    {
+        std::lock_guard<std::mutex> _l(mMutex);
+        if (mEventLoop)
         {
-            std::lock_guard<std::mutex> _l(mMutex);
-            if (mEventLoop)
-            {
-                return true;
-            }
-            if (flag & FDB_WORKER_ENABLE_FD_LOOP)
-            {
-                mEventLoop = new CFdEventLoop();
-            }
-            else
-            {
-                mEventLoop = new CThreadEventLoop();
-            }
+            return true;
         }
-        mNormalJobQueue.eventLoop(mEventLoop);
-        mUrgentJobQueue.eventLoop(mEventLoop);
-        if (mEventLoop->init(this))
+        if (flag & FDB_WORKER_ENABLE_FD_LOOP)
         {
-            return asyncReady();
+            mEventLoop = new CFdEventLoop();
         }
         else
         {
-            LOG_E("CBaseWorker: fail to initialize event loop!\n");
-            return false;
+            mEventLoop = new CThreadEventLoop();
         }
     }
-    return true;
+    mNormalJobQueue.eventLoop(mEventLoop);
+    mUrgentJobQueue.eventLoop(mEventLoop);
+    if (mEventLoop->init(this))
+    {
+        return asyncReady();
+    }
+    else
+    {
+        LOG_E("CBaseWorker: fail to initialize event loop!\n");
+        return false;
+    }
 }
 
 bool CBaseWorker::start(uint32_t flag)

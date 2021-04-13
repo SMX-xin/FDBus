@@ -55,6 +55,20 @@ struct CFdbSocketConnInfo
 class CBaseSocket
 {
 public:
+    struct CSocketParams
+    {
+        bool mBlockMode;
+        int32_t mKeepAliveInterval;
+        int32_t mKeepAliveRetry;
+        void *mSSLContext;
+        CSocketParams(bool block_mode, int32_t ka_interval, int32_t ka_retry, void *ssl_ctx)
+            : mBlockMode(block_mode)
+            , mKeepAliveInterval(ka_interval)
+            , mKeepAliveRetry(ka_retry)
+            , mSSLContext(ssl_ctx)
+        {
+        }
+    };
     CBaseSocket()
     {
         mCred.pid = UINT32_MAX;
@@ -114,19 +128,23 @@ public:
     {
     }
 
-    virtual int32_t send(const uint8_t *data, int32_t size)
+    virtual int32_t send(const uint8_t *data, int32_t size, bool secure)
     {
         return -1;
     }
 
-    virtual int32_t send(const uint8_t *data, int32_t size, const CFdbSocketAddr &dest_addr)
+    virtual int32_t send(const uint8_t *data, int32_t size, const CFdbSocketAddr &dest_addr, bool secure)
     {
         return -1;
     }
 
-    virtual int32_t recv(uint8_t *data, int32_t size)
+    virtual int32_t recv(uint8_t *data, int32_t size, bool secure)
     {
         return -1;
+    }
+    virtual bool createSSL(void *ctx, bool server)
+    {
+        return false;
     }
 };
 
@@ -143,7 +161,7 @@ public:
     {
     }
 
-    virtual CSocketImp *connect(bool block = false, int32_t ka_interval = 0, int32_t ka_retries = 0)
+    virtual CSocketImp *connect(const CSocketParams &params)
     {
         return 0;
     }
@@ -167,7 +185,7 @@ public:
         return false;
     }
 
-    virtual CSocketImp *accept(bool block = false, int32_t ka_interval = 0, int32_t ka_retries = 0)
+    virtual CSocketImp *accept(const CSocketParams &params)
     {
         return 0;
     }

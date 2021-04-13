@@ -250,10 +250,12 @@ public:
     {
         return mKeepAliveRetries;
     }
+    bool createSSL(const char *public_key, const char *private_key, const char *root_ca = 0);
 
 protected:
     std::string mNsName;
     CFdbToken::tTokenList mTokens;
+    CFdbBaseContext *mContext;
 
     void deleteSocket(FdbSocketId_t skid = FDB_INVALID_ID);
     void addSocket(CFdbSessionContainer *container);
@@ -285,7 +287,10 @@ protected:
         }
     }
     void onPublish(CBaseJob :: Ptr &msg_ref);
-    CFdbBaseContext *mContext;
+    void *getSSLContext() const
+    {
+        return mSSLContext;
+    }
 private:
     typedef CEntityContainer<FdbSessionId_t, CFdbSession *> tSessionContainer;
     tSessionContainer mSessionContainer;
@@ -299,6 +304,10 @@ private:
 
     int32_t mKeepAliveInterval;
     int32_t mKeepAliveRetries;
+    std::string mRootCA;
+    std::string mPublicKey;
+    std::string mPrivateKey;
+    void *mSSLContext;
     
     CFdbSession *preferredPeer();
     void checkAutoRemove();
@@ -339,6 +348,7 @@ private:
     friend class CFdbEventRouter;
     friend class CFdbBaseObject;
     friend class CServerSocket;
+    friend class CClientSocket;
     friend class CRegisterJob;
     friend class CDestroyJob;
     friend class CLogProducer;

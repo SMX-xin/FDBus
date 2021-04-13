@@ -96,7 +96,7 @@ private:
     CFdbMessageHandle<CNameServer> mMsgHdl;
     CFdbSubscribeHandle<CNameServer> mSubscribeHdl;
 
-#ifdef __WIN32__
+#if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
     CTCPAddressAllocator mLocalAllocator; // local host address(lo) allocator
 #else
     CIPCAddressAllocator mIPCAllocator; // UDS address allocator

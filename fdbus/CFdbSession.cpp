@@ -92,7 +92,7 @@ bool CFdbSession::sendMessage(const uint8_t *buffer, int32_t size)
     mRecursiveDepth++;
     while (1)
     {
-        cnt = mSocket->send((uint8_t *)buffer, size);
+        cnt = mSocket->send((uint8_t *)buffer, size, false);
         if (cnt < 0)
         {
             break;
@@ -228,7 +228,7 @@ bool CFdbSession::receiveData(uint8_t *buf, int32_t size)
     int32_t retries = FDB_RECV_RETRIES;
     while (1)
     {
-        cnt = mSocket->recv(buf, size);
+        cnt = mSocket->recv(buf, size, false);
         if (cnt < 0)
         {
             break;
@@ -362,12 +362,12 @@ void CFdbSession::processPayload()
 
 int32_t CFdbSession::writeStream(const uint8_t *data, int32_t size)
 {
-    return mSocket->send((uint8_t *)data, size);
+    return mSocket->send((uint8_t *)data, size, false);
 }
 
 int32_t CFdbSession::readStream(uint8_t *data, int32_t size)
 {
-    return mSocket->recv(data, size);
+    return mSocket->recv(data, size, false);
 }
 
 void CFdbSession::onInputReady()

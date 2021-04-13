@@ -16,9 +16,18 @@
 
 #include "CLinuxSocket.h"
 #include <common_base/CBaseSocketFactory.h>
+#include <common_base/CBaseSysDep.h>
+#ifdef CONFIG_SSL
+#include <openssl/ssl.h>
+#include <openssl/err.h>
+#endif
+
+#define FDB_SSL_CONNECT_RETRY_NR    128
+#define FDB_SSL_CONNECT_RETRY_INTERVAL 50
 
 CTCPTransportSocket::CTCPTransportSocket(sckt::TCPSocket *imp, EFdbSocketType type)
     : mSocketImp(imp)
+    , mSSL(0)
 {
     mCred.pid = imp->pid;
     mCred.gid = imp->gid;
@@ -39,16 +48,29 @@ CTCPTransportSocket::~CTCPTransportSocket()
     {
         delete mSocketImp;
     }
+#ifdef CONFIG_SSL
+    if (mSSL)
+    {
+        SSL_free((SSL *)mSSL);
+    }
+#endif
 }
 
-int32_t CTCPTransportSocket::send(const uint8_t *data, int32_t size)
+int32_t CTCPTransportSocket::send(const uint8_t *data, int32_t size, bool secure)
 {
     int32_t ret = -1;
     if (mSocketImp)
     {
         try
         {
-            ret = mSocketImp->Send(data, size);
+            if (secure)
+            {
+                ret = sslSend(data, size);
+            }
+            else
+            {
+                ret = mSocketImp->Send(data, size);
+            }
         }
         catch(...)
         {
@@ -58,14 +80,21 @@ int32_t CTCPTransportSocket::send(const uint8_t *data, int32_t size)
     return ret;
 }
 
-int32_t CTCPTransportSocket::recv(uint8_t *data, int32_t size)
+int32_t CTCPTransportSocket::recv(uint8_t *data, int32_t size, bool secure)
 {
     int32_t ret = -1;
     if (mSocketImp)
     {
         try
         {
-            ret = mSocketImp->Recv(data, size);
+            if (secure)
+            {
+                ret = sslRecv(data, size);
+            }
+            else
+            {
+                ret = mSocketImp->Recv(data, size);
+            }
         }
         catch(...)
         {
@@ -84,6 +113,173 @@ int CTCPTransportSocket::getFd()
     return -1;
 }
 
+#ifdef CONFIG_SSL
+enum ESSLStatus
+{
+    SSL_ST_COMPLETE,
+    SSL_ST_CONTINUE,
+    SSL_ST_ERROR
+};
+
+static ESSLStatus check_ssl_status(SSL *ssl, int32_t ret)
+{
+    ESSLStatus status;
+    switch(SSL_get_error(ssl, ret))
+    {
+        case SSL_ERROR_NONE:
+            // do our stuff with buffer_array here
+            status = SSL_ST_COMPLETE;
+        break;
+
+        case SSL_ERROR_WANT_READ:
+            // the operation did not complete, block the read
+            // fall through
+        case SSL_ERROR_WANT_WRITE:
+            // the operation did not complete
+            status = SSL_ST_CONTINUE;
+        break;
+        default:
+            // some other error, clean up
+            status = SSL_ST_ERROR;
+        break;
+    }
+
+    return status;
+}
+
+void CTCPTransportSocket::showCerts()
+{
+    X509 * cert;
+    char * line;
+    cert = SSL_get_peer_certificate((SSL *)mSSL);
+    if (cert != NULL)
+    {
+        printf("CA Info:\n");
+        line = X509_NAME_oneline(X509_get_subject_name(cert), 0, 0);
+        printf("CA Name: %s\n", line);
+        free(line);
+        line = X509_NAME_oneline(X509_get_issuer_name(cert), 0, 0);
+        printf("Issuer: %s\n", line);
+        free(line);
+        X509_free(cert);
+    }
+}
+
+bool CTCPTransportSocket::createSSL(void *ctx, bool server)
+{
+    if (!ctx)
+    {
+        return false;
+    }
+    auto ssl = SSL_new((SSL_CTX *)ctx);
+    if (ssl)
+    {
+        SSL_set_fd(ssl, mSocketImp->getNativeSocket());
+        int32_t retries = FDB_SSL_CONNECT_RETRY_NR;
+        ESSLStatus status;
+        while (1)
+        {
+            int32_t ret;
+            if (server)
+            {
+                ret = SSL_accept(ssl);
+            }
+            else
+            {
+                ret = SSL_connect(ssl);
+            }
+            retries--;
+            status = check_ssl_status(ssl, ret);
+            if ((status == SSL_ST_COMPLETE) || (retries <= 0))
+            {
+                break;
+            }
+
+            sysdep_sleep(FDB_SSL_CONNECT_RETRY_INTERVAL);
+        }
+
+        if (status != SSL_ST_COMPLETE)
+        {
+            ERR_print_errors_fp(stderr);
+            SSL_free(ssl);
+            return false;
+        }
+
+        showCerts();
+
+        if (mSSL)
+        {
+            SSL_free((SSL *)mSSL);
+        }
+        mSSL = ssl;
+        return true;
+    }
+    return false;
+}
+
+int32_t CTCPTransportSocket::sslSend(const uint8_t *data, int32_t size)
+{
+    if (!mSSL)
+    {
+        return send(data, size, false);
+    }
+    int32_t write_cnt = 0;
+    auto bytes_written = SSL_write((SSL *)mSSL, data, size);
+    auto status = check_ssl_status((SSL *)mSSL, bytes_written);
+    if (status == SSL_ST_ERROR)
+    {
+        ERR_print_errors_fp(stdout);
+        return -1;
+    }
+
+    if (bytes_written > 0)
+    {
+        write_cnt += bytes_written; 
+    }
+    return write_cnt;
+}
+
+int32_t CTCPTransportSocket::sslRecv(uint8_t *data, int32_t size)
+{
+    if (!mSSL)
+    {
+        return recv(data, size, false);
+    }
+    ESSLStatus status;
+    int32_t read_cnt = 0;
+    do
+    {
+        auto bytes_read = SSL_read((SSL *)mSSL, data + read_cnt, size - read_cnt);
+        status = check_ssl_status((SSL *)mSSL, bytes_read);
+        if (bytes_read > 0)
+        {
+            read_cnt += (int32_t)bytes_read;
+        }
+    } while (SSL_pending((SSL *)mSSL) && (status != SSL_ST_ERROR) && (read_cnt < size));
+
+    if (status == SSL_ST_ERROR)
+    {
+        ERR_print_errors_fp(stdout);
+        return -1;
+    }
+
+    return read_cnt;
+}
+#else
+bool CTCPTransportSocket::createSSL(void *ctx, bool server)
+{
+    return false;
+}
+int32_t CTCPTransportSocket::sslSend(const uint8_t *data, int32_t size)
+{
+    return send(data, size, false);
+}
+int32_t CTCPTransportSocket::sslRecv(uint8_t *data, int32_t size)
+{
+    return recv(data, size, false);
+}
+#endif
+
 CLinuxClientSocket::CLinuxClientSocket(CFdbSocketAddr &addr)
     : CClientSocketImp(addr)
 {
@@ -93,10 +289,10 @@ CLinuxClientSocket::~CLinuxClientSocket()
 {
 }
 
-CSocketImp *CLinuxClientSocket::connect(bool block, int32_t ka_interval, int32_t ka_retries)
+CSocketImp *CLinuxClientSocket::connect(const CSocketParams &params)
 {
     CSocketImp *ret = 0;
-    sckt::Options opt(!block, ka_interval, ka_retries);
+    sckt::Options opt(!params.mBlockMode, params.mKeepAliveInterval, params.mKeepAliveRetry);
     try
     {
         sckt::TCPSocket *sckt_imp = 0;
@@ -132,6 +328,7 @@ CSocketImp *CLinuxClientSocket::connect(bool block, int32_t ka_interval, int32_t
                 CBaseSocketFactory::buildUrl(conn_info.mSelfAddress.mUrl,
                                              conn_info.mSelfAddress.mAddr.c_str(),
                                              conn_info.mSelfAddress.mPort);
+                ret->createSSL(params.mSSLContext, false);
             }
         }
     }
@@ -194,11 +391,11 @@ bool CLinuxServerSocket::bind()
 
 }
 
-CSocketImp *CLinuxServerSocket::accept(bool block, int32_t ka_interval, int32_t ka_retries)
+CSocketImp *CLinuxServerSocket::accept(const CSocketParams &params)
 {
     CSocketImp *ret = 0;
     sckt::TCPSocket *sock_imp = 0;
-    sckt::Options opt(!block, ka_interval, ka_retries);
+    sckt::Options opt(!params.mBlockMode, params.mKeepAliveInterval, params.mKeepAliveRetry);
     try
     {
         if (mServerSocketImp)
@@ -218,6 +415,7 @@ CSocketImp *CLinuxServerSocket::accept(bool block, int32_t ka_interval, int32_t 
                 CBaseSocketFactory::buildUrl(conn_info.mSelfAddress.mUrl,
                                              conn_info.mSelfAddress.mAddr.c_str(),
                                              conn_info.mSelfAddress.mPort);
+                ret->createSSL(params.mSSLContext, true);
             }
         }
     }

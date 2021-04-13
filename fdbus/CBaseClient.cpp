@@ -44,13 +44,16 @@ CFdbSession *CClientSocket::connect()
     CFdbSession *session = 0;
     auto socket = fdb_dynamic_cast_if_available<CClientSocketImp *>(mSocket);
     int32_t retries = FDB_ADDRESS_CONNECT_RETRY_NR;
-    CSocketImp *sock_imp = 0;
-    bool blocking_mode = (mSocket->getAddress().mType == FDB_SOCKET_IPC) ?
-                          mOwner->enableIpcBlockingMode() : mOwner->enableTcpBlockingMode();
+    CBaseSocket::CSocketParams params(
+            (mSocket->getAddress().mType == FDB_SOCKET_IPC) ?
+                mOwner->enableIpcBlockingMode() : mOwner->enableTcpBlockingMode(),
+            mOwner->getKeepAliveInterval(),
+            mOwner->getKeepAliveRetries(),
+            mOwner->getSSLContext()
+        );
+    CSocketImp *sock_imp;
     do {
-        sock_imp = socket->connect(blocking_mode,
-                                   mOwner->getKeepAliveInterval(),
-                                   mOwner->getKeepAliveRetries());
+        sock_imp = socket->connect(params);
         if (sock_imp)
         {
             break;

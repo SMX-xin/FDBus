@@ -16,6 +16,7 @@ option(fdbus_FORCE_NO_RTTI "forced to build without rtti" ON)
 option(fdbus_UDS_ABSTRACT "using abstract address for UDS" OFF)
 option(fdbus_QNX_KEEPALIVE "QNX style keepalive for TCP" OFF)
 option(fdbus_QNX_DIRENT "QNX style directory entry" OFF)
+option(fdbus_SEC_USING_SSL "Using SSL for security" OFF)
 
 if (MSVC)
     add_definitions("-D__WIN32__")
@@ -62,6 +63,9 @@ if (fdbus_QNX_KEEPALIVE)
 endif()
 if (fdbus_QNX_DIRENT)
     add_definitions("-DCONFIG_QNX_DIRENT")
+endif()
+if (fdbus_SEC_USING_SSL)
+    add_definitions("-DCONFIG_SSL")
 endif()
 
 if(DEFINED RULE_DIR)
@@ -149,6 +153,14 @@ add_library(common_base ${LIB_BUILD_TYPE}
                           ${OTHER_SOURCES}
                           ${SECURITY_SOURCES}
 )
+if (fdbus_SEC_USING_SSL)
+if (MSVC)
+    target_link_libraries(common_base libssl libcrypto)
+else()
+    target_link_libraries(common_base ssl)
+endif()
+endif()
+
 install(TARGETS common_base DESTINATION usr/lib)
 install(DIRECTORY ${PACKAGE_SOURCE_ROOT}/public/common_base/ DESTINATION usr/include/common_base)
 install(FILES ${PACKAGE_SOURCE_ROOT}/python/fdbus.py DESTINATION usr/share/fdbus)

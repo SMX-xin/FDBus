@@ -19,6 +19,9 @@
 #include <common_base/CLogProducer.h>
 #include <utils/Log.h>
 #include <stdio.h>
+#ifdef CONFIG_SSL
+#include <openssl/ssl.h>
+#endif
 
 #define FDB_DEFAULT_LOG_CACHE_SIZE  8 * 1024 * 1024
 
@@ -62,6 +65,11 @@ const char *CFdbContext::getFdbLibVersion()
 
 bool CFdbContext::asyncReady()
 {
+#ifdef CONFIG_SSL
+    SSL_library_init();
+    OpenSSL_add_all_algorithms();
+    SSL_load_error_strings();
+#endif
     if (mEnableNameProxy)
     {
         auto name_proxy = new CIntraNameProxy();

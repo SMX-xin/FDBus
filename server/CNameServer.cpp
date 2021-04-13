@@ -55,7 +55,7 @@ CNameServer::CNameServer()
 
     mSubscribeHdl.registerCallback(NFdbBase::NTF_WATCHDOG, &CNameServer::onWatchdogReg);
 
-#ifdef __WIN32__
+#if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
     mLocalAllocator.setInterfaceIp(FDB_LOCAL_HOST);
 #endif
 }
@@ -582,7 +582,7 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
         {
             addr_tbl.mAddrTbl.resize(addr_tbl.mAddrTbl.size() + 1);
             auto &desc = addr_tbl.mAddrTbl.back();
-#ifdef __WIN32__
+#if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
             allocateAddress(mLocalAllocator, FDB_SVC_HOST_SERVER, desc.mAddress);
 #else
             allocateAddress(mIPCAllocator, FDB_SVC_HOST_SERVER, desc.mAddress);
@@ -659,7 +659,7 @@ bool CNameServer::reconnectToAddress(CFdbAddressDesc *addr_desc, const char *svc
     IAddressAllocator *allocator;
     if (addr_desc->mAddress.mType == FDB_SOCKET_IPC)
     {
-#ifdef __WIN32__
+#if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
         addr_desc->reconnect_cnt = 0;
         return false;
 #else
@@ -1116,7 +1116,7 @@ void CNameServer::allocateTCPAddress(FdbServerType svc_type, tSocketAddrTbl &sck
         }
     }
 
-#ifdef __WIN32__
+#if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
     // For windows, always allocate from local host
     sckt_addr_tbl.resize(sckt_addr_tbl.size() + 1);
     if (!allocateAddress(mLocalAllocator, svc_type, sckt_addr_tbl.back()))
@@ -1149,7 +1149,7 @@ void CNameServer::allocateTCPAddress(const std::string &svc_name, tSocketAddrTbl
                 // not depends on context
                 mTCPAllocators.clear();
             }
-#ifdef __WIN32__
+#if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
             if (svc_type == FDB_SVC_HOST_SERVER)
             {   // for windows, we still need to allocate local address for other services.
                 return;
@@ -1166,7 +1166,7 @@ void CNameServer::allocateTCPAddress(const std::string &svc_name, tSocketAddrTbl
 
 void CNameServer::allocateIPCAddress(const std::string &svc_name, tSocketAddrTbl &sckt_addr_tbl)
 {
-#ifndef __WIN32__
+#if !defined(__WIN32__) && !defined(CONFIG_FORCE_LOCALHOST)
     sckt_addr_tbl.resize(sckt_addr_tbl.size() + 1);
     if (!allocateAddress(mIPCAllocator, IAddressAllocator::getSvcType(svc_name.c_str()), sckt_addr_tbl.back()))
     {

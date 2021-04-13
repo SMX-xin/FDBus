@@ -37,12 +37,15 @@ CServerSocket::~CServerSocket()
 
 void CServerSocket::onInput()
 {
-    bool blocking_mode = (mSocket->getAddress().mType == FDB_SOCKET_IPC) ?
-                          mOwner->enableIpcBlockingMode() : mOwner->enableTcpBlockingMode();
     auto socket = fdb_dynamic_cast_if_available<CServerSocketImp *>(mSocket);
-    auto sock_imp = socket->accept(blocking_mode,
-                                   mOwner->getKeepAliveInterval(),
-                                   mOwner->getKeepAliveRetries());
+    CBaseSocket::CSocketParams params(
+            (mSocket->getAddress().mType == FDB_SOCKET_IPC) ?
+                mOwner->enableIpcBlockingMode() : mOwner->enableTcpBlockingMode(),
+            mOwner->getKeepAliveInterval(),
+            mOwner->getKeepAliveRetries(),
+            mOwner->getSSLContext()
+        );
+    auto sock_imp = socket->accept(params);
     if (sock_imp)
     {
         auto session = new CFdbSession(FDB_INVALID_ID, this, sock_imp);

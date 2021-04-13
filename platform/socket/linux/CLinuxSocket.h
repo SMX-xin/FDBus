@@ -27,12 +27,19 @@ class CTCPTransportSocket : public CSocketImp
 public:
     CTCPTransportSocket(sckt::TCPSocket *imp, EFdbSocketType type);
     ~CTCPTransportSocket();
-    int32_t send(const uint8_t *data, int32_t size);
-    int32_t recv(uint8_t *data, int32_t size);
+    int32_t send(const uint8_t *data, int32_t size, bool secure);
+    int32_t recv(uint8_t *data, int32_t size, bool secure);
     int getFd();
+    bool createSSL(void *ctx, bool server);
 private:
     //sckt::Socket *mSocketImp;
     sckt::TCPSocket *mSocketImp;
+    void *mSSL;
+    int32_t sslSend(const uint8_t *data, int32_t size);
+    int32_t sslRecv(uint8_t *data, int32_t size);
+#ifdef CONFIG_SSL
+    void showCerts();
+#endif
 };
 
 class CLinuxClientSocket : public CClientSocketImp
@@ -40,7 +47,7 @@ class CLinuxClientSocket : public CClientSocketImp
 public:
     CLinuxClientSocket(CFdbSocketAddr &addr);
     ~CLinuxClientSocket();
-    CSocketImp *connect(bool block = false, int32_t ka_interval = 0, int32_t ka_retries = 0);
+    CSocketImp *connect(const CSocketParams &params);
 };
 
 class CLinuxServerSocket : public CServerSocketImp
@@ -49,7 +56,7 @@ public:
     CLinuxServerSocket(CFdbSocketAddr &addr);
     ~CLinuxServerSocket();
     bool bind();
-    CSocketImp *accept(bool block = false, int32_t ka_interval = 0, int32_t ka_retries = 0);
+    CSocketImp *accept(const CSocketParams &params);
     int getFd();
 private:
     sckt::TCPServerSocket *mServerSocketImp;

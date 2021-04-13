@@ -687,6 +687,7 @@ int main(int argc, char **argv)
             server_contexts.push_back(context);
             context->start();
             auto server = new CMyServer<CBaseServer>(server_name.c_str(), worker_ptr, context);
+            //server->createSSL("cacert.pem", "privkey.pem");
             servers.push_back(server);
             server->enableUDP(true);
             server->bind(url.c_str());
@@ -705,6 +706,7 @@ int main(int argc, char **argv)
             client_contexts.push_back(context);
             context->start();
             auto client = new CMyClient<CBaseClient>(server_name.c_str(), worker_ptr, context);
+            //client->createSSL(0, 0);
             clients.push_back(client);
             client->enableUDP(true);
             client->enableReconnect(true);

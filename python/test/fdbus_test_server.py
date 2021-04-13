@@ -20,7 +20,7 @@ import fdbus
 import sys
 import time
 import os
-import Example_pb2 as ex
+import PbExample_pb2 as ex
 
 el_time = 0
 def get_elapse_time():

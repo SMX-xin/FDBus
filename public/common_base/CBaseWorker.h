@@ -53,7 +53,7 @@ public:
      * @iparam flag: can be none or FDB_WORKER_EXE_IN_PLACE
      * @return true - success; false - fail
      */
-    bool init(uint32_t flag = FDB_WORKER_DEFAULT);
+    virtual bool init(uint32_t flag = FDB_WORKER_DEFAULT);
 
     /*
      * exit main loop of the work thread

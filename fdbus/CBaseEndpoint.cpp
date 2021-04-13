@@ -22,6 +22,10 @@
 #include <common_base/CApiSecurityConfig.h>
 #include "CIntraNameProxy.h"
 #include <utils/Log.h>
+#ifdef CONFIG_SSL
+#include <openssl/ssl.h>
+#include <openssl/err.h>
+#endif
 
 CBaseEndpoint::CBaseEndpoint(const char *name, CBaseWorker *worker, CFdbBaseContext *context,
                              EFdbEndpointRole role)
@@ -32,6 +36,7 @@ CBaseEndpoint::CBaseEndpoint(const char *name, CBaseWorker *worker, CFdbBaseCont
     , mEventRouter(this)
     , mKeepAliveInterval(0)
     , mKeepAliveRetries(0)
+    , mSSLContext(0)
 {
     autoRemove(false);
     mContext = context ? context : FDB_CONTEXT;
@@ -478,6 +483,12 @@ void CBaseEndpoint::callDestroyEndpoint(CBaseWorker *worker,
     else
     {
         deleteSocket();
+#ifdef CONFIG_SSL
+        if (mSSLContext)
+        {
+            SSL_CTX_free((SSL_CTX *)mSSLContext);
+        }
+#endif
         // ensure if prepare is not called, it still can be unregistered.
         mContext->unregisterEndpoint(this);
     }
@@ -829,4 +840,73 @@ void CBaseEndpoint::deleteSession(CFdbSessionContainer *container)
         }
     }
 }
+
+#ifdef CONFIG_SSL
+bool CBaseEndpoint::createSSL(const char *public_key, const char *private_key, const char *root_ca)
+{
+    SSL_CTX *ctx;
+    if (role() == FDB_OBJECT_ROLE_CLIENT)
+    {
+        ctx = SSL_CTX_new(SSLv23_client_method());
+    }
+    else
+    {
+        ctx = SSL_CTX_new(SSLv23_server_method());
+    }
+
+    if (!ctx)
+    {
+        ERR_print_errors_fp(stdout);
+        return false;
+    }
+    //SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER|SSL_VERIFY_FAIL_IF_NO_PEER_CERT, NULL);
+    if (root_ca)
+    {
+        if (SSL_CTX_load_verify_locations(ctx, root_ca, NULL) <= 0)
+        {
+            ERR_print_errors_fp(stdout);
+            SSL_CTX_free(ctx);
+            return false;
+        }
+    }
+
+    if (public_key)
+    {
+        if (SSL_CTX_use_certificate_file(ctx, public_key, SSL_FILETYPE_PEM) <= 0)
+        {
+            ERR_print_errors_fp(stdout);
+            SSL_CTX_free(ctx);
+            return false;
+        }
+    }
+
+    if (private_key)
+    {
+        if (SSL_CTX_use_PrivateKey_file(ctx, private_key, SSL_FILETYPE_PEM) <= 0)
+        {
+            ERR_print_errors_fp(stdout);
+            SSL_CTX_free(ctx);
+            return false;
+        }
+        if (!SSL_CTX_check_private_key(ctx))
+        {
+            ERR_print_errors_fp(stdout);
+            SSL_CTX_free(ctx);
+            return false;
+        }
+    }
+
+    if (mSSLContext)
+    {
+        SSL_CTX_free((SSL_CTX *)mSSLContext);
+    }
+    mSSLContext = (void *)ctx;
+    return true;
+}
+#else
+bool CBaseEndpoint::createSSL(const char *public_key, const char *private_key, const char *root_ca)
+{
+    return false;
+}
+#endif
 

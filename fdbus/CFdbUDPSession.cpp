@@ -48,7 +48,7 @@ bool CFdbUDPSession::sendMessage(const uint8_t *buffer, int32_t size, const CFdb
 {
     if (FDB_VALID_PORT(dest_addr.mPort) && !dest_addr.mAddr.empty())
     {
-        auto sent = mSocket->send(buffer, size, dest_addr);
+        auto sent = mSocket->send(buffer, size, dest_addr, false);
         return sent == size;
     }
     return false;
@@ -77,7 +77,7 @@ bool CFdbUDPSession::sendMessage(CFdbMessage *msg, const CFdbSocketAddr &dest_ad
 
 int32_t CFdbUDPSession::receiveData(uint8_t *buf, int32_t size)
 {
-    return mSocket->recv(buf, size);
+    return mSocket->recv(buf, size, false);
 }
 
 void CFdbUDPSession::onInput()

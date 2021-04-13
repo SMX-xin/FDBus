@@ -83,7 +83,7 @@ bool CIntraNameProxy::connectToNameServer()
         return true;
     }
     const char *url;
-#ifdef __WIN32__
+#if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
     std::string std_url;
     CBaseSocketFactory::buildUrl(std_url, FDB_LOCAL_HOST,
                                  CNsConfig::getNameServerTCPPort());

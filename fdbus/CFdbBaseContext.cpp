@@ -43,9 +43,9 @@ void CFdbBaseContext::teardown()
     FDB_CONTEXT->unregisterContext(this);
 }
 
-bool CFdbBaseContext::init()
+bool CFdbBaseContext::init(uint32_t flag)
 {
-    return CBaseWorker::init(FDB_WORKER_ENABLE_FD_LOOP);
+    return CBaseWorker::init(flag | FDB_WORKER_ENABLE_FD_LOOP);
 }
 
 CFdbBaseContext::~CFdbBaseContext()
