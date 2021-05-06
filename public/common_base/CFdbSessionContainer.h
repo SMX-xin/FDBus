@@ -35,7 +35,7 @@ class CFdbSessionContainer
 {
 public:
     CFdbSessionContainer(FdbSocketId_t skid, CBaseEndpoint *owner, CBaseSocket *tcp_socket,
-                         int32_t udp_port = FDB_INET_PORT_INVALID);
+                         int32_t udp_port = FDB_INET_PORT_INVALID, bool secure = false);
     virtual ~CFdbSessionContainer();
     FdbSocketId_t skid()
     {
@@ -56,7 +56,7 @@ public:
     }
 
     bool bindUDPSocket(const char *ip_address = 0, int32_t udp_port = FDB_INET_PORT_INVALID);
-    bool sendUDPmessage(CFdbMessage *msg, const CFdbSocketAddr &dest_addr);
+    bool sendUDPMessage(CFdbMessage *msg);
     bool getUDPSocketInfo(CFdbSocketInfo &info);
 
     CFdbSession *connected(const CFdbSocketAddr &addr);
@@ -66,17 +66,32 @@ public:
     {
         mPendingUDPPort = udp_port;
     }
+
+    void setUDPDestAddr(const char *ip_addr, int32_t port);
+    const std::string &getUDPDestAddr(int32_t &port) const
+    {
+        port = mPeerUDPPort;
+        return mPeerUDPIp;
+    }
+    bool isSecure() const
+    {
+        return mSecure;
+    }
 protected:
     FdbSocketId_t mSkid;
     virtual void onSessionDeleted(CFdbSession *session) {}
     CBaseEndpoint *mOwner;
     CBaseSocket *mSocket;
+    bool mSecure;
 private:
     typedef std::list<CFdbSession *> ConnectedSessionTable_t;
     bool mEnableSessionDestroyHook;
     CBaseSocket *mUDPSocket;
     CFdbUDPSession *mUDPSession;
     int32_t mPendingUDPPort;
+
+    std::string mPeerUDPIp;
+    int32_t mPeerUDPPort;
 
     ConnectedSessionTable_t mConnectedSessionTable;
 

@@ -218,14 +218,14 @@ protected:
         FDB_END_FOREACH_SIGNAL()
     }
 
-    void onOnline(FdbSessionId_t sid, bool is_first)
+    void onOnline(const CFdbOnlineInfo &info)
     {
     }
 
-    void onOffline(FdbSessionId_t sid, bool is_last)
+    void onOffline(const CFdbOnlineInfo &info)
     {
         {
-        auto it = mLoggerClientTbl.find(sid);
+        auto it = mLoggerClientTbl.find(info.mSid);
         if (it != mLoggerClientTbl.end())
         {
             delete it->second;
@@ -241,7 +241,7 @@ protected:
         }
         }
         {
-        auto it = mTraceClientTbl.find(sid);
+        auto it = mTraceClientTbl.find(info.mSid);
         if (it != mTraceClientTbl.end())
         {
             delete it->second;

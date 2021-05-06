@@ -85,7 +85,7 @@ void CLogProducer::sendCheckpoint(const char *check_point)
     logFDBus(&msg, 0, this);
 }
 
-void CLogProducer::onOnline(FdbSessionId_t sid, bool is_first)
+void CLogProducer::onOnline(const CFdbOnlineInfo &info)
 {
     CFdbMsgSubscribeList subscribe_list;
     addNotifyItem(subscribe_list, NFdbBase::NTF_LOGGER_CONFIG);
@@ -103,7 +103,7 @@ void CLogProducer::onOnline(FdbSessionId_t sid, bool is_first)
     }
 }
 
-void CLogProducer::onOffline(FdbSessionId_t sid, bool is_last)
+void CLogProducer::onOffline(const CFdbOnlineInfo &info)
 {
 }
 
@@ -271,7 +271,8 @@ bool CLogProducer::checkLogEnabled(EFdbMessageType type,
             {
                 auto it_sender = mLogEndpointWhiteList.find(sender_name);
                 auto it_receiver = mLogEndpointWhiteList.find(receiver_name);
-                bool exclude = ((it_sender == mLogEndpointWhiteList.end()) && (it_receiver == mLogEndpointWhiteList.end()));
+                bool exclude = ((it_sender == mLogEndpointWhiteList.end()) &&
+                                (it_receiver == mLogEndpointWhiteList.end()));
                 if (mReverseEndpoints ^ exclude)
                 {
                     return false;
@@ -458,7 +459,7 @@ void CLogProducer::callSendLog(CBaseJob::Ptr &msg_ref)
     if (connected())
     {
         msg->expectReply(false);
-        auto session = mEndpoint->preferredPeer();
+        auto session = mEndpoint->preferredPeer(msg->qos());
         if (session)
         {
             session->sendMessage(msg);
@@ -498,13 +499,13 @@ bool CLogProducer::sendLog(FdbMsgCode_t code, const uint8_t *buffer, int32_t siz
     {
         if (connected())
         {
-            CBaseMessage msg(code, this);
+            CBaseMessage msg(code, this, FDB_INVALID_ID, FDB_LOG_QOS);
             msg.expectReply(false);
             if (!msg.serialize(buffer, size))
             {
                 return false;
             }
-            auto session = mEndpoint->preferredPeer();
+            auto session = mEndpoint->preferredPeer(FDB_LOG_QOS);
             if (session)
             {
                 return session->sendMessage(&msg);
@@ -518,7 +519,7 @@ bool CLogProducer::sendLog(FdbMsgCode_t code, const uint8_t *buffer, int32_t siz
     }
     else
     {
-        auto msg = new CBaseMessage(code, this);
+        auto msg = new CBaseMessage(code, this, FDB_INVALID_ID, FDB_LOG_QOS);
         if (!msg->serialize(buffer, size))
         {
             delete msg;

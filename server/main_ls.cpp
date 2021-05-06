@@ -79,7 +79,6 @@ protected:
                     {
                         std::cout << "[" << host_addr.host_name() << location << "]"
                                   << " - IP: " << host_addr.ip_address()
-                                  << ", URL: " << host_addr.ns_url()
                                   << std::endl;
                         prev_ip = host_addr.ip_address().c_str();
                         prev_host = host_addr.host_name().c_str();
@@ -169,17 +168,21 @@ protected:
         }
     }
 
-    void onOnline(FdbSessionId_t sid, bool is_first)
+    void onOnline(const CFdbOnlineInfo &info)
     {
+        if (!info.mFirstOrLast)
+        {
+            return;
+        }
         if (ls_follow)
         {
             CFdbMsgSubscribeList subscribe_list;
             addNotifyItem(subscribe_list, NFdbBase::NTF_SERVICE_ONLINE_MONITOR);
-            subscribe(subscribe_list);
+            subscribe(subscribe_list, 0, info.mQOS);
         }
         else
         {
-            invoke(NFdbBase::REQ_QUERY_SERVICE);
+            invoke(NFdbBase::REQ_QUERY_SERVICE, (const void *)0, 0, 0, info.mQOS);
         }
     }
     

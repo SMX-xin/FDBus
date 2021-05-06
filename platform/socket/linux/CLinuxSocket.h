@@ -27,10 +27,14 @@ class CTCPTransportSocket : public CSocketImp
 public:
     CTCPTransportSocket(sckt::TCPSocket *imp, EFdbSocketType type);
     ~CTCPTransportSocket();
-    int32_t send(const uint8_t *data, int32_t size, bool secure);
-    int32_t recv(uint8_t *data, int32_t size, bool secure);
+    int32_t send(const uint8_t *data, int32_t size);
+    int32_t recv(uint8_t *data, int32_t size);
     int getFd();
     bool createSSL(void *ctx, bool server);
+    bool isSecure()
+    {
+        return !!mSSL;
+    }
 private:
     //sckt::Socket *mSocketImp;
     sckt::TCPSocket *mSocketImp;
@@ -67,11 +71,24 @@ class CUDPTransportSocket : public CSocketImp
 public:
     CUDPTransportSocket(sckt::UDPSocket *imp);
     ~CUDPTransportSocket();
-    int32_t send(const uint8_t *data, int32_t size, const CFdbSocketAddr &dest_addr);
+    int32_t send(const uint8_t *data, int32_t size);
     int32_t recv(uint8_t *data, int32_t size);
     int getFd();
+    void setUDPDestAddr(const char *ip_addr, int32_t port)
+    {
+        mPeerUDPIp = ip_addr;
+        mPeerUDPPort = port;
+    }
+    const std::string &getUDPDestAddr(int32_t &port) const
+    {
+        port = mPeerUDPPort;
+        return mPeerUDPIp;
+    }
 private:
     sckt::UDPSocket *mSocketImp;
+
+    std::string mPeerUDPIp;
+    int32_t mPeerUDPPort;
 };
 
 class CLinuxUDPSocket : public CUDPSocketImp

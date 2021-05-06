@@ -56,7 +56,7 @@ protected:
         }
     }
     
-    void onOnline(FdbSessionId_t sid, bool is_first)
+    void onOnline(const CFdbOnlineInfo &info)
     {
         if (gFdbLogConfig.fdb_config_mode == CFG_MODE_ABSOLUTE)
         {

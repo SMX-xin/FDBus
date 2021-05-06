@@ -29,8 +29,8 @@ public:
     CJniServer(const char *name);
     ~CJniServer();
 protected:
-    void onOnline(FdbSessionId_t sid, bool is_first);
-    void onOffline(FdbSessionId_t sid, bool is_last);
+    void onOnline(const CFdbOnlineInfo &info);
+    void onOffline(const CFdbOnlineInfo &info);
     void onInvoke(CBaseJob::Ptr &msg_ref);
     void onSubscribe(CBaseJob::Ptr &msg_ref);
 private:
@@ -68,32 +68,32 @@ CJniServer::~CJniServer()
     }
 }
 
-void CJniServer::onOnline(FdbSessionId_t sid, bool is_first)
+void CJniServer::onOnline(const CFdbOnlineInfo &info)
 {
     if (!mJavaServer)
     {
-        CFdbBaseObject::onOnline(sid, is_first);
+        CFdbBaseObject::onOnline(info);
         return;
     }
     JNIEnv *env = CGlobalParam::obtainJniEnv();
     if (env)
     {
-        env->CallVoidMethod(mJavaServer, CFdbusServerParam::mOnOnline, sid, is_first);
+        env->CallVoidMethod(mJavaServer, CFdbusServerParam::mOnOnline, info.mSid, info.mFirstOrLast);
     }
     CGlobalParam::releaseJniEnv(env);
 }
 
-void CJniServer::onOffline(FdbSessionId_t sid, bool is_last)
+void CJniServer::onOffline(const CFdbOnlineInfo &info)
 {
     if (!mJavaServer)
     {
-        CFdbBaseObject::onOffline(sid, is_last);
+        CFdbBaseObject::onOffline(info);
         return;
     }
     JNIEnv *env = CGlobalParam::obtainJniEnv();
     if (env)
     {
-        env->CallVoidMethod(mJavaServer, CFdbusServerParam::mOnOffline, sid, is_last);
+        env->CallVoidMethod(mJavaServer, CFdbusServerParam::mOnOffline, info.mSid, info.mFirstOrLast);
     }
     CGlobalParam::releaseJniEnv(env);
 }

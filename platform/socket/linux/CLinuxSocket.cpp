@@ -20,6 +20,15 @@
 #ifdef CONFIG_SSL
 #include <openssl/ssl.h>
 #include <openssl/err.h>
+#ifdef __WIN32__
+#ifdef __cplusplus
+extern "C" {
+#endif
+#include <openssl/applink.c>
+#ifdef __cplusplus
+}
+#endif
+#endif
 #endif
 
 #define FDB_SSL_CONNECT_RETRY_NR    128
@@ -56,14 +65,14 @@ CTCPTransportSocket::~CTCPTransportSocket()
 #endif
 }
 
-int32_t CTCPTransportSocket::send(const uint8_t *data, int32_t size, bool secure)
+int32_t CTCPTransportSocket::send(const uint8_t *data, int32_t size)
 {
     int32_t ret = -1;
     if (mSocketImp)
     {
         try
         {
-            if (secure)
+            if (mSSL)
             {
                 ret = sslSend(data, size);
             }
@@ -80,14 +89,14 @@ int32_t CTCPTransportSocket::send(const uint8_t *data, int32_t size, bool secure
     return ret;
 }
 
-int32_t CTCPTransportSocket::recv(uint8_t *data, int32_t size, bool secure)
+int32_t CTCPTransportSocket::recv(uint8_t *data, int32_t size)
 {
     int32_t ret = -1;
     if (mSocketImp)
     {
         try
         {
-            if (secure)
+            if (mSSL)
             {
                 ret = sslRecv(data, size);
             }
@@ -124,7 +133,8 @@ enum ESSLStatus
 static ESSLStatus check_ssl_status(SSL *ssl, int32_t ret)
 {
     ESSLStatus status;
-    switch(SSL_get_error(ssl, ret))
+    int32_t ssl_error = SSL_get_error(ssl, ret);
+    switch(ssl_error)
     {
         case SSL_ERROR_NONE:
             // do our stuff with buffer_array here
@@ -174,6 +184,7 @@ bool CTCPTransportSocket::createSSL(void *ctx, bool server)
     auto ssl = SSL_new((SSL_CTX *)ctx);
     if (ssl)
     {
+        SSL_set_mode(ssl, SSL_MODE_ACCEPT_MOVING_WRITE_BUFFER);
         SSL_set_fd(ssl, mSocketImp->getNativeSocket());
         int32_t retries = FDB_SSL_CONNECT_RETRY_NR;
         ESSLStatus status;
@@ -221,7 +232,7 @@ int32_t CTCPTransportSocket::sslSend(const uint8_t *data, int32_t size)
 {
     if (!mSSL)
     {
-        return send(data, size, false);
+        return -1;
     }
     int32_t write_cnt = 0;
     auto bytes_written = SSL_write((SSL *)mSSL, data, size);
@@ -234,7 +245,7 @@ int32_t CTCPTransportSocket::sslSend(const uint8_t *data, int32_t size)
 
     if (bytes_written > 0)
     {
-        write_cnt += bytes_written; 
+        write_cnt += bytes_written;
     }
     return write_cnt;
 }
@@ -243,7 +254,7 @@ int32_t CTCPTransportSocket::sslRecv(uint8_t *data, int32_t size)
 {
     if (!mSSL)
     {
-        return recv(data, size, false);
+        return -1;
     }
     ESSLStatus status;
     int32_t read_cnt = 0;
@@ -272,11 +283,11 @@ bool CTCPTransportSocket::createSSL(void *ctx, bool server)
 }
 int32_t CTCPTransportSocket::sslSend(const uint8_t *data, int32_t size)
 {
-    return send(data, size, false);
+    return -1;
 }
 int32_t CTCPTransportSocket::sslRecv(uint8_t *data, int32_t size)
 {
-    return recv(data, size, false);
+    return -1;
 }
 #endif
 
@@ -327,8 +338,8 @@ CSocketImp *CLinuxClientSocket::connect(const CSocketParams &params)
             {
                 CBaseSocketFactory::buildUrl(conn_info.mSelfAddress.mUrl,
                                              conn_info.mSelfAddress.mAddr.c_str(),
-                                             conn_info.mSelfAddress.mPort);
-                ret->createSSL(params.mSSLContext, false);
+                                             conn_info.mSelfAddress.mPort,
+                                             ret->createSSL(params.mSSLContext, false));
             }
         }
     }
@@ -414,8 +425,8 @@ CSocketImp *CLinuxServerSocket::accept(const CSocketParams &params)
             {
                 CBaseSocketFactory::buildUrl(conn_info.mSelfAddress.mUrl,
                                              conn_info.mSelfAddress.mAddr.c_str(),
-                                             conn_info.mSelfAddress.mPort);
-                ret->createSSL(params.mSSLContext, true);
+                                             conn_info.mSelfAddress.mPort,
+                                             ret->createSSL(params.mSSLContext, true));
             }
         }
     }
@@ -454,6 +465,7 @@ bool getLinuxIpAddress(std::map<std::string, std::string> &addr_tbl)
 
 CUDPTransportSocket::CUDPTransportSocket(sckt::UDPSocket *imp)
     : mSocketImp(imp)
+    , mPeerUDPPort(FDB_INET_PORT_INVALID)
 {
     mConn.mSelfAddress.mType = FDB_SOCKET_UDP;
 }
@@ -466,14 +478,18 @@ CUDPTransportSocket::~CUDPTransportSocket()
     }
 }
 
-int32_t CUDPTransportSocket::send(const uint8_t *data, int32_t size, const CFdbSocketAddr &dest_addr)
+int32_t CUDPTransportSocket::send(const uint8_t *data, int32_t size)
 {
+    if (mPeerUDPIp.empty() || !FDB_VALID_PORT(mPeerUDPPort))
+    {
+        return -1;
+    }
     int32_t ret = -1;
     if (mSocketImp)
     {
         try
         {
-            sckt::IPAddress address(dest_addr.mAddr.c_str(), (sckt::u16)dest_addr.mPort);
+            sckt::IPAddress address(mPeerUDPIp.c_str(), (sckt::u16)mPeerUDPPort);
             ret = mSocketImp->Send(data, size, address);
         }
         catch(...)

@@ -33,6 +33,14 @@ enum EFdbEndpointRole
     FDB_OBJECT_ROLE_UNKNOWN
 };
 
+enum EFdbSecureType
+{
+    FDB_SEC_INSECURE,
+    FDB_SEC_SECURE,
+    FDB_SEC_TRY_SECURE,
+    FDB_SEC_NO_CHECK
+};
+
 class CBaseWorker;
 class CFdbSession;
 class CBaseEndpoint;
@@ -44,6 +52,43 @@ class CFdbMsgProcessList;
 
 typedef CFdbMsgTable CFdbMsgSubscribeList;
 typedef CFdbMsgTable CFdbMsgTriggerList;
+
+struct CFdbOnlineInfo
+{
+    // session ID
+    FdbSessionId_t mSid;
+    // for online:
+    // +---------------------------------------------------------------------------------------------------------+
+    // |                                             mFirstOrLast                                                |
+    // +----------------------------------------------------+----------------------------------------------------+
+    // |                   true                             |                        false                       |
+    // +----------------------------------------------------+----------------------------------------------------+
+    // |                     mQOS                           |                       mQOS                         |
+    // + ---------------------+-----------------------------+----------------------+-----------------------------+
+    // |   FDB_QOS_RELIABLE   | FDB_QOS_TRY_SECURE_RELIABLE |   FDB_QOS_RELIABLE   | FDB_QOS_TRY_SECURE_RELIABLE |
+    // + ---------------------+-----------------------------+----------------------+-----------------------------+
+    // | First insecure TCP   | First secure TCP session is | 2nd, 3rd... insecure | 2nd, 3rd... secure TCP      |                              |
+    // | session is connected | connected                   | TCP session is       | session is connected.       |
+    // |                      |                             | connected            |                             |
+    // + ---------------------+-----------------------------+----------------------+-----------------------------+
+    //
+    // for offline:
+    // +---------------------------------------------------------------------------------------------------------+
+    // |                                             mFirstOrLast                                                |
+    // +----------------------------------------------------+----------------------------------------------------+
+    // |                   true                             |                        false                       |
+    // +----------------------------------------------------+----------------------------------------------------+
+    // |                     mQOS                           |                       mQOS                         |
+    // + ---------------------+-----------------------------+----------------------+-----------------------------+
+    // |   FDB_QOS_RELIABLE   | FDB_QOS_TRY_SECURE_RELIABLE |   FDB_QOS_RELIABLE   | FDB_QOS_TRY_SECURE_RELIABLE |
+    // + ---------------------+-----------------------------+----------------------+-----------------------------+
+    // | Last insecure TCP    | Last secure TCP session is  | 3rd, 2nd... insecure | 3rd, 2nd... secure TCP      |                              |
+    // | session is dropped   | dropped                     | TCP session is       | session is dropped.         |
+    // |                      |                             | dropped              |                             |
+    // + ---------------------+-----------------------------+----------------------+-----------------------------+
+    bool mFirstOrLast;
+    EFdbQOS mQOS;
+};
 
 class CFdbBaseObject
 {
@@ -57,9 +102,10 @@ public:
 #define FDB_OBJ_ENABLE_EVENT_ROUTE      (1 << 4)
 #define FDB_OBJ_ENABLE_WATCHDOG         (1 << 5)
 #define FDB_OBJ_AUTO_REMOVE             (1 << 6)
+#define FDB_OBJ_ONLINE_SEPARATE_CHANNEL (1 << 7)
 
     typedef uint32_t tRegEntryId;
-    typedef std::function<void(CFdbBaseObject *obj, FdbSessionId_t sid, bool is_online, bool first_or_last)> tConnCallbackFn;
+    typedef std::function<void(CFdbBaseObject *obj, const CFdbOnlineInfo &info, bool is_online)> tConnCallbackFn;
     struct CConnCbRegistryItem
     {
         tConnCallbackFn mCallback;
@@ -91,7 +137,8 @@ public:
     bool invoke(FdbSessionId_t receiver
                 , FdbMsgCode_t code
                 , IFdbMsgBuilder &data
-                , int32_t timeout = 0);
+                , int32_t timeout = 0
+                , EFdbQOS qos = FDB_QOS_DEFAULT);
 
     /*
      * invoke[1.1]
@@ -114,7 +161,8 @@ public:
      */
     bool invoke(FdbMsgCode_t code
                 , IFdbMsgBuilder &data
-                , int32_t timeout = 0);
+                , int32_t timeout = 0
+                , EFdbQOS qos = FDB_QOS_DEFAULT);
 
     /*
      * invoke[2.1]
@@ -160,6 +208,7 @@ public:
                 , const void *buffer = 0
                 , int32_t size = 0
                 , int32_t timeout = 0
+                , EFdbQOS qos = FDB_QOS_DEFAULT
                 , const char *log_info = 0);
 
     bool invoke(FdbSessionId_t receiver
@@ -178,6 +227,7 @@ public:
                 , const void *buffer = 0
                 , int32_t size = 0
                 , int32_t timeout = 0
+                , EFdbQOS qos = FDB_QOS_DEFAULT
                 , const char *log_data = 0);
 
     bool invoke(CFdbMessage *msg
@@ -215,7 +265,8 @@ public:
                 , IFdbMsgBuilder &data
                 , tInvokeCallbackFn callback
                 , CBaseWorker *worker = 0
-                , int32_t timeout = 0);
+                , int32_t timeout = 0
+                , EFdbQOS qos = FDB_QOS_DEFAULT);
 
     // invoke[10]
     // async invoke with callback: it is similiar to CFdbBaseObject::invoke[6] except
@@ -226,6 +277,7 @@ public:
                 , int32_t size = 0
                 , CBaseWorker *worker = 0
                 , int32_t timeout = 0
+                , EFdbQOS qos = FDB_QOS_DEFAULT
                 , const char *log_info = 0);
 
     /*
@@ -239,14 +291,14 @@ public:
     bool send(FdbSessionId_t receiver
               , FdbMsgCode_t code
               , IFdbMsgBuilder &data
-              , EFdbQOS qos = FDB_QOS_RELIABLE);
+              , EFdbQOS qos = FDB_QOS_DEFAULT);
               
     /*
      * send[2]
      * Similiar to send[1] without parameter 'receiver'. The method is called
      * from CBaseClient to send message to the connected server.
      */
-    bool send(FdbMsgCode_t code, IFdbMsgBuilder &data, EFdbQOS qos = FDB_QOS_RELIABLE);
+    bool send(FdbMsgCode_t code, IFdbMsgBuilder &data, EFdbQOS qos = FDB_QOS_DEFAULT);
 
     /*
      * send[3]
@@ -260,7 +312,7 @@ public:
               , FdbMsgCode_t code
               , const void *buffer = 0
               , int32_t size = 0
-              , EFdbQOS qos = FDB_QOS_RELIABLE
+              , EFdbQOS qos = FDB_QOS_DEFAULT
               , const char *log_data = 0);
     /*
      * send[4]
@@ -271,7 +323,7 @@ public:
     bool send(FdbMsgCode_t code
               , const void *buffer = 0
               , int32_t size = 0
-              , EFdbQOS qos = FDB_QOS_RELIABLE
+              , EFdbQOS qos = FDB_QOS_DEFAULT
               , const char *log_data = 0);
 
     /*
@@ -283,7 +335,7 @@ public:
                  , IFdbMsgBuilder &data
                  , const char *topic = 0
                  , bool force_update = false
-                 , EFdbQOS qos = FDB_QOS_RELIABLE);
+                 , EFdbQOS qos = FDB_QOS_DEFAULT);
 
     /*
      * publish[2]
@@ -295,7 +347,7 @@ public:
                 , int32_t size = 0
                 , const char *topic = 0
                 , bool force_update = false
-                , EFdbQOS qos = FDB_QOS_RELIABLE
+                , EFdbQOS qos = FDB_QOS_DEFAULT
                 , const char *log_data = 0);
 
     /*
@@ -303,7 +355,10 @@ public:
      * Get current value of event code/topic pair asynchronously
      * The value is returned in the same way as invoke(), i.e., from onReply()
      */
-    bool get(FdbMsgCode_t code, const char *topic = 0, int32_t timeout = 0);
+    bool get(FdbMsgCode_t code
+             , const char *topic = 0
+             , int32_t timeout = 0
+             , EFdbQOS qos = FDB_QOS_DEFAULT);
 
     /*
      * get[2]
@@ -311,7 +366,9 @@ public:
      *     that can be retrieved from onReply()
      * The value is returned in the same way as invoke(), i.e., from onReply()
      */
-    bool get(CFdbMessage *msg, const char *topic = 0, int32_t timeout = 0);
+    bool get(CFdbMessage *msg
+             , const char *topic = 0
+             , int32_t timeout = 0);
 
     /*
      * get[3]
@@ -333,7 +390,7 @@ public:
     bool broadcast(FdbMsgCode_t code
                    , IFdbMsgBuilder &data
                    , const char *filter = 0
-                   , EFdbQOS qos = FDB_QOS_RELIABLE);
+                   , EFdbQOS qos = FDB_QOS_DEFAULT);
     /*
      * broadcast[3]
      * Similiar to broadcast[1] except that raw data is broadcasted.
@@ -347,7 +404,7 @@ public:
                    , const void *buffer = 0
                    , int32_t size = 0
                    , const char *filter = 0
-                   , EFdbQOS qos = FDB_QOS_RELIABLE
+                   , EFdbQOS qos = FDB_QOS_DEFAULT
                    , const char *log_data = 0);
     /*
      * Build subscribe list before calling subscribe().
@@ -469,7 +526,8 @@ public:
      * @iparam timeout: optional timeout
      */
     bool subscribe(CFdbMsgSubscribeList &msg_list
-                   , int32_t timeout = 0);
+                   , int32_t timeout = 0
+                   , EFdbQOS qos = FDB_QOS_DEFAULT);
 
     /*
      * subscribe[1.1]
@@ -501,7 +559,8 @@ public:
      * @iparam timeout: timer of the transaction
      */
     bool subscribeSync(CFdbMsgSubscribeList &msg_list
-                       , int32_t timeout = 0);
+                       , int32_t timeout = 0
+                       , EFdbQOS qos = FDB_QOS_DEFAULT);
 
     /*
      * update[1]
@@ -537,7 +596,9 @@ public:
      * @iparam msg_list: list of messages to be subscribed
      * @iparam timeout: optional timeout
      */
-    bool update(CFdbMsgTriggerList &msg_list, int32_t timeout = 0);
+    bool update(CFdbMsgTriggerList &msg_list
+                , int32_t timeout = 0
+                , EFdbQOS qos = FDB_QOS_DEFAULT);
 
     /*
      * update[1.1]
@@ -553,7 +614,9 @@ public:
      * @iparam timeout: a timer expires if response is not received from
      *      server with the specified time.
      */
-    bool update(CFdbMsgTriggerList &msg_list, CFdbMessage *msg, int32_t timeout = 0);
+    bool update(CFdbMsgTriggerList &msg_list
+                , CFdbMessage *msg
+                , int32_t timeout = 0);
 
     /*
      * updateSync
@@ -566,17 +629,20 @@ public:
      * @iparam msg_ist: list of messages to be retrieved
      * @iparam timeout: timer of the transaction
      */
-    bool updateSync(CFdbMsgTriggerList &msg_list, int32_t timeout = 0);
+    bool updateSync(CFdbMsgTriggerList &msg_list
+                    , int32_t timeout = 0
+                    , EFdbQOS qos = FDB_QOS_DEFAULT);
 
     /*
      * Unsubscribe messages listed in msg_list
      */
-    bool unsubscribe(CFdbMsgSubscribeList &msg_list);
+    bool unsubscribe(CFdbMsgSubscribeList &msg_list
+                     , EFdbQOS qos = FDB_QOS_DEFAULT);
     
     /*
      * Unsubscribe the whole object
      */
-    bool unsubscribe();
+    bool unsubscribe(EFdbQOS qos = FDB_QOS_DEFAULT);
 
     FdbObjectId_t bind(CBaseEndpoint *endpoint, FdbObjectId_t oid = FDB_INVALID_ID);
     FdbObjectId_t connect(CBaseEndpoint *endpoint, FdbObjectId_t oid = FDB_INVALID_ID);
@@ -716,12 +782,12 @@ public:
         }
     }
 
-    bool logEnabled()const
+    bool logEnabled() const
     {
         return !!(mFlag & FDB_OBJ_ENABLE_LOG);
     }
 
-    bool eventRouteEnabled()
+    bool eventRouteEnabled() const
     {
         return !!(mFlag & FDB_OBJ_ENABLE_EVENT_ROUTE);
     }
@@ -743,6 +809,22 @@ public:
         return !!(mFlag & FDB_OBJ_AUTO_REMOVE);
     }
 
+    void onlineSeparateChannel(bool enable)
+    {
+        if (enable)
+        {
+            mFlag |= FDB_OBJ_ONLINE_SEPARATE_CHANNEL;
+        }
+        else
+        {
+            mFlag &= ~FDB_OBJ_ONLINE_SEPARATE_CHANNEL;
+        }
+    }
+    bool onlineSeparateChannel() const
+    {
+        return !!(mFlag & FDB_OBJ_ONLINE_SEPARATE_CHANNEL);
+    }
+
     void initEventCache(FdbMsgCode_t event
                         , const char *topic
                         , IFdbMsgBuilder &data
@@ -759,7 +841,8 @@ public:
                   , FdbObjectId_t obj_id
                   , FdbMsgCode_t code
                   , IFdbMsgBuilder &data
-                  , const char *filter = 0);
+                  , const char *filter = 0
+                  , EFdbQOS qos = FDB_QOS_DEFAULT);
 
     // Internal use only!!!
     bool broadcast(FdbSessionId_t sid
@@ -768,6 +851,7 @@ public:
                   , const void *buffer = 0
                   , int32_t size = 0
                   , const char *filter = 0
+                  , EFdbQOS qos = FDB_QOS_DEFAULT
                   , const char *log_data = 0);
 
     // Internal use only!!!
@@ -779,11 +863,13 @@ public:
      */
     bool invokeSideband(FdbMsgCode_t code
                       , IFdbMsgBuilder &data
-                      , int32_t timeout = 0);
+                      , int32_t timeout = 0
+                      , EFdbQOS qos = FDB_QOS_DEFAULT);
     bool invokeSideband(FdbMsgCode_t code
                       , const void *buffer = 0
                       , int32_t size = 0
-                      , int32_t timeout = 0);
+                      , int32_t timeout = 0
+                      , EFdbQOS qos = FDB_QOS_DEFAULT);
 
     virtual void prepareDestroy();
 
@@ -798,11 +884,17 @@ public:
     void startWatchdog(int32_t interval = 0, int32_t max_retries = 0);
     void stopWatchdog();
     void removeWatchdog();
+
+    void setOnlineChannelType(EFdbSecureType type)
+    {
+        mOnlineChannelType = type;
+    }
 protected:
     std::string mName;
     CBaseEndpoint *mEndpoint; // Which endpoint the object belongs to
     uint32_t mFlag;
     CFdbWatchdog *mWatchdog;
+    EFdbSecureType mOnlineChannelType;
 
     /*
      * Implemented by server: called when client subscribe a message
@@ -833,14 +925,14 @@ protected:
      * @iparam sid: id of the session being destroyed
      * @iparam is_last: true when it is the last session to be destroyed
      */
-    virtual void onOffline(FdbSessionId_t sid, bool is_last);
+    virtual void onOffline(const CFdbOnlineInfo &info);
     /*
      * Implemented by either client or server: called when a session
      *      is created.
      * @iparam sid: id of the session created
      * @iparam is_first: true when it is the first session to create
      */
-    virtual void onOnline(FdbSessionId_t sid, bool is_first);
+    virtual void onOnline(const CFdbOnlineInfo &info);
     /*
      * Implemented by either client or server: called when
      *      CBaseMessage::reply() is called by the sender
@@ -912,9 +1004,10 @@ protected:
     virtual void onPublish(CBaseJob::Ptr &msg_ref);
 
     // Warning: only used by FDBus internally!!!!!!!
-    void broadcastLogNoQueue(FdbMsgCode_t code, const uint8_t *data, int32_t size, const char *filter);
+    void broadcastLogNoQueue(FdbMsgCode_t code, const uint8_t *data, int32_t size,
+                             const char *filter, EFdbQOS qos = FDB_QOS_TRY_SECURE_RELIABLE);
     void broadcastNoQueue(FdbMsgCode_t code, const uint8_t *data, int32_t size,
-                          const char *filter, bool force_update, EFdbQOS qos);
+                          const char *filter, bool force_update, EFdbQOS qos = FDB_QOS_TRY_SECURE_RELIABLE);
 
     bool publishNoQueue(FdbMsgCode_t code, const char *topic, const void *buffer, int32_t size,
                         const char *log_data, bool force_update, EFdbQOS qos);
@@ -977,9 +1070,9 @@ private:
 
     // migrate onXXX() callbacks to worker thread
     void migrateToWorker(CBaseJob::Ptr &msg_ref, tRemoteCallback callback, CBaseWorker *worker = 0);
-    void migrateToWorker(FdbSessionId_t sid, bool first_or_last, bool online, CBaseWorker *worker = 0);
-    void migrateToWorker(FdbSessionId_t sid, bool first_or_last, bool online,
-                         tConnCallbackFn &callback, CBaseWorker *worker = 0);
+    void migrateToWorker(const CFdbOnlineInfo &info, bool online, CBaseWorker *worker = 0);
+    void migrateToWorker(const CFdbOnlineInfo &info, bool online, tConnCallbackFn &callback,
+                         CBaseWorker *worker = 0);
 
     void doSubscribe(CBaseJob::Ptr &msg_ref);
     void doBroadcast(CBaseJob::Ptr &msg_ref);
@@ -1009,16 +1102,16 @@ private:
     void callSubscribe(CBaseJob::Ptr &msg_ref);
     void callReply(CBaseJob::Ptr &msg_ref);
     void callReturnEvent(CBaseJob::Ptr &msg_ref);
-    void callOnline(FdbSessionId_t sid, bool first_or_last, bool online);
+    void callOnline(const CFdbOnlineInfo &info, bool online);
 
-    bool sendSidebandNoQueue(CFdbMessage &msg, bool expect_reply);
+    bool sendSidebandNoQueue(CFdbSession *session, CFdbMessage &msg, bool expect_reply);
     bool sendSideband(FdbMsgCode_t code, IFdbMsgBuilder &data);
     bool sendSideband(FdbMsgCode_t code
                     , const void *buffer = 0
                     , int32_t size = 0);
 
-    bool sendSideband(FdbSessionId_t receiver, FdbMsgCode_t code, IFdbMsgBuilder &data);
-    bool sendSideband(FdbSessionId_t receiver
+    bool sendSideband(CFdbSession *session, FdbMsgCode_t code, IFdbMsgBuilder &data);
+    bool sendSideband(CFdbSession *session
                     , FdbMsgCode_t code
                     , const void *buffer = 0
                     , int32_t size = 0);

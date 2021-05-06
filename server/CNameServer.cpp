@@ -88,6 +88,8 @@ void CNameServer::onInvoke(CBaseJob::Ptr &msg_ref)
 void CNameServer::prepareAddress(const CFdbAddressDesc &addr_desc, NFdbBase::FdbMsgAddressItem *item)
 {
     item->fromSocketAddress(addr_desc.mAddress);
+    item->set_secure(addr_desc.mAddress.mSecure);
+
     if (addr_desc.mUDPPort != FDB_INET_PORT_INVALID)
     {
         item->set_udp_port(addr_desc.mUDPPort);
@@ -109,17 +111,36 @@ void CNameServer::populateAddrList(const tAddressDescTbl &addr_tbl, NFdbBase::Fd
     }
 }
 
+void CNameServer::populateNsAddrList(NFdbBase::FdbMsgHostAddress &host_address, const char *self_addr)
+{
+    auto it = mRegistryTbl.find(CNsConfig::getNameServerName());
+    if (it != mRegistryTbl.end())
+    {
+        auto &addr_tbl = it->second.mAddrTbl;
+        for (auto desc_it = addr_tbl.begin(); desc_it != addr_tbl.end(); ++desc_it)
+        {
+            if ((desc_it->mAddress.mType != FDB_SOCKET_IPC) &&
+                    (desc_it->mStatus == CFdbAddressDesc::ADDR_BOUND) &&
+                    (desc_it->mAddress.mAddr != FDB_LOCAL_HOST))
+            {
+                if (!self_addr || (desc_it->mAddress.mAddr == self_addr))
+                {
+                    prepareAddress(*desc_it, host_address.add_address_list());
+                }
+            }
+        }
+    }
+}
+
 void CNameServer::setHostInfo(CFdbSession *session, NFdbBase::FdbMsgServiceInfo *msg_svc_info, const char *svc_name)
 {
     std::string host_ip;
-    if (!mHostProxy->hostIp(host_ip, session))
+    if (!session->hostIp(host_ip))
     {
         host_ip = FDB_IP_ALL_INTERFACE;
     }
-    std::string ns_url;
-    CBaseSocketFactory::buildUrl(ns_url, host_ip.c_str(), CNsConfig::getNameServerTCPPort());
     msg_svc_info->host_addr().set_ip_address(host_ip);
-    msg_svc_info->host_addr().set_ns_url(ns_url);
+    populateNsAddrList(msg_svc_info->host_addr());
     msg_svc_info->host_addr().set_host_name(mHostProxy->hostName());
 }
 
@@ -154,9 +175,10 @@ bool CNameServer::addressRegistered(const tAddressDescTbl &addr_list,
     for (auto it = addr_list.begin(); it != addr_list.end(); ++it)
     {
         auto &addr_desc = *it;
-        // Only one interface is allowed for each service.
+        // Only two interface is allowed for each service: secure and normal
         if ((addr_desc.mAddress.mType == sckt_addr.mType) &&
-             !addr_desc.mAddress.mAddr.compare(sckt_addr.mAddr))
+             !addr_desc.mAddress.mAddr.compare(sckt_addr.mAddr) &&
+             (addr_desc.mAddress.mSecure == sckt_addr.mSecure))
         {
             return true;
         }
@@ -170,7 +192,14 @@ void CNameServer::addOneServiceAddress(const std::string &svc_name,
                                        NFdbBase::FdbMsgAddressList *msg_addr_list)
 {
     tSocketAddrTbl sckt_addr_tbl;
-    allocateAddress(skt_type, svc_name.c_str(), sckt_addr_tbl);
+    if (skt_type == FDB_SOCKET_IPC)
+    {
+        allocateIPCAddress(svc_name, sckt_addr_tbl);
+    }
+    else
+    {
+        allocateTCPAddress(svc_name, sckt_addr_tbl, addr_tbl.mAllowTcpNormal, addr_tbl.mAllowTcpSecure);
+    }
     for (auto it = sckt_addr_tbl.begin(); it != sckt_addr_tbl.end(); ++it)
     {
         if (addressRegistered(addr_tbl.mAddrTbl, *it))
@@ -217,7 +246,8 @@ bool CNameServer::addServiceAddress(const std::string &svc_name,
 bool CNameServer::addServiceAddress(const std::string &svc_name,
                                     FdbSessionId_t sid,
                                     EFdbSocketType skt_type,
-                                    NFdbBase::FdbMsgAddressList *msg_addr_list)
+                                    NFdbBase::FdbMsgAddressList *msg_addr_list,
+                                    uint32_t flag)
 {
     auto &addr_tbl = mRegistryTbl[svc_name];
     CFdbToken::allocateToken(addr_tbl.mTokens);
@@ -226,6 +256,8 @@ bool CNameServer::addServiceAddress(const std::string &svc_name,
         populateTokens(addr_tbl.mTokens, *msg_addr_list);
     }
     addr_tbl.mSid = sid;
+    addr_tbl.mAllowTcpSecure = !!(flag & FDB_NS_ALLOW_TCP_SECURE);
+    addr_tbl.mAllowTcpNormal = !!(flag & FDB_NS_ALLOW_TCP_NORMAL);
 
     return addServiceAddress(svc_name, addr_tbl, skt_type, msg_addr_list);
 }
@@ -250,7 +282,7 @@ void CNameServer::onAllocServiceAddressReq(CBaseJob::Ptr &msg_ref)
     }
 
     NFdbBase::FdbMsgAddressList reply_addr_list;
-    if (!addServiceAddress(svc_name.name(), sid, getSocketType(sid), &reply_addr_list))
+    if (!addServiceAddress(svc_name.name(), sid, getSocketType(sid), &reply_addr_list, svc_name.flag()))
     {
         msg->status(msg_ref, NFdbBase::FDB_ST_NOT_AVAILABLE);
         return;
@@ -258,31 +290,6 @@ void CNameServer::onAllocServiceAddressReq(CBaseJob::Ptr &msg_ref)
 
     CFdbParcelableBuilder builder(reply_addr_list);
     msg->reply(msg_ref, builder);
-}
-
-void CNameServer::buildSpecificTCPAddress(CFdbSession *session,
-                                          int32_t port,
-                                          std::string &out_url)
-{
-    if (!session)
-    {
-        return;
-    }
-    /*
-     * name server should not send FDB_IP_ALL_INTERFACE to client.
-     * Instead specific IP address should be used. But a host has
-     * several interfaces(IP address). Which one should be sent?
-     * Here IP address of the interface connecting to name server
-     * is used as IP address of the server.
-     */
-    CFdbSessionInfo sinfo;
-    session->getSessionInfo(sinfo);
-    auto session_addr = sinfo.mContainerSocket.mAddress;
-    if (session_addr->mType != FDB_SOCKET_IPC)
-    {
-        // The same port number but a specific IP address
-        CBaseSocketFactory::buildUrl(out_url, sinfo.mConn->mSelfAddress.mAddr.c_str(), port);
-    }
 }
 
 void CNameServer::populateTokensRemote(const CFdbToken::tTokenList &tokens,
@@ -509,7 +516,7 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
         {
             if (desc->mStatus != CFdbAddressDesc::ADDR_BOUND)
             {
-                if (!reconnectToAddress(desc, svc_name.c_str()))
+                if (!rebindToAddress(desc, svc_name.c_str()))
                 {
                     if (desc_it != addr_tbl.mAddrTbl.end())
                     {
@@ -530,19 +537,50 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
             else
             {
                 prepareAddress(*desc, broadcast_tcp_addr_list.add_address_list());
-                if (is_host_server && !specific_hs_ip_found)
+                if (is_host_server)
                 {
                     if (desc->mAddress.mAddr == FDB_IP_ALL_INTERFACE)
                     {
-                        if (hs_tcp_url.empty())
+                        if (!specific_hs_ip_found)
                         {
-                            buildSpecificTCPAddress(msg->getSession(),
-                                                    desc->mAddress.mPort, hs_tcp_url);
+                            /*
+                             * name server should not send FDB_IP_ALL_INTERFACE to client.
+                             * Instead specific IP address should be used. But a host has
+                             * several interfaces(IP address). Which one should be sent?
+                             * Here IP address of the interface connecting to name server
+                             * is used as IP address of the server.
+                             */
+                            std::string host_ip;
+                            auto session = msg->getSession();
+                            if (session)
+                            {
+                                session->hostIp(host_ip);
+                                if (!host_ip.empty())
+                                {
+                                    if (hs_tcp_url.empty())
+                                    {
+                                        CBaseSocketFactory::buildUrl(hs_tcp_url, host_ip.c_str(),
+                                                                 desc->mAddress.mPort, desc->mAddress.mSecure);
+                                    }
+                                    else if (desc->mAddress.mSecure)
+                                    {   // prefer secure address over normal
+                                        CBaseSocketFactory::buildUrl(hs_tcp_url, host_ip.c_str(),
+                                                                 desc->mAddress.mPort, desc->mAddress.mSecure);
+                                    }
+                                }
+                            }
                         }
                     }
                     else
                     {
-                        hs_tcp_url = desc->mAddress.mUrl;
+                        if (hs_tcp_url.empty())
+                        {
+                            hs_tcp_url = desc->mAddress.mUrl;
+                        }
+                        else if (desc->mAddress.mSecure)
+                        {   // prefer secure address over normal
+                            hs_tcp_url = desc->mAddress.mUrl;
+                        }
                         specific_hs_ip_found = true;
                     }
                 }
@@ -563,7 +601,7 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
     }
     else
     {
-        LOG_I("CNameServer: Registry request of service %s is processed.\n", svc_name.c_str());
+        LOG_I("CNameServer: Service %s is registered.\n", svc_name.c_str());
     }
     
     if (is_host_server)
@@ -583,9 +621,9 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
             addr_tbl.mAddrTbl.resize(addr_tbl.mAddrTbl.size() + 1);
             auto &desc = addr_tbl.mAddrTbl.back();
 #if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
-            allocateAddress(mLocalAllocator, FDB_SVC_HOST_SERVER, desc.mAddress);
+            allocateAddress(mLocalAllocator, FDB_SVC_HOST_SERVER, desc.mAddress, TCPSecureEnabled());
 #else
-            allocateAddress(mIPCAllocator, FDB_SVC_HOST_SERVER, desc.mAddress);
+            allocateAddress(mIPCAllocator, FDB_SVC_HOST_SERVER, desc.mAddress, false);
 #endif
         }
         connectToHostServer(hs_url.c_str(), true);
@@ -643,15 +681,15 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
     }
 }
 
-bool CNameServer::reconnectToAddress(CFdbAddressDesc *addr_desc, const char *svc_name)
+bool CNameServer::rebindToAddress(CFdbAddressDesc *addr_desc, const char *svc_name)
 {
-    if (addr_desc->reconnect_cnt >= CNsConfig::getAddressBindRetryCnt())
+    if (addr_desc->mRebindCount >= CNsConfig::getAddressBindRetryCnt())
     {
         LOG_E("CNameServer: Service %s: fail to bind address.\n", svc_name);
-        addr_desc->reconnect_cnt = 0;
+        addr_desc->mRebindCount = 0;
         return false;
     }
-    addr_desc->reconnect_cnt++;
+    addr_desc->mRebindCount++;
 
     int32_t udp_port = FDB_INET_PORT_INVALID;
 
@@ -660,7 +698,7 @@ bool CNameServer::reconnectToAddress(CFdbAddressDesc *addr_desc, const char *svc
     if (addr_desc->mAddress.mType == FDB_SOCKET_IPC)
     {
 #if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
-        addr_desc->reconnect_cnt = 0;
+        addr_desc->mRebindCount = 0;
         return false;
 #else
         allocator = &mIPCAllocator;
@@ -668,19 +706,19 @@ bool CNameServer::reconnectToAddress(CFdbAddressDesc *addr_desc, const char *svc
     }
     else
     {
-        auto it = mTCPAllocators.find(addr_desc->mAddress.mAddr);
-        if (it == mTCPAllocators.end())
-        {   // We come here if the address is not allocated by NS or HS fail to bind
+        allocator = getTCPAllocator(addr_desc->mAddress.mAddr);
+        if (!allocator)
+        {
             LOG_E("CNameServer: Service %s: unable to allocate address for IP %s\n", svc_name,
                   addr_desc->mAddress.mAddr.c_str());
-            addr_desc->reconnect_cnt = 0;
+            addr_desc->mRebindCount = 0;
             return false;
         }
-        allocator = &it->second;
         allocateUDPPort(addr_desc->mAddress.mAddr.c_str(), udp_port);
     }
     CFdbSocketAddr sckt_addr;
-    bool ret = allocateAddress(*allocator, IAddressAllocator::getSvcType(svc_name), sckt_addr);
+    bool ret = allocateAddress(*allocator, IAddressAllocator::getSvcType(svc_name), sckt_addr,
+                               addr_desc->mAddress.mSecure);
     if (ret && CBaseSocketFactory::parseUrl(sckt_addr.mUrl.c_str(), addr_desc->mAddress))
     {
         addr_desc->mUDPPort = udp_port;
@@ -688,6 +726,7 @@ bool CNameServer::reconnectToAddress(CFdbAddressDesc *addr_desc, const char *svc
         NFdbBase::FdbMsgAddressList addr_list;
         auto item = addr_list.add_address_list();
         item->fromSocketAddress(sckt_addr);
+        item->set_secure(addr_desc->mAddress.mSecure);
         if (udp_port != FDB_INET_PORT_INVALID)
         {
             item->set_udp_port(udp_port);
@@ -701,7 +740,7 @@ bool CNameServer::reconnectToAddress(CFdbAddressDesc *addr_desc, const char *svc
         return true;
     }
 
-    addr_desc->reconnect_cnt = 0;
+    addr_desc->mRebindCount = 0;
     return false;
 }
 
@@ -818,7 +857,7 @@ void CNameServer::onQueryHostReq(CBaseJob::Ptr &msg_ref)
 {
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
     NFdbBase::FdbMsgHostAddressList host_tbl;
-    mHostProxy->getHostTbl(host_tbl);
+    mHostProxy->getHostTbl(host_tbl, getSession(msg->session()));
     CFdbParcelableBuilder builder(host_tbl);
     msg->reply(msg_ref, builder);
 }
@@ -921,7 +960,7 @@ void CNameServer::onHostOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribe
 {
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
     NFdbBase::FdbMsgHostAddressList host_tbl;
-    mHostProxy->getHostTbl(host_tbl);
+    mHostProxy->getHostTbl(host_tbl, getSession(msg->session()));
     CFdbParcelableBuilder builder(host_tbl);
     msg->broadcast(sub_item->msg_code(), builder);
 }
@@ -1027,12 +1066,12 @@ void CNameServer::allocateUDPPortForClients(NFdbBase::FdbMsgAddressList &addr_li
 }
 
 bool CNameServer::allocateAddress(IAddressAllocator &allocator, FdbServerType svc_type,
-                                  CFdbSocketAddr &sckt_addr)
+                                  CFdbSocketAddr &sckt_addr, bool secure)
 {
     int32_t retries =  (int32_t)mRegistryTbl.size() + 8; // 8 is just come to me...
     while (--retries > 0)
     {
-        allocator.allocate(sckt_addr, svc_type);
+        allocator.allocate(sckt_addr, svc_type, secure);
         if ((sckt_addr.mType == FDB_SOCKET_TCP) && (sckt_addr.mPort == FDB_INET_PORT_AUTO))
         {
             return true;
@@ -1058,19 +1097,16 @@ void CNameServer::createTCPAllocator()
     // local HS can be retrieved. But for local HS FDB_LOCAL_HOST might be
     // returned and should be skipped. For local NS of xNX since connection
     // is UDS IP address can not be retrieved.
-    std::string host_ip;
-    if (mHostProxy->hostIp(host_ip))
+    const char *host_ip = 0;
+    if (!mHostProxy->getSelfIp().empty() && mHostProxy->getSelfIp().compare(FDB_LOCAL_HOST))
     {
-        if (!host_ip.compare(FDB_LOCAL_HOST))
-        {
-            host_ip = "";
-        }
+        host_ip = mHostProxy->getSelfIp().c_str();
     }
-    if (!host_ip.empty())
+    if (host_ip)
     {   // add ip address of HS if connection with HS is via TCP
         // this means interface of HS will always binded
         auto &allocator = mTCPAllocators[host_ip];
-        allocator.setInterfaceIp(host_ip.c_str());
+        allocator.setInterfaceIp(host_ip);
     }
 
     for (auto it = mIpInterfaces.begin(); it != mIpInterfaces.end(); ++it)
@@ -1105,28 +1141,66 @@ void CNameServer::createTCPAllocator()
     }
 }
 
-void CNameServer::allocateTCPAddress(FdbServerType svc_type, tSocketAddrTbl &sckt_addr_tbl)
+IAddressAllocator *CNameServer::getTCPAllocator(const std::string &ip_address)
 {
-    for (auto it = mTCPAllocators.begin(); it != mTCPAllocators.end(); ++it)
+    auto it = mTCPAllocators.find(ip_address);
+    if (it == mTCPAllocators.end())
+    {
+#if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
+        // For windows, TCP is also used for local communication
+        if (!ip_address.compare(FDB_LOCAL_HOST))
+        {
+            return &mLocalAllocator;
+        }
+#endif
+        return 0;
+    }
+    return &it->second;
+}
+
+void CNameServer::allocateTCPAddress(IAddressAllocator &allocator, FdbServerType svc_type, 
+                                      tSocketAddrTbl &sckt_addr_tbl, bool allow_normal, bool allow_secure)
+{
+    if (allow_normal)
     {
         sckt_addr_tbl.resize(sckt_addr_tbl.size() + 1);
-        if (!allocateAddress(it->second, svc_type, sckt_addr_tbl.back()))
+        CFdbSocketAddr &sckt_addr = sckt_addr_tbl.back();
+        if (!allocateAddress(allocator, svc_type, sckt_addr, false))
         {
             sckt_addr_tbl.pop_back();
         }
     }
+    if (allow_secure)
+    {
+        sckt_addr_tbl.resize(sckt_addr_tbl.size() + 1);
+        CFdbSocketAddr &sckt_addr = sckt_addr_tbl.back();
+        if (allocateAddress(allocator, svc_type, sckt_addr, true))
+        {
+            sckt_addr.mSecure = true;
+        }
+        else
+        {
+            sckt_addr_tbl.pop_back();
+        }
+    }
+}
+
+void CNameServer::allocateTCPAddress(FdbServerType svc_type, tSocketAddrTbl &sckt_addr_tbl,
+                                     bool allow_normal, bool allow_secure)
+{
+    for (auto it = mTCPAllocators.begin(); it != mTCPAllocators.end(); ++it)
+    {
+        allocateTCPAddress(it->second, svc_type, sckt_addr_tbl, allow_normal, allow_secure);
+    }
 
 #if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
     // For windows, always allocate from local host
-    sckt_addr_tbl.resize(sckt_addr_tbl.size() + 1);
-    if (!allocateAddress(mLocalAllocator, svc_type, sckt_addr_tbl.back()))
-    {
-        sckt_addr_tbl.pop_back();
-    }
+    allocateTCPAddress(mLocalAllocator, svc_type, sckt_addr_tbl, allow_normal, allow_secure);
 #endif
 }
 
-void CNameServer::allocateTCPAddress(const std::string &svc_name, tSocketAddrTbl &sckt_addr_tbl)
+void CNameServer::allocateTCPAddress(const std::string &svc_name, tSocketAddrTbl &sckt_addr_tbl,
+                                     bool allow_normal, bool allow_secure)
 {
     auto svc_type = IAddressAllocator::getSvcType(svc_name.c_str());
 
@@ -1143,10 +1217,12 @@ void CNameServer::allocateTCPAddress(const std::string &svc_name, tSocketAddrTbl
         {
             if (svc_type == FDB_SVC_HOST_SERVER)
             {
+                // Host Server shall own TCP address, thereby TCP allocators is created.
+                // However, other services shall not own TCP address until host server
+                // is online. Thereby we remove the TCP allocators. This is not grace but
+                // workable since port number of host server is statically allocated
                 createTCPAllocator();
-                allocateTCPAddress(svc_type, sckt_addr_tbl);
-                // This is not grace but workable since address of host server does
-                // not depends on context
+                allocateTCPAddress(svc_type, sckt_addr_tbl, allow_normal, allow_secure);
                 mTCPAllocators.clear();
             }
 #if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
@@ -1161,24 +1237,19 @@ void CNameServer::allocateTCPAddress(const std::string &svc_name, tSocketAddrTbl
         }
     }
 
-    allocateTCPAddress(svc_type, sckt_addr_tbl);
+    allocateTCPAddress(svc_type, sckt_addr_tbl, allow_normal, allow_secure);
 }
 
 void CNameServer::allocateIPCAddress(const std::string &svc_name, tSocketAddrTbl &sckt_addr_tbl)
 {
 #if !defined(__WIN32__) && !defined(CONFIG_FORCE_LOCALHOST)
     sckt_addr_tbl.resize(sckt_addr_tbl.size() + 1);
-    if (!allocateAddress(mIPCAllocator, IAddressAllocator::getSvcType(svc_name.c_str()), sckt_addr_tbl.back()))
+    if (!allocateAddress(mIPCAllocator, IAddressAllocator::getSvcType(svc_name.c_str()),
+                         sckt_addr_tbl.back(), false))
     {
         sckt_addr_tbl.pop_back();
     }
 #endif
-}
-
-void CNameServer::allocateAddress(EFdbSocketType sckt_type, const std::string &svc_name, tSocketAddrTbl &sckt_addr_tbl)
-{
-    (sckt_type == FDB_SOCKET_IPC) ? allocateIPCAddress(svc_name, sckt_addr_tbl) :
-                                    allocateTCPAddress(svc_name, sckt_addr_tbl);
 }
 
 EFdbSocketType CNameServer::getSocketType(FdbSessionId_t sid)
@@ -1196,14 +1267,14 @@ EFdbSocketType CNameServer::getSocketType(FdbSessionId_t sid)
     }
 }
 
-void CNameServer::onOffline(FdbSessionId_t sid, bool is_last)
+void CNameServer::onOffline(const CFdbOnlineInfo &info)
 {
     for (auto it = mRegistryTbl.begin(); it != mRegistryTbl.end();)
     {
         auto &addr_tbl = it->second;
         auto cur_it = it;
         ++it;
-        if (addr_tbl.mSid == sid)
+        if (addr_tbl.mSid == info.mSid)
         {
             removeService(cur_it);
         }
@@ -1278,7 +1349,8 @@ bool CNameServer::online(const char *hs_url, const char *hs_name,
 
     mHostProxy = new CHostProxy(this, hs_name);
     auto ns_name = name().c_str();
-    addServiceAddress(ns_name, FDB_INVALID_ID, FDB_SOCKET_IPC, 0);
+    addServiceAddress(ns_name, FDB_INVALID_ID, FDB_SOCKET_IPC, 0, TCPSecureEnabled() ?
+                        (FDB_NS_ALLOW_TCP_SECURE | FDB_NS_ALLOW_TCP_NORMAL) : FDB_NS_ALLOW_TCP_NORMAL);
     auto it = mRegistryTbl.find(ns_name);
     if (it == mRegistryTbl.end())
     {
@@ -1305,9 +1377,8 @@ void CNameServer::connectToHostServer(const char *hs_url, bool is_local)
     }
 }
 
-const std::string CNameServer::getNsTCPUrl(const char *ip_addr)
+void CNameServer::getNsTCPUrl(std::string &ns_url, const char *ip_addr)
 {
-    std::string ns_url;
     std::string host_ip;
     if (ip_addr)
     {
@@ -1315,13 +1386,14 @@ const std::string CNameServer::getNsTCPUrl(const char *ip_addr)
     }
     else
     {
-        mHostProxy->hostIp(host_ip);
+        host_ip = mHostProxy->getSelfIp();
+        if (host_ip.empty())
+        {
+            host_ip = FDB_IP_ALL_INTERFACE;
+        }
     }
-    if (!host_ip.empty())
-    {
-        CBaseSocketFactory::buildUrl(ns_url, host_ip.c_str(), CNsConfig::getNameServerTCPPort());
-    }
-    return ns_url;
+    CBaseSocketFactory::buildUrl(ns_url, host_ip.c_str(), CNsConfig::getNameServerTCPPort(TCPSecureEnabled()),
+                                 TCPSecureEnabled());
 }
 
 int32_t CNameServer::getSecurityLevel(CFdbSession *session, const char *svc_name)

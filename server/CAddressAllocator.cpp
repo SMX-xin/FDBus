@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include "CAddressAllocator.h"
 #include <utils/CNsConfig.h>
+#include <common_base/CBaseSocketFactory.h>
 #include <string.h>
 
 FdbServerType IAddressAllocator::getSvcType(const char *svc_name)
@@ -40,7 +41,7 @@ CIPCAddressAllocator::CIPCAddressAllocator()
 {
 }
 
-void CIPCAddressAllocator::allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type)
+void CIPCAddressAllocator::allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure)
 {
     if (svc_type == FDB_SVC_NAME_SERVER)
     {
@@ -65,6 +66,7 @@ void CIPCAddressAllocator::allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc
 
     sckt_addr.mPort = 0;
     sckt_addr.mType = FDB_SOCKET_IPC;
+    sckt_addr.mSecure = secure;
 }
 
 void CIPCAddressAllocator::reset()
@@ -79,16 +81,16 @@ CTCPAddressAllocator::CTCPAddressAllocator()
 {
 }
 
-void CTCPAddressAllocator::allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type)
+void CTCPAddressAllocator::allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure)
 {
     int32_t port;
     if (svc_type == FDB_SVC_NAME_SERVER)
     {
-        port = CNsConfig::getIntNameServerTCPPort();
+        port = CNsConfig::getIntNameServerTCPPort(secure);
     }
     else if (svc_type == FDB_SVC_HOST_SERVER)
     {
-        port = CNsConfig::getIntHostServerTCPPort();
+        port = CNsConfig::getIntHostServerTCPPort(secure);
     }
     else
     {
@@ -109,8 +111,8 @@ void CTCPAddressAllocator::allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc
     sckt_addr.mPort = port;
     sckt_addr.mType = FDB_SOCKET_TCP;
     sckt_addr.mAddr = mInterfaceIp;
-    sckt_addr.mUrl = FDB_URL_TCP;
-    sckt_addr.mUrl = sckt_addr.mUrl + mInterfaceIp + ":" + port_string;
+    sckt_addr.mSecure = secure;
+    CBaseSocketFactory::buildUrl(sckt_addr.mUrl, mInterfaceIp.c_str(), port_string, secure);
 }
 
 void CTCPAddressAllocator::reset()

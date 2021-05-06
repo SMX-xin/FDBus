@@ -41,17 +41,17 @@ public:
         connect(peer_url.c_str());
     }
 protected:
-    void onOnline(FdbSessionId_t sid, bool is_first);
+    void onOnline(const CFdbOnlineInfo &info);
 private:
     CFdbEventRouter *mRouter;
     std::string mPeerName;
 };
 
-void CEventRouterProxy::onOnline(FdbSessionId_t sid, bool is_first)
+void CEventRouterProxy::onOnline(const CFdbOnlineInfo &info)
 {
-    if (is_first)
+    if (info.mFirstOrLast)
     {
-        mRouter->syncEventPool(getSession(sid));
+        mRouter->syncEventPool(getSession(info.mSid));
     }
 }
 
@@ -78,10 +78,8 @@ void CFdbEventRouter::connectPeers()
     }
 }
 
-void CFdbEventRouter::routeMessage(CBaseJob::Ptr &msg_ref)
+void CFdbEventRouter::routeMessage(CFdbSession *session, CFdbMessage *msg)
 {
-    auto msg = castToMessage<CBaseMessage *>(msg_ref);
-    auto session = msg->getSession();
     for (auto it = mPeerTbl.begin(); it != mPeerTbl.end(); ++it)
     {
         /* avoid back and forth between NCs */

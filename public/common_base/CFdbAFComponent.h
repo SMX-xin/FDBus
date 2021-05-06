@@ -102,7 +102,8 @@ public:
                 , FdbMsgCode_t code
                 , IFdbMsgBuilder &data
                 , CFdbBaseObject::tInvokeCallbackFn callback
-                , int32_t timeout = 0);
+                , int32_t timeout = 0
+                , enum EFdbQOS qos = FDB_QOS_DEFAULT);
 
     // This method is wrapper of CFdbBaseObject::invoke[10] but the worker is taken
     // from mWorker()
@@ -112,6 +113,7 @@ public:
                 , const void *buffer = 0
                 , int32_t size = 0
                 , int32_t timeout = 0
+                , enum EFdbQOS qos = FDB_QOS_DEFAULT
                 , const char *log_info = 0);
 
 protected:

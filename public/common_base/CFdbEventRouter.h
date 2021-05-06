@@ -19,7 +19,6 @@
 
 #include <vector>
 #include "common_defs.h"
-#include "CBaseJob.h"
 
 class CBaseEndpoint;
 class CFdbMessage;
@@ -35,7 +34,7 @@ public:
     ~CFdbEventRouter();
     void addPeer(const char *peer_name);
     void connectPeers();
-    void routeMessage(CBaseJob::Ptr &msg_ref);
+    void routeMessage(CFdbSession *session, CFdbMessage *msg);
     void syncEventPool(CFdbSession *session);
     CBaseEndpoint *endpoint() const
     {

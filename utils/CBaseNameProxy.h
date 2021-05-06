@@ -22,6 +22,8 @@
 #include <server/CFdbIfNameServer.h>
 #include <common_base/CBaseJob.h>
 
+class CFdbSession;
+
 class CBaseNameProxy : public CBaseClient
 {
 public:
@@ -35,7 +37,7 @@ public:
 protected:
     void subscribeListener(NFdbBase::FdbNsMsgCode code, const char *svc_name);
     void unsubscribeListener(NFdbBase::FdbNsMsgCode code, const char *svc_name);
-    void replaceSourceUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdbSession *session);
+    virtual void validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdbSession *session) {}
 };
 
 #endif

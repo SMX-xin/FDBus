@@ -19,6 +19,7 @@
 #include <common_base/CFdbMessage.h>
 #include <common_base/CBaseServer.h>
 #include <common_base/CBaseSocketFactory.h>
+#include <common_base/CFdbSession.h>
 #include <utils/CNsConfig.h>
 #include <utils/Log.h>
 #include <fdbus/CFdbWatchdog.h>
@@ -84,10 +85,7 @@ bool CIntraNameProxy::connectToNameServer()
     }
     const char *url;
 #if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
-    std::string std_url;
-    CBaseSocketFactory::buildUrl(std_url, FDB_LOCAL_HOST,
-                                 CNsConfig::getNameServerTCPPort());
-    url = std_url.c_str();
+    url = CNsConfig::getNameServerTCPUrl(TCPSecureEnabled());
 #else
     url = CNsConfig::getNameServerIPCUrl();
 #endif
@@ -163,6 +161,8 @@ void CIntraNameProxy::registerService(const char *svc_name, CBaseEndpoint *endpo
                                        endpoint->context()->ctxId(), endpoint->epid());
     NFdbBase::FdbMsgServerName msg_svc_name;
     msg_svc_name.set_name(svc_name);
+    msg_svc_name.set_allow_tcp_normal(endpoint->enableTCP());
+    msg_svc_name.set_allow_tcp_secure(endpoint->TCPSecureEnabled());
     CFdbParcelableBuilder builder(msg_svc_name);
     invoke(msg, builder);
 }
@@ -185,8 +185,9 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
     auto svc_name = msg_addr_list.service_name().c_str();
     const std::string &host_name = msg_addr_list.host_name();
     bool is_offline = msg_addr_list.address_list().empty();
-    int32_t success_count = 0;
-    int32_t failure_count = 0;
+    int32_t udp_success_count = 0;
+    int32_t udp_failure_count = 0;
+    int32_t tcp_failure_count = 0;
     
     auto &container = context->getEndpoints().getContainer();
     for (auto ep_it = container.begin(); ep_it != container.end(); ++ep_it)
@@ -237,6 +238,9 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
 
                 // for client, size of addr_list is always 1, which is ensured by name server
                 auto &addr_list = msg_addr_list.address_list();
+                bool udp_failure = false;
+                bool udp_success = false;
+                bool tcp_failure = false;
                 for (auto it = addr_list.vpool().begin(); it != addr_list.vpool().end(); ++it)
                 {
                     int32_t udp_port = FDB_INET_PORT_INVALID;
@@ -256,28 +260,38 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
                             if (!session_container->getUDPSocketInfo(socket_info) ||
                                 (!FDB_VALID_PORT(socket_info.mAddress->mPort)))
                             {
-                                failure_count++;
+                                udp_failure = true;
                             }
                             else
                             {
-                                success_count++;
+                                udp_success = true;
                             }
                         }
-                        LOG_E("CIntraNameProxy: Server: %s, address %s is connected.\n",
+                        LOG_I("CIntraNameProxy: Server: %s, address %s is connected.\n",
                                 svc_name, it->tcp_ipc_url().c_str());
-                        // only connect to the first url of the same server.
-                        break;
                     }
                     else
                     {
                         LOG_E("CIntraNameProxy: Fail to connect to %s!\n", it->tcp_ipc_url().c_str());
-                        //TODO: do something for me!
+                        tcp_failure = true;
                     }
+                }
+                if (udp_failure)
+                {
+                    udp_failure_count++;
+                }
+                if (udp_success)
+                {
+                    udp_success_count++;
+                }
+                if (tcp_failure)
+                {
+                    tcp_failure_count++;
                 }
             }
         }
     }
-    if (!is_offline && failure_count)
+    if (!is_offline && udp_failure_count)
     {
         // msg->isInitialResponse() true: client starts after server; UDP port will be
         //                                allocated for each client
@@ -295,11 +309,15 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
         {   // client starts before server and at least one fails to bind UDP: In this case
             // we should send requests of the same number as failures in the hope that we
             // can get enough response with new UDP port ID
-            nr_request = failure_count;
+            nr_request = udp_failure_count;
         }
-        else if (!(is_init_response && success_count))
+        else if (!(is_init_response && udp_success_count))
         {   // client starts after server and none success to bind UDP: in this case only
             // one request is needed since there are several other requesting on-going
+            nr_request = 1;
+        }
+        if (tcp_failure_count && !nr_request)
+        {
             nr_request = 1;
         }
         for (int32_t i = 0; i < nr_request; ++i)
@@ -440,7 +458,8 @@ void CIntraNameProxy::doBindAddress(CFdbBaseContext *context, FdbEndpointId_t ep
                         LOG_W("CIntraNameProxy: Server: %s, port %d is intended but get %d.\n",
                                svc_name, it->tcp_port(), info.mAddress->mPort);
                     }
-                    CBaseSocketFactory::buildUrl(url, it->tcp_ipc_address().c_str(), info.mAddress->mPort);
+                    CBaseSocketFactory::buildUrl(url, it->tcp_ipc_address().c_str(), info.mAddress->mPort,
+                                                 it->is_secure());
                     addr_status->bind_address(url);
                     char_url = url.c_str();
                 }
@@ -518,7 +537,7 @@ void CIntraNameProxy::onConnectTimer(CMethodLoopTimer<CIntraNameProxy> *timer)
     }
 }
 
-void CIntraNameProxy::onOnline(FdbSessionId_t sid, bool is_first)
+void CIntraNameProxy::onOnline(const CFdbOnlineInfo &info)
 {
     mConnectTimer.disable();
     
@@ -533,7 +552,7 @@ void CIntraNameProxy::onOnline(FdbSessionId_t sid, bool is_first)
     queryServiceAddress();
 }
 
-void CIntraNameProxy::onOffline(FdbSessionId_t sid, bool is_last)
+void CIntraNameProxy::onOffline(const CFdbOnlineInfo &info)
 {
     if (mEnableReconnectToNS)
     {
@@ -588,6 +607,73 @@ void CIntraNameProxy::registerNsWatchdogListener(tNsWatchdogListenerFn &watchdog
     }
 }
 
+void CIntraNameProxy::validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdbSession *session)
+{
+    if (!session || msg_addr_list.address_list().pool().empty())
+    {
+        return;
+    }
+    
+    // make sure 1) UDS and FDB_LOCAL_HOST is preferred
+    //           2) FDB_IP_ALL_INTERFACE is replaced with peer address
+    //           3) order of interface:
+    //              UDS -> FDB_LOCAL_HOST -> identical to peer -> all interface (should be replaced) -> others
+
+    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem>::tPool &pool =
+                                    msg_addr_list.address_list().vpool();
+    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> ipc_candidates;
+    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> localhost_candidates;
+    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> all_if_candidates;
+    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> fallback_candidates;
+    for (auto it = pool.begin(); it != pool.end(); ++it)
+    {
+        if (it->address_type() == FDB_SOCKET_IPC)
+        {
+            auto item = ipc_candidates.Add();
+            *item = *it;
+        }
+        else if (it->tcp_ipc_address() == FDB_LOCAL_HOST)
+        {
+            auto item = localhost_candidates.Add();
+            *item = *it;
+        }
+        else if (it->tcp_ipc_address() == FDB_IP_ALL_INTERFACE)
+        {
+            auto item = all_if_candidates.Add();
+            *item = *it;
+            item->set_tcp_ipc_address(FDB_LOCAL_HOST);
+            CBaseSocketFactory::buildUrl(item->tcp_ipc_url(), FDB_LOCAL_HOST,
+                                         it->tcp_port(), it->is_secure());
+        }
+        else
+        {
+            auto item = fallback_candidates.Add();
+            *item = *it;
+        }
+    }
+
+    if (!ipc_candidates.empty())
+    {
+        msg_addr_list.address_list().vpool() = ipc_candidates.vpool();
+    }
+    else if (!localhost_candidates.empty())
+    {
+        msg_addr_list.address_list().vpool() = localhost_candidates.vpool();
+    }
+    else if (!all_if_candidates.empty())
+    {
+        msg_addr_list.address_list().vpool() = all_if_candidates.vpool();
+    }
+    else if (!fallback_candidates.empty())
+    {
+        msg_addr_list.address_list().vpool() = fallback_candidates.vpool();
+    }
+    else
+    {
+        LOG_E("CInterNameProxy: unable to broadcast address!\n", msg_addr_list.service_name().c_str());
+    }
+}
+
 class CConnectToServerJob : public CMethodJob<CIntraNameProxy>
 {
 public:
@@ -630,7 +716,7 @@ void CIntraNameProxy::connectToServer(CFdbMessage *msg, FdbContextId_t ctx_id, F
             return;
         }
 
-        replaceSourceUrl(job->mAddressList, session);
+        validateUrl(job->mAddressList, session);
         it->second->sendAsyncEndeavor(job);
     }
 }

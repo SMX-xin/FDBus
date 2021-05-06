@@ -23,48 +23,19 @@ extern "C"
 {
 #endif
 
-typedef struct fdb_message_tag
+typedef struct fdb_sync_message_tag
 {
-    FdbSessionId_t sid;
-    FdbMsgCode_t msg_code;
-    uint8_t *msg_data;
-    int32_t data_size;
-    int32_t status;
+    fdb_message_t msg;
     void *msg_buffer;
-    const char *topic;
-}fdb_message_t;
+}fdb_sync_message_t;
 
 struct fdb_client_tag;
 typedef void (*fdb_client_online_fn_t)(struct fdb_client_tag *self, FdbSessionId_t sid);
 typedef void (*fdb_client_offline_fn_t)(struct fdb_client_tag *self, FdbSessionId_t sid);
-typedef void (*fdb_client_reply_fn_t)(struct fdb_client_tag *self,
-                                      FdbSessionId_t sid,
-                                      FdbMsgCode_t msg_code,
-                                      const uint8_t *msg_data,
-                                      int32_t data_size,
-                                      int32_t status,
-                                      void *user_data);
-typedef void (*fdb_message_reply_fn_t)(struct fdb_client_tag *self,
-                                       FdbSessionId_t sid,
-                                       FdbMsgCode_t msg_code,
-                                       const uint8_t *msg_data,
-                                       int32_t data_size,
-                                       int32_t status,
-                                       void *user_data);
-typedef void (*fdb_client_get_event_fn_t)(struct fdb_client_tag *self,
-                                          FdbSessionId_t sid,
-                                          FdbMsgCode_t msg_code,
-                                          const char *topic,
-                                          const uint8_t *msg_data,
-                                          int32_t data_size,
-                                          int32_t status,
-                                          void *user_data);
-typedef void (*fdb_client_broadcast_fn_t)(struct fdb_client_tag *self,
-                                          FdbSessionId_t sid,
-                                          FdbMsgCode_t msg_code,
-                                          const uint8_t *msg_data,
-                                          int32_t data_size,
-                                          const char *topic);
+typedef void (*fdb_client_reply_fn_t)(struct fdb_client_tag *self, fdb_message_t *msg);
+typedef void (*fdb_message_reply_fn_t)(struct fdb_client_tag *self, fdb_message_t *msg);
+typedef void (*fdb_client_get_event_fn_t)(struct fdb_client_tag *self, fdb_message_t *msg);
+typedef void (*fdb_client_broadcast_fn_t)(struct fdb_client_tag *self, fdb_message_t *msg);
 
 typedef struct fdb_client_handles_tag
 {
@@ -103,6 +74,7 @@ fdb_bool_t fdb_client_invoke_async(fdb_client_t *handle,
                                    const uint8_t *msg_data,
                                    int32_t data_size,
                                    int32_t timeout,
+                                   enum EFdbQOS qos,
                                    void *user_data,
                                    const char *log_data);
 LIB_EXPORT
@@ -111,6 +83,7 @@ fdb_bool_t fdb_client_invoke_callback(fdb_client_t *handle,
                                    const uint8_t *msg_data,
                                    int32_t data_size,
                                    int32_t timeout,
+                                   enum EFdbQOS qos,
                                    fdb_message_reply_fn_t reply_fn,
                                    void *user_data,
                                    const char *log_data);
@@ -120,8 +93,9 @@ fdb_bool_t fdb_client_invoke_sync(fdb_client_t *handle,
                                   const uint8_t *msg_data,
                                   int32_t data_size,
                                   int32_t timeout,
+                                  enum EFdbQOS qos,
                                   const char *log_data,
-                                  fdb_message_t *ret_msg);
+                                  fdb_sync_message_t *ret_msg);
 
 LIB_EXPORT
 void fdb_client_release_return_msg(fdb_message_t *ret_msg);
@@ -131,6 +105,7 @@ fdb_bool_t fdb_client_send(fdb_client_t *handle,
                            FdbMsgCode_t msg_code,
                            const uint8_t *msg_data,
                            int32_t data_size,
+                           enum EFdbQOS qos,
                            const char *log_data);
 
 LIB_EXPORT
@@ -149,6 +124,7 @@ fdb_bool_t fdb_client_publish(fdb_client_t *handle,
                               const char *topic,
                               const uint8_t *event_data,
                               int32_t data_size,
+                              enum EFdbQOS qos,
                               const char *log_data,
                               fdb_bool_t always_update);
 
@@ -157,12 +133,14 @@ fdb_bool_t fdb_client_get_event_async(fdb_client_t *handle,
                                       FdbMsgCode_t event,
                                       const char *topic,
                                       int32_t timeout,
+                                      enum EFdbQOS qos,
                                       void *user_data);
 
 fdb_bool_t fdb_client_get_event_sync(fdb_client_t *handle,
                                      FdbMsgCode_t event,
                                      const char *topic,
                                      int32_t timeout,
+                                     enum EFdbQOS qos,
                                      fdb_message_t *ret_msg);
 
 #ifdef __cplusplus

@@ -31,8 +31,8 @@ public:
     CCServer(const char *name, fdb_server_t *server = 0);
     ~CCServer();
 protected:
-    void onOnline(FdbSessionId_t sid, bool is_first);
-    void onOffline(FdbSessionId_t sid, bool is_last);
+    void onOnline(const CFdbOnlineInfo &info);
+    void onOffline(const CFdbOnlineInfo &info);
     void onInvoke(CBaseJob::Ptr &msg_ref);
     void onSubscribe(CBaseJob::Ptr &msg_ref);
 private:
@@ -54,11 +54,11 @@ CCServer::~CCServer()
 {
 }
 
-void CCServer::onOnline(FdbSessionId_t sid, bool is_first)
+void CCServer::onOnline(const CFdbOnlineInfo &info)
 {
     if (!mServer)
     {
-        CFdbBaseObject::onOnline(sid, is_first);
+        CFdbBaseObject::onOnline(info);
         return;
     }
 
@@ -66,14 +66,14 @@ void CCServer::onOnline(FdbSessionId_t sid, bool is_first)
     {
         return;
     }
-    mServer->handles->on_online_func(mServer, sid, is_first);
+    mServer->handles->on_online_func(mServer, info.mSid, info.mFirstOrLast);
 }
 
-void CCServer::onOffline(FdbSessionId_t sid, bool is_last)
+void CCServer::onOffline(const CFdbOnlineInfo &info)
 {
     if (!mServer)
     {
-        CFdbBaseObject::onOffline(sid, is_last);
+        CFdbBaseObject::onOffline(info);
         return;
     }
 
@@ -81,7 +81,7 @@ void CCServer::onOffline(FdbSessionId_t sid, bool is_last)
     {
         return;
     }
-    mServer->handles->on_offline_func(mServer, sid, is_last);
+    mServer->handles->on_offline_func(mServer, info.mSid, info.mFirstOrLast);
 }
 
 void CCServer::onInvoke(CBaseJob::Ptr &msg_ref)
@@ -101,12 +101,16 @@ void CCServer::onInvoke(CBaseJob::Ptr &msg_ref)
     if (fdb_msg)
     {
         CBaseJob::Ptr *reply_handle = fdb_msg->needReply() ? new CBaseJob::Ptr(msg_ref) : 0;
-        mServer->handles->on_invoke_func(mServer,
-                                fdb_msg->session(),
-                                fdb_msg->code(),
-                                fdb_msg->getPayloadBuffer(),
-                                fdb_msg->getPayloadSize(),
-                                reply_handle);
+        fdb_message_t req_msg = {fdb_msg->session(),              //sid
+                                 fdb_msg->code(),                 //msg_code
+                                 fdb_msg->getPayloadBuffer(),     //msg_data
+                                 fdb_msg->getPayloadSize(),       //data_size
+                                 0,                               //status
+                                 0,                               //topic
+                                 0,                               //user_data
+                                 fdb_msg->qos()                   //qos
+                                 };
+        mServer->handles->on_invoke_func(mServer, &req_msg, reply_handle);
     }
 }
 
@@ -220,6 +224,7 @@ fdb_bool_t fdb_server_broadcast(fdb_server_t *handle,
                                 const char *topic,
                                 const uint8_t *msg_data,
                                 int32_t data_size,
+                                enum EFdbQOS qos,
                                 const char *log_data)
 {
     if (!handle || !handle->native_handle)
@@ -233,7 +238,7 @@ fdb_bool_t fdb_server_broadcast(fdb_server_t *handle,
                                  msg_data,
                                  data_size,
                                  topic,
-                                 FDB_QOS_RELIABLE,
+                                 qos,
                                  log_data);
 }
 

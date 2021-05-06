@@ -19,42 +19,32 @@
 
 #include <string>
 #include <common_base/common_defs.h>
-#include <common_base/CBaseFdWatch.h>
+#include <common_base/CBaseSession.h>
 
-class CFdbSessionContainer;
-class CSocketImp;
 struct CFdbSocketAddr;
-class CFdbMessage;
 struct CFdbMsgPrefix;
 namespace NFdbBase {
     class CFdbMessageHeader;
 }
 
-class CFdbUDPSession : public CBaseFdWatch
+class CFdbUDPSession : public CBaseSession
 {
 public:
     CFdbUDPSession(CFdbSessionContainer *container, CSocketImp *socket);
-    virtual ~CFdbUDPSession();
+    ~CFdbUDPSession();
 
-    bool sendMessage(const uint8_t *buffer, int32_t size, const CFdbSocketAddr &dest_addr);
-    bool sendMessage(CFdbMessage *msg, const CFdbSocketAddr &dest_addr);
+    bool sendMessage(CFdbMessage *msg);
 
-    CSocketImp *getSocket()
-    {
-        return mSocket;
-    }
+    void setUDPDestAddr(const char *ip_addr, int32_t port);
+    const std::string &getUDPDestAddr(int32_t &port) const;
+    EFdbQOS qos();
+
 protected:
-    void onInput();
     void onError();
     void onHup();
-
-private:
-    CFdbSessionContainer *mContainer;
-    CSocketImp *mSocket;
-
-    int32_t receiveData(uint8_t *buf, int32_t size);
-    void doBroadcast(NFdbBase::CFdbMessageHeader &head, CFdbMsgPrefix &prefix, uint8_t *buffer);
-    void doRequest(NFdbBase::CFdbMessageHeader &head, CFdbMsgPrefix &prefix, uint8_t *buffer);
+    void doRequest(NFdbBase::CFdbMessageHeader &head);
+    void doBroadcast(NFdbBase::CFdbMessageHeader &head);
+    bool receiveData(uint8_t *buf, int32_t size);
 };
 
 #endif

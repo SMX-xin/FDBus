@@ -27,8 +27,9 @@ CClientSocket::CClientSocket(CBaseClient *owner
                              , FdbSocketId_t skid
                              , CClientSocketImp *socket
                              , const char *host_name
-                             , int32_t udp_port)
-    : CFdbSessionContainer(skid, owner, socket, udp_port)
+                             , int32_t udp_port
+                             , bool secure)
+    : CFdbSessionContainer(skid, owner, socket, udp_port, secure)
     , mConnectedHost(host_name ? host_name : "")
 {
 }
@@ -49,7 +50,7 @@ CFdbSession *CClientSocket::connect()
                 mOwner->enableIpcBlockingMode() : mOwner->enableTcpBlockingMode(),
             mOwner->getKeepAliveInterval(),
             mOwner->getKeepAliveRetries(),
-            mOwner->getSSLContext()
+            mSecure ? mOwner->getSSLContext() : 0
         );
     CSocketImp *sock_imp;
     do {
@@ -216,6 +217,12 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
         return 0;
     }
 
+    if ((addr.mType != FDB_SOCKET_IPC) && addr.mSecure && !TCPSecureEnabled())
+    {
+        LOG_I("CBaseClient: unable to connect to %s since security is not enabled!\n", url);
+        return 0;
+    }
+
     auto session = connected(addr);
     if (session)
     {
@@ -232,16 +239,11 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
         return fdb_dynamic_cast_if_available<CClientSocket *>(session->container());
     }
 
-    if (connected())
-    {
-        doDisconnect();
-    }
-
     auto client_imp = CBaseSocketFactory::createClientSocket(addr);
     if (client_imp)
     {
         FdbSocketId_t skid = allocateEntityId();
-        auto sk = new CClientSocket(this, skid, client_imp, host_name, udp_port);
+        auto sk = new CClientSocket(this, skid, client_imp, host_name, udp_port, addr.mSecure);
         addSocket(sk);
 
         auto session = sk->connect();

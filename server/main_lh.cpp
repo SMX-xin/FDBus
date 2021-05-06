@@ -102,17 +102,17 @@ protected:
         }
     }
 
-    void onOnline(FdbSessionId_t sid, bool is_first)
+    void onOnline(const CFdbOnlineInfo &info)
     {
         if (ls_follow)
         {
             CFdbMsgSubscribeList subscribe_list;
             addNotifyItem(subscribe_list, NFdbBase::NTF_HOST_ONLINE_LOCAL);
-            subscribe(subscribe_list);
+            subscribe(subscribe_list, 0, info.mQOS);
         }
         else
         {
-            invoke(NFdbBase::REQ_QUERY_HOST_LOCAL);
+            invoke(NFdbBase::REQ_QUERY_HOST_LOCAL, 0, info.mQOS);
         }
     }
     
@@ -128,7 +128,7 @@ private:
         for (auto it = addr_list.vpool().begin(); it != addr_list.vpool().end(); ++it)
         {
             auto &addr = *it;
-            bool is_offline = addr.ns_url().empty();
+            bool is_offline = addr.address_list().pool().empty();
             if (is_offline)
             {
                 std::cout << "[" << addr.host_name() << "]"
@@ -149,7 +149,6 @@ private:
                 {
                     std::cout << "[" << addr.host_name() << "]"
                               << " - IP: " << addr.ip_address()
-                              << ", URL: " << addr.ns_url()
                               << std::endl;
                 }
             }

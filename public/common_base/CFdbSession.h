@@ -18,13 +18,13 @@
 #define _CFDBSESSION_
 
 #include <string>
-#include <common_base/CBaseFdWatch.h>
-#include <common_base/common_defs.h>
+#include "CBaseSession.h"
+#include "common_defs.h"
 //#include "CFdbMessage.h"
-#include <common_base/CBaseJob.h>
-#include <common_base/CEntityContainer.h>
-#include <common_base/CFdbSessionContainer.h>
-#include <common_base/CFdbMessage.h>
+#include "CBaseJob.h"
+#include "CEntityContainer.h"
+#include "CFdbSessionContainer.h"
+#include "CFdbMessage.h"
 
 struct CFdbSessionInfo
 {
@@ -33,14 +33,12 @@ struct CFdbSessionInfo
     CFdbSocketConnInfo const *mConn;
 };
 
-class CFdbSessionContainer;
-class CSocketImp;
 class CFdbMessage;
 
 namespace NFdbBase {
     class CFdbMessageHeader;
 }
-class CFdbSession : public CBaseFdWatch
+class CFdbSession : public CBaseSession
 {
 public:
     CFdbSession(FdbSessionId_t sid, CFdbSessionContainer *container, CSocketImp *socket);
@@ -49,7 +47,6 @@ public:
     bool sendMessage(const uint8_t *buffer, int32_t size);
     bool sendMessage(CBaseJob::Ptr &ref);
     bool sendMessage(CFdbMessage *msg);
-    bool sendUDPMessage(CFdbMessage *msg);
     FdbSessionId_t sid() const
     {
         return mSid;
@@ -58,27 +55,15 @@ public:
     {
         mSid = sid;
     }
-    CFdbSessionContainer *container()
-    {
-        return mContainer;
-    }
     void securityLevel(int32_t level);
     int32_t securityLevel() const
     {
         return mSecurityLevel;
     }
     void token(const char *token);
-    std::string &token()
+    const std::string &token()
     {
         return mToken;
-    }
-    const std::string &senderName() const
-    {
-        return mSenderName;
-    }
-    void senderName(const char *name)
-    {
-        mSenderName = name;
     }
     CBASE_tProcId pid() const
     {
@@ -87,10 +72,6 @@ public:
     void pid(CBASE_tProcId pid)
     {
         mPid = pid;
-    }
-    const CFdbSocketAddr &getPeerUDPAddress() const
-    {
-        return mUDPAddr;
     }
     bool hostIp(std::string &host_ip);
     bool peerIp(std::string &host_ip);
@@ -103,51 +84,26 @@ public:
 
     bool connected(const CFdbSocketAddr &addr);
     bool bound(const CFdbSocketAddr &addr);
-    CSocketImp *getSocket()
-    {
-        return mSocket;
-    }
-    const CFdbMsgPrefix &msgPrefix() const
-    {
-        return mMsgPrefix;
-    }
-    uint8_t *payloadBuffer()
-    {
-        auto buffer = mPayloadBuffer;
-        mPayloadBuffer = 0;
-        return buffer;
-    }
+    EFdbQOS qos();
 protected:
-    void onInput();
     void onError();
     void onHup();
-    void onInputReady();
-    int32_t writeStream(const uint8_t *data, int32_t size);
-    int32_t readStream(uint8_t *data, int32_t size);
-private:
-    typedef CEntityContainer<FdbMsgSn_t, CBaseJob::Ptr> PendingMsgTable_t;
-
     void doRequest(NFdbBase::CFdbMessageHeader &head);
     void doResponse(NFdbBase::CFdbMessageHeader &head);
     void doBroadcast(NFdbBase::CFdbMessageHeader &head);
     void doSubscribeReq(NFdbBase::CFdbMessageHeader &head, bool subscribe);
     void doUpdate(NFdbBase::CFdbMessageHeader &head);
+    int32_t writeStream(const uint8_t *data, int32_t size);
     bool receiveData(uint8_t *buf, int32_t size);
-    void parsePrefix(const uint8_t *data);
-    void processPayload();
+private:
+    typedef CEntityContainer<FdbMsgSn_t, CBaseJob::Ptr> PendingMsgTable_t;
 
     PendingMsgTable_t mPendingMsgTable;
     FdbSessionId_t mSid;
-    CFdbSessionContainer *mContainer;
-    CSocketImp *mSocket;
     int32_t mSecurityLevel;
     std::string mToken;
-    std::string mSenderName;
     int32_t mRecursiveDepth;
-    CFdbSocketAddr mUDPAddr;
     CBASE_tProcId mPid;
-    uint8_t *mPayloadBuffer;
-    CFdbMsgPrefix mMsgPrefix;
 };
 
 #endif

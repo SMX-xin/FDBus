@@ -25,9 +25,10 @@
 
 CServerSocket::CServerSocket(CBaseServer *owner
                              , FdbSocketId_t skid
-                             , CServerSocketImp *socket)
+                             , CServerSocketImp *socket
+                             , bool secure)
     : CBaseFdWatch(-1, POLLIN)
-    , CFdbSessionContainer(skid, owner, socket)
+    , CFdbSessionContainer(skid, owner, socket, FDB_INET_PORT_INVALID, secure)
 {
 }
 
@@ -43,7 +44,7 @@ void CServerSocket::onInput()
                 mOwner->enableIpcBlockingMode() : mOwner->enableTcpBlockingMode(),
             mOwner->getKeepAliveInterval(),
             mOwner->getKeepAliveRetries(),
-            mOwner->getSSLContext()
+            mSecure ? mOwner->getSSLContext() : 0
         );
     auto sock_imp = socket->accept(params);
     if (sock_imp)
@@ -165,12 +166,17 @@ CServerSocket *CBaseServer::doBind(const char *url, int32_t udp_port)
         skt_type = FDB_SOCKET_SVC;
         server_name = 0;
     }
-    
 
     if (skt_type == FDB_SOCKET_SVC)
     {
         mApiSecurity.importSecLevel(server_name);
         requestServiceAddress(server_name);
+        return 0;
+    }
+
+    if ((addr.mType != FDB_SOCKET_IPC) && addr.mSecure && !TCPSecureEnabled())
+    {
+        LOG_I("CBaseServer: unable to connect to %s since security is not enabled!\n", url);
         return 0;
     }
 
@@ -184,7 +190,7 @@ CServerSocket *CBaseServer::doBind(const char *url, int32_t udp_port)
     if (server_imp)
     {
         FdbSocketId_t skid = allocateEntityId();
-        auto sk = new CServerSocket(this, skid, server_imp);
+        auto sk = new CServerSocket(this, skid, server_imp, addr.mSecure);
         addSocket(sk);
         sk->bindUDPSocket(0, udp_port);
 
@@ -254,8 +260,8 @@ void CBaseServer::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
                 return;
             }
 
-            auto session = msg->getSession();
-            if (!session)
+            auto s = getSession(msg->session());
+            if (!s)
             {
                 return;
             }
@@ -269,11 +275,20 @@ void CBaseServer::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
                 token = tokens.pool().begin()->c_str();
                 security_level = checkSecurityLevel(token);
             }
-            // update security level and token
-            session->securityLevel(security_level);
-            session->token(token);
-            LOG_I("CBaseServer: security is set: session: %d, level: %d.\n",
-                    msg->session(), security_level);
+
+            auto tbl = s->container()->mConnectedSessionTable;
+            for (auto session_it = tbl.begin(); session_it != tbl.end(); ++session_it)
+            {
+                auto session = *session_it;
+                if (!session->token().compare(token))
+                {
+                    // update security level and token
+                    session->securityLevel(security_level);
+                    session->token(token);
+                    LOG_I("CBaseServer: security is set: session: %d, level: %d.\n",
+                            session->sid(), security_level);
+                }
+            }
         }
         break;
         case FDB_SIDEBAND_QUERY_CLIENT:
@@ -309,8 +324,9 @@ void CBaseServer::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
                         cinfo->set_peer_address(addr.c_str());
                         cinfo->set_security_level(session->securityLevel());
 
-                        const CFdbSocketAddr &udp_addr = session->getPeerUDPAddress();
-                        cinfo->set_udp_port(udp_addr.mPort);
+                        int32_t peer_udp_port;
+                        session->container()->getUDPDestAddr(peer_udp_port);
+                        cinfo->set_udp_port(peer_udp_port);
                         int32_t dog_status = mWatchdog ?
                                     mWatchdog->queryDog(session) : NFdbBase::FDB_DOG_ST_NON_EXIST;
                         cinfo->set_dog_status((NFdbBase::FdbMsgDogStatus)dog_status);

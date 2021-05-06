@@ -23,8 +23,6 @@
 #include "CBaseJob.h"
 #include "CBaseLoopTimer.h"
 
-class CFdbBaseContext;
-
 namespace NFdbBase
 {
     enum FdbMsgStatusCode
@@ -190,11 +188,14 @@ class CMessageTimer;
 class CFdbSession;
 class CFdbBaseObject;
 class CBaseEndpoint;
+class CFdbBaseContext;
+class CBaseSession;
 namespace NFdbBase {
     class CFdbMessageHeader;
 }
 class IFdbMsgBuilder;
 class IFdbMsgParser;
+
 class CFdbMessage : public CBaseJob
 {
 private:
@@ -236,14 +237,9 @@ public:
         mCallable.mPostFunc = fn;
     }
 
-    CFdbMessage(FdbMsgCode_t code = FDB_INVALID_ID);
+    CFdbMessage(FdbMsgCode_t code = FDB_INVALID_ID, EFdbQOS qos = FDB_QOS_DEFAULT);
     CFdbMessage(NFdbBase::CFdbMessageHeader &head
-                , CFdbMsgPrefix &prefix
-                , uint8_t *buffer
-                , FdbSessionId_t sid
-                , const char *peer_name = 0);
-    CFdbMessage(NFdbBase::CFdbMessageHeader &head
-                , CFdbSession *session);
+                , CBaseSession *session);
     CFdbMessage(const CFdbMessage *msg);
     virtual ~CFdbMessage();
 
@@ -324,6 +320,11 @@ public:
     int32_t getPayloadOffset() const
     {
         return mOffset + mPrefixSize + mHeadSize;
+    }
+
+    int32_t getStartOffset() const
+    {
+        return mOffset;
     }
 
     int32_t getExtraDataOffset() const
@@ -583,7 +584,7 @@ private:
     CFdbMessage(FdbMsgCode_t code
               , CFdbBaseObject *obj
               , FdbSessionId_t dest_sid = FDB_INVALID_ID
-              , EFdbQOS qos = FDB_QOS_RELIABLE);
+              , EFdbQOS qos = FDB_QOS_DEFAULT);
 
     CFdbMessage(FdbMsgCode_t code
               , CFdbMessage *msg
@@ -594,7 +595,7 @@ private:
                 , const char *filter
                 , FdbSessionId_t dest_sid = FDB_INVALID_ID
                 , FdbObjectId_t dest_oid = FDB_INVALID_ID
-                , EFdbQOS qos = FDB_QOS_RELIABLE);
+                , EFdbQOS qos = FDB_QOS_DEFAULT);
     
     virtual CFdbMessage *clone(NFdbBase::CFdbMessageHeader &head
                                , CFdbSession *session)
@@ -675,7 +676,7 @@ private:
     static bool update(CBaseJob::Ptr &msg_ref, int32_t timeout = 0);
 
     void run(CBaseWorker *worker, Ptr &ref);
-    bool buildHeader();
+    bool buildHeader(CBaseSession *session);
     bool serialize(IFdbMsgBuilder &data, const CFdbBaseObject *object = 0);
     bool serialize(const void *buffer, int32_t size, const CFdbBaseObject *object = 0);
 
@@ -788,6 +789,7 @@ private:
     EFdbQOS mQOS;
     CFdbBaseContext *mContext;
 
+    friend class CBaseSession;
     friend class CFdbSession;
     friend class CFdbUDPSession;
     friend class CFdbBaseObject;

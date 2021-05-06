@@ -32,7 +32,8 @@ class CServerSocket : public CBaseFdWatch, public CFdbSessionContainer
 public:
     CServerSocket(CBaseServer *owner
                   , FdbSocketId_t skid
-                  , CServerSocketImp *socket);
+                  , CServerSocketImp *socket
+                  , bool secure);
     ~CServerSocket();
     bool bind(CBaseWorker *worker);
 protected:

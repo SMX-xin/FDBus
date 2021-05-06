@@ -45,10 +45,13 @@ typedef uint16_t FdbContextId_t;
 #define FDB_URL_SVC_IND "svc"
 #define FDB_URL_UDP_IND "udp"
 
+#define FDB_URL_TCPS_IND "tcps"
+
 #define FDB_URL_TCP FDB_URL_TCP_IND "://"
 #define FDB_URL_IPC FDB_URL_IPC_IND "://"
 #define FDB_URL_SVC FDB_URL_SVC_IND "://"
 #define FDB_URL_UDP FDB_URL_UDP_IND "://"
+#define FDB_URL_TCPS FDB_URL_TCPS_IND "://"
 
 #define FDB_IP_ALL_INTERFACE "0"
 
@@ -139,11 +142,39 @@ enum EFdbusCredType
 // node, UDS is used without regard to QOS specified.
 enum EFdbQOS
 {
-    // reliable connection like TCP, UDS
+    // reliable connection like TCP, UDS; insecure
     FDB_QOS_RELIABLE,
-    // unreliable connection like UDP
+
+    // unreliable connection like UDP; insecure
     FDB_QOS_BEST_EFFORTS,
+
+    // reliable connection like TCP, UDS;
+    // security (authentication, crypto...) is enabled
+    FDB_QOS_SECURE_RELIABLE,
+
+    // unreliable connection like UDP;
+    // security (authentication, crypto...) is enabled
+    // (Not supported yet)
+    FDB_QOS_SECURE_BEST_EFFORTS,
+
+    // reliable connection like TCP, UDS;
+    // try security (authentication, crypto...) first;
+    // if not available, fallback to insecure
+    FDB_QOS_TRY_SECURE_RELIABLE,
+
+    // unreliable connection like UDP;
+    // try security (authentication, crypto...) first;
+    // if not available, fallback to insecure
+    FDB_QOS_TRY_SECURE_BEST_EFFORTS,
+
+    // local connection like UDS; reliable; secure
+    // but cannot go across system boundary
+    FDB_QOS_LOCAL,
+
     FDB_QOS_INVALID,
+
+    // default QOS
+    FDB_QOS_DEFAULT = FDB_QOS_TRY_SECURE_RELIABLE,
 };
 
 #define FDB_EVENT_GROUP_SHIFT 24
@@ -169,7 +200,6 @@ enum EFdbQOS
 
 #define FDB_ADDRESS_BIND_RETRY_NR    3
 #define FDB_ADDRESS_BIND_RETRY_INTERVAL 50
-
 
 /* For C that doesn't define 'boolean' type */
 #define fdb_false 0

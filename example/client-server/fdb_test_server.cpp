@@ -105,20 +105,20 @@ public:
         broadcast(NTF_GROUP_TEST3);
     }
 protected:
-    void onOnline(FdbSessionId_t sid, bool is_first)
+    void onOnline(const CFdbOnlineInfo &info)
     {
-        FDB_LOG_I("server session up: %d\n", sid);
-        if (is_first)
+        FDB_LOG_I("server session up: %d, secure: %d\n", info.mSid, info.mQOS);
+        if (info.mFirstOrLast)
         {
             /* enable broadcast timer when the first client is connected */
             FDB_LOG_I("timer enabled\n");
             mTimer->enable();
         }
     }
-    void onOffline(FdbSessionId_t sid, bool is_last)
+    void onOffline(const CFdbOnlineInfo &info)
     {
-        FDB_LOG_I("server session shutdown: %d\n", sid);
-        if (is_last)
+        FDB_LOG_I("server session shutdown: %d, secure: %d\n", info.mSid, info.mQOS);
+        if (info.mFirstOrLast)
         {
             /* disable broadcast timer when the last client is disconnected */
             mTimer->disable();

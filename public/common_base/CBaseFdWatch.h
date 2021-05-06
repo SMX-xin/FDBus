@@ -37,7 +37,7 @@ public:
      */
     CBaseFdWatch(int fd, int32_t flags);
 
-    ~CBaseFdWatch();
+    virtual ~CBaseFdWatch();
 
     /*
      * Enable the watch: the watch is polling the file with the context of

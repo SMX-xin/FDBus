@@ -70,24 +70,30 @@ public:
         return FDB_URL_IPC NS_CFG_UDS_ADDRESS_PREFIX FDB_CFG_SOCKET_PATH "/" "fdb-hs";
     }
 
-    static const char *getNameServerTCPPort()
+    static const char *getNameServerTCPUrl(bool secure)
     {
-        return "60001";
+        return secure ? FDB_URL_TCPS FDB_LOCAL_HOST ":60003" :
+                        FDB_URL_TCP FDB_LOCAL_HOST ":60002";
     }
 
-    static int32_t getIntNameServerTCPPort()
+    static const char *getNameServerTCPPort(bool secure)
     {
-        return 60001;
+        return secure ? "60003" : "60002";
     }
 
-    static const char *getHostServerTCPPort()
+    static int32_t getIntNameServerTCPPort(bool secure)
     {
-        return "60000";
+        return secure ? 60003 : 60002;
     }
 
-    static int32_t getIntHostServerTCPPort()
+    static const char *getHostServerTCPPort(bool secure)
     {
-        return 60000;
+        return secure ? "60001" : "60000";
+    }
+
+    static int32_t getIntHostServerTCPPort(bool secure)
+    {
+        return secure ? 60001 : 60000;
     }
 
     static const char *getIPCPathBase()
@@ -102,7 +108,7 @@ public:
 
     static int32_t getTCPPortMin()
     {
-        return 60002;
+        return 60005;
     }
 
     static int32_t getTCPPortMax()

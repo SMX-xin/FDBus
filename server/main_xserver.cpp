@@ -70,17 +70,17 @@ public:
         resetInterval();
     }
 protected:
-    void onOnline(FdbSessionId_t sid, bool is_first)
+    void onOnline(const CFdbOnlineInfo &info)
     {
-        if (is_first)
+        if (info.mFirstOrLast)
         {
             resetTotal();
             mTimer->enable();
         }
     }
-    void onOffline(FdbSessionId_t sid, bool is_last)
+    void onOffline(const CFdbOnlineInfo &info)
     {
-        if (is_last)
+        if (info.mFirstOrLast)
         {
             mTimer->disable();
         }
@@ -103,7 +103,7 @@ protected:
             case XCLT_TEST_SINGLE_DIRECTION:
                 incrementReceived(msg->getPayloadSize());
                 broadcast(XCLT_TEST_SINGLE_DIRECTION, msg->getPayloadBuffer(), msg->getPayloadSize(),
-                          "", FDB_QOS_BEST_EFFORTS);
+                          "", msg->qos());
             break;
         }
     }

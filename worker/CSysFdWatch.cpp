@@ -118,22 +118,17 @@ void CSysFdWatch::CInputDataChunk::checkBufferSize()
 
 CSysFdWatch::COutputDataChunk::COutputDataChunk(const uint8_t *msg_buffer, int32_t msg_size,
                                                 int32_t consumed,
-                                                const uint8_t *log_buffer, int32_t log_size)
-    : mSize(msg_size)
+                                                uint8_t *log_buffer, int32_t log_size)
+    : mBuffer(0)
+    , mSize(msg_size)
     , mConsumed(consumed)
-    , mLogBuffer(0)
+    , mLogBuffer(log_buffer)
     , mLogSize(log_size)
 {
     if (msg_size && msg_buffer)
     {
         mBuffer = new uint8_t[msg_size];
         memcpy(mBuffer, msg_buffer, msg_size);
-    }
-
-    if (log_size && log_buffer)
-    {
-        mLogBuffer = new uint8_t[mLogSize];
-        memcpy(mLogBuffer, log_buffer, log_size);
     }
 }
 
@@ -151,10 +146,14 @@ CSysFdWatch::COutputDataChunk::~COutputDataChunk()
 }
 
 void CSysFdWatch::submitOutput(const uint8_t *msg_buffer, int32_t msg_size,
-                               const uint8_t *log_buffer, int32_t log_size)
+                               uint8_t *log_buffer, int32_t log_size)
 {
     if (!msg_buffer || !msg_size || fatalError())
     {
+        if (log_buffer)
+        {
+            delete[] log_buffer;
+        }
         return;
     }
     if (mOutputChunkList.size())
@@ -173,13 +172,14 @@ void CSysFdWatch::submitOutput(const uint8_t *msg_buffer, int32_t msg_size,
             mOutputChunkList.push_back(new COutputDataChunk(msg_buffer, msg_size, consumed, log_buffer, log_size));
             updateFlags(POLLOUT, POLLOUT);
         }
-        else if (log_buffer && log_size)
+        else if (log_buffer)
         {
             auto logger = FDB_CONTEXT->getLogger();
             if (logger)
             {
                 logger->sendLog(NFdbBase::REQ_FDBUS_LOG, log_buffer, log_size);
             }
+            delete[] log_buffer;
         }
     }
 }

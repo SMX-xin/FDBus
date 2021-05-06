@@ -33,6 +33,7 @@ CFdbBaseObject::CFdbBaseObject(const char *name, CBaseWorker *worker, CFdbBaseCo
     : mEndpoint(0)
     , mFlag(FDB_OBJ_AUTO_REMOVE | FDB_OBJ_ENABLE_LOG)
     , mWatchdog(0)
+    , mOnlineChannelType(FDB_SEC_NO_CHECK)
     , mWorker(worker)
     , mObjId(FDB_INVALID_ID)
     , mRole(role)
@@ -55,9 +56,10 @@ CFdbBaseObject::~CFdbBaseObject()
 bool CFdbBaseObject::invoke(FdbSessionId_t receiver
                           , FdbMsgCode_t code
                           , IFdbMsgBuilder &data
-                          , int32_t timeout)
+                          , int32_t timeout
+                          , EFdbQOS qos)
 {
-    auto msg = new CBaseMessage(code, this, receiver);
+    auto msg = new CBaseMessage(code, this, receiver, qos);
     if (!msg->serialize(data, this))
     {
         delete msg;
@@ -83,9 +85,10 @@ bool CFdbBaseObject::invoke(FdbSessionId_t receiver
 
 bool CFdbBaseObject::invoke(FdbMsgCode_t code
                             , IFdbMsgBuilder &data
-                            , int32_t timeout)
+                            , int32_t timeout
+                            , EFdbQOS qos)
 {
-    return invoke(FDB_INVALID_ID, code, data, timeout);
+    return invoke(FDB_INVALID_ID, code, data, timeout, qos);
 }
 
 bool CFdbBaseObject::invoke(CFdbMessage *msg
@@ -214,7 +217,7 @@ bool CFdbBaseObject::publishNoQueue(FdbMsgCode_t code, const char *topic, const 
     }
     msg.type(FDB_MT_PUBLISH);
 
-    auto session = mEndpoint->preferredPeer();
+    auto session = mEndpoint->preferredPeer(qos);
     if (session)
     {
         return session->sendMessage(&msg);
@@ -255,9 +258,12 @@ void CFdbBaseObject::publishCachedEvents(CFdbSession *session)
     }
 }
 
-bool CFdbBaseObject::get(FdbMsgCode_t code, const char *topic, int32_t timeout)
+bool CFdbBaseObject::get(FdbMsgCode_t code
+                         , const char *topic
+                         , int32_t timeout
+                         , EFdbQOS qos)
 {
-    auto msg = new CBaseMessage(code, this, FDB_INVALID_ID);
+    auto msg = new CBaseMessage(code, this, FDB_INVALID_ID, qos);
     if (!msg->serialize(0, 0, this))
     {
         delete msg;
@@ -325,9 +331,9 @@ bool CFdbBaseObject::broadcast(FdbMsgCode_t code
 }
 
 void CFdbBaseObject::broadcastLogNoQueue(FdbMsgCode_t code, const uint8_t *data, int32_t size,
-                                         const char *filter)
+                                         const char *filter, EFdbQOS qos)
 {
-    CFdbMessage msg(code, this, filter, FDB_INVALID_ID, FDB_INVALID_ID);
+    CFdbMessage msg(code, this, filter, FDB_INVALID_ID, FDB_INVALID_ID, qos);
     if (!msg.serialize(data, size, this))
     {
         return;
@@ -350,9 +356,9 @@ void CFdbBaseObject::broadcastNoQueue(FdbMsgCode_t code, const uint8_t *data, in
     broadcast(&msg);
 }
 
-bool CFdbBaseObject::unsubscribe(CFdbMsgSubscribeList &msg_list)
+bool CFdbBaseObject::unsubscribe(CFdbMsgSubscribeList &msg_list, EFdbQOS qos)
 {
-    auto msg = new CBaseMessage(FDB_INVALID_ID, this);
+    auto msg = new CBaseMessage(FDB_INVALID_ID, this, FDB_INVALID_ID, qos);
     msg->type(FDB_MT_SUBSCRIBE_REQ);
     CFdbParcelableBuilder builder(msg_list);
     if (!msg->serialize(builder, this))
@@ -363,10 +369,10 @@ bool CFdbBaseObject::unsubscribe(CFdbMsgSubscribeList &msg_list)
     return msg->unsubscribe();
 }
 
-bool CFdbBaseObject::unsubscribe()
+bool CFdbBaseObject::unsubscribe(EFdbQOS qos)
 {
     CFdbMsgSubscribeList msg_list;
-    return unsubscribe(msg_list);
+    return unsubscribe(msg_list, qos);
 }
 
 void CFdbBaseObject::migrateToWorker(CBaseJob::Ptr &msg_ref, tRemoteCallback callback, CBaseWorker *worker)
@@ -401,15 +407,13 @@ void CFdbBaseObject::migrateToWorker(CBaseJob::Ptr &msg_ref, tRemoteCallback cal
 class COnOnlineJob : public CMethodJob<CFdbBaseObject>
 {
 public:
-    COnOnlineJob(CFdbBaseObject *object, FdbSessionId_t sid, bool first_or_last, bool online)
+    COnOnlineJob(CFdbBaseObject *object, const CFdbOnlineInfo &info, bool online)
         : CMethodJob<CFdbBaseObject>(object, &CFdbBaseObject::callOnOnline, JOB_FORCE_RUN)
-        , mSid(sid)
-        , mFirstOrLast(first_or_last)
+        , mInfo(info)
         , mOnline(online)
     {}
 
-    FdbSessionId_t mSid;
-    bool mFirstOrLast;
+    CFdbOnlineInfo mInfo;
     bool mOnline;
 };
 
@@ -418,11 +422,11 @@ void CFdbBaseObject::callOnOnline(CBaseWorker *worker, CMethodJob<CFdbBaseObject
     auto the_job = fdb_dynamic_cast_if_available<COnOnlineJob *>(job);
     if (the_job)
     {
-        callOnline(the_job->mSid, the_job->mFirstOrLast, the_job->mOnline);
+        callOnline(the_job->mInfo, the_job->mOnline);
     }
 }
 
-void CFdbBaseObject::migrateToWorker(FdbSessionId_t sid, bool first_or_last, bool online, CBaseWorker *worker)
+void CFdbBaseObject::migrateToWorker(const CFdbOnlineInfo &info, bool online, CBaseWorker *worker)
 {
     if (!worker)
     {
@@ -432,12 +436,12 @@ void CFdbBaseObject::migrateToWorker(FdbSessionId_t sid, bool first_or_last, boo
     {
         if (enableMigrate())
         {
-            worker->sendAsync(new COnOnlineJob(this, sid, first_or_last, online));
+            worker->sendAsync(new COnOnlineJob(this, info, online));
         }
     }
     else
     {
-        callOnline(sid, first_or_last, online);
+        callOnline(info, online);
     }
 }
 
@@ -450,7 +454,8 @@ void CFdbBaseObject::callSubscribe(CBaseJob::Ptr &msg_ref)
     catch (...)
     {
     }
-    CFdbMessage::autoReply(msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to subscribe request.");
+    CFdbMessage::autoReply(msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK,
+                            "Automatically reply to subscribe request.");
 }
 
 void CFdbBaseObject::callBroadcast(CBaseJob::Ptr &msg_ref)
@@ -470,17 +475,17 @@ void CFdbBaseObject::callInvoke(CBaseJob::Ptr &msg_ref)
     CFdbMessage::autoReply(msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
 }
 
-void CFdbBaseObject::callOnline(FdbSessionId_t sid, bool first_or_last, bool online)
+void CFdbBaseObject::callOnline(const CFdbOnlineInfo &info, bool online)
 {
     try
     {
         if (online)
         {
-            onOnline(sid, first_or_last);
+            onOnline(info);
         }
         else
         {
-            onOffline(sid, first_or_last);
+            onOffline(info);
         }
     }
     catch (...)
@@ -502,7 +507,18 @@ void CFdbBaseObject::notifyOnline(CFdbSession *session, bool is_first)
     {
         createWatchdog();
     }
-    migrateToWorker(session->sid(), is_first, true);
+    CFdbOnlineInfo info = {session->sid(),
+                           is_first,
+                           session->qos()};
+    if (mEndpoint->checkOnlineChannel(mOnlineChannelType, info))
+    {   // for client, only notify online/offline of secure channel
+        // if secure channel is enabled;
+        // for server, online/offline of all channels are notified;
+        // but the is_first/is_last takes all channel into account
+        LOG_I("server %s online: sid %d, QOS %d, is first: %d.\n",
+                mName.c_str(), info.mSid, info.mQOS, info.mFirstOrLast);
+        migrateToWorker(info, true);
+    }
 }
 
 void CFdbBaseObject::notifyOffline(CFdbSession *session, bool is_last)
@@ -511,7 +527,18 @@ void CFdbBaseObject::notifyOffline(CFdbSession *session, bool is_last)
     {
         mWatchdog->removeDog(session);
     }
-    migrateToWorker(session->sid(), is_last, false);
+    CFdbOnlineInfo info = {session->sid(),
+                           is_last,
+                           session->qos()};
+    if ((mEndpoint->checkOnlineChannel(mOnlineChannelType, info)))
+    {   // for client, only notify online/offline of secure channel
+        // if secure channel is enabled;
+        // for server, online/offline of all channels are notified;
+        // but the is_first/is_last takes all channel into account
+        LOG_I("server %s offline: sid %d, QOS %d, is last: %d.\n",
+                mName.c_str(), info.mSid, info.mQOS, info.mFirstOrLast);
+        migrateToWorker(info, false);
+    }
 }
 
 void CFdbBaseObject::callReply(CBaseJob::Ptr &msg_ref)
@@ -696,9 +723,10 @@ bool CFdbBaseObject::invoke(FdbSessionId_t receiver
                            , const void *buffer
                            , int32_t size
                            , int32_t timeout
+                           , EFdbQOS qos
                            , const char *log_data)
 {
-    auto msg = new CBaseMessage(code, this, receiver);
+    auto msg = new CBaseMessage(code, this, receiver, qos);
     msg->setLogData(log_data);
     if (!msg->serialize(buffer, size, this))
     {
@@ -712,9 +740,10 @@ bool CFdbBaseObject::invoke(FdbMsgCode_t code
                            , const void *buffer
                            , int32_t size
                            , int32_t timeout
+                           , EFdbQOS qos
                            , const char *log_data)
 {
-    return invoke(FDB_INVALID_ID, code, buffer, size, timeout, log_data);
+    return invoke(FDB_INVALID_ID, code, buffer, size, timeout, qos, log_data);
 }
 
 
@@ -767,9 +796,10 @@ bool CFdbBaseObject::invoke(CBaseJob::Ptr &msg_ref
 }
 
 bool CFdbBaseObject::subscribe(CFdbMsgSubscribeList &msg_list
-                              , int32_t timeout)
+                              , int32_t timeout
+                              , EFdbQOS qos)
 {
-    auto msg = new CBaseMessage(FDB_INVALID_ID, this);
+    auto msg = new CBaseMessage(FDB_INVALID_ID, this, FDB_INVALID_ID, qos);
     msg->type(FDB_MT_SUBSCRIBE_REQ);
     CFdbParcelableBuilder builder(msg_list);
     if (!msg->serialize(builder, this))
@@ -797,9 +827,10 @@ bool CFdbBaseObject::subscribe(CFdbMsgSubscribeList &msg_list
 }
 
 bool CFdbBaseObject::subscribeSync(CFdbMsgSubscribeList &msg_list
-                                  , int32_t timeout)
+                                  , int32_t timeout
+                                  , EFdbQOS qos)
 {
-    auto msg = new CBaseMessage(FDB_INVALID_ID, this);
+    auto msg = new CBaseMessage(FDB_INVALID_ID, this, FDB_INVALID_ID, qos);
     msg->type(FDB_MT_SUBSCRIBE_REQ);
     msg->setDestination(this);
     CFdbParcelableBuilder builder(msg_list);
@@ -826,9 +857,10 @@ bool CFdbBaseObject::subscribeSync(CFdbMsgSubscribeList &msg_list
 }
 
 bool CFdbBaseObject::update(CFdbMsgTriggerList &msg_list
-                            , int32_t timeout)
+                            , int32_t timeout
+                            , EFdbQOS qos)
 {
-    auto msg = new CBaseMessage(FDB_INVALID_ID, this);
+    auto msg = new CBaseMessage(FDB_INVALID_ID, this, FDB_INVALID_ID, qos);
     msg->type(FDB_MT_SUBSCRIBE_REQ);
     CFdbParcelableBuilder builder(msg_list);
     if (!msg->serialize(builder, this))
@@ -856,9 +888,10 @@ bool CFdbBaseObject::update(CFdbMsgTriggerList &msg_list
 }
 
 bool CFdbBaseObject::updateSync(CFdbMsgTriggerList &msg_list
-                                , int32_t timeout)
+                                , int32_t timeout
+                                , EFdbQOS qos)
 {
-    auto msg = new CBaseMessage(FDB_INVALID_ID, this);
+    auto msg = new CBaseMessage(FDB_INVALID_ID, this, FDB_INVALID_ID, qos);
     msg->type(FDB_MT_SUBSCRIBE_REQ);
     msg->setDestination(this);
     CFdbParcelableBuilder builder(msg_list);
@@ -1189,9 +1222,10 @@ bool CFdbBaseObject::broadcast(FdbSessionId_t sid
                               , FdbObjectId_t obj_id
                               , FdbMsgCode_t code
                               , IFdbMsgBuilder &data
-                              , const char *filter)
+                              , const char *filter
+                              , EFdbQOS qos)
 {
-    auto msg = new CFdbMessage(code, this, filter, sid, obj_id);
+    auto msg = new CFdbMessage(code, this, filter, sid, obj_id, qos);
     if (!msg->serialize(data, this))
     {
         delete msg;
@@ -1206,9 +1240,10 @@ bool CFdbBaseObject::broadcast(FdbSessionId_t sid
                       , const void *buffer
                       , int32_t size
                       , const char *filter
+                      , EFdbQOS qos
                       , const char *log_data)
 {
-    auto msg = new CFdbMessage(code, this, filter, sid, obj_id);
+    auto msg = new CFdbMessage(code, this, filter, sid, obj_id, qos);
     msg->setLogData(log_data);
     if (!msg->serialize(buffer, size, this))
     {
@@ -1255,9 +1290,10 @@ void CFdbBaseObject::initEventCache(FdbMsgCode_t event
 
 bool CFdbBaseObject::invokeSideband(FdbMsgCode_t code
                                   , IFdbMsgBuilder &data
-                                  , int32_t timeout)
+                                  , int32_t timeout
+                                  , EFdbQOS qos)
 {
-    auto msg = new CBaseMessage(code, this, FDB_INVALID_ID);
+    auto msg = new CBaseMessage(code, this, FDB_INVALID_ID, qos);
     if (!msg->serialize(data, this))
     {
         delete msg;
@@ -1269,9 +1305,10 @@ bool CFdbBaseObject::invokeSideband(FdbMsgCode_t code
 bool CFdbBaseObject::invokeSideband(FdbMsgCode_t code
                                   , const void *buffer
                                   , int32_t size
-                                  , int32_t timeout)
+                                  , int32_t timeout
+                                  , EFdbQOS qos)
 {
-    auto msg = new CBaseMessage(code, this, FDB_INVALID_ID);
+    auto msg = new CBaseMessage(code, this, FDB_INVALID_ID, qos);
     if (!msg->serialize(buffer, size, this))
     {
         delete msg;
@@ -1280,47 +1317,51 @@ bool CFdbBaseObject::invokeSideband(FdbMsgCode_t code
     return msg->invokeSideband(timeout);
 }
 
-bool CFdbBaseObject::sendSidebandNoQueue(CFdbMessage &msg, bool expect_reply)
+bool CFdbBaseObject::sendSidebandNoQueue(CFdbSession *session, CFdbMessage &msg, bool expect_reply)
 {
     msg.expectReply(expect_reply);
     msg.type(FDB_MT_SIDEBAND_REQUEST);
-    auto session = msg.getSession();
+    if (!session)
+    {
+        session = msg.getSession();
+    }
     if (session)
     {
+        msg.qos(session->qos());
         return session->sendMessage(&msg);
     }
     return false;
 }
 
-bool CFdbBaseObject::sendSideband(FdbSessionId_t receiver, FdbMsgCode_t code, IFdbMsgBuilder &data)
+bool CFdbBaseObject::sendSideband(CFdbSession *session, FdbMsgCode_t code, IFdbMsgBuilder &data)
 {
-    CFdbMessage msg(code, this, receiver);
+    CFdbMessage msg(code, this);
     if (!msg.serialize(data, this))
     {
         return false;
     }
-    return sendSidebandNoQueue(msg, false);
+    return sendSidebandNoQueue(session, msg, false);
 }
 
 bool CFdbBaseObject::sendSideband(FdbMsgCode_t code, IFdbMsgBuilder &data)
 {
-    return sendSideband(FDB_INVALID_ID, code, data);
+    return sendSideband(0, code, data);
 }
 
-bool CFdbBaseObject::sendSideband(FdbSessionId_t receiver, FdbMsgCode_t code,
+bool CFdbBaseObject::sendSideband(CFdbSession *session, FdbMsgCode_t code,
                                   const void *buffer, int32_t size)
 {
-    CFdbMessage msg(code, this, receiver);
+    CFdbMessage msg(code, this);
     if (!msg.serialize(buffer, size, this))
     {
         return false;
     }
-    return sendSidebandNoQueue(msg, false);
+    return sendSidebandNoQueue(session, msg, false);
 }
 
 bool CFdbBaseObject::sendSideband(FdbMsgCode_t code, const void *buffer, int32_t size)
 {
-    return sendSideband(FDB_INVALID_ID, code, buffer, size);
+    return sendSideband(0, code, buffer, size);
 }
 
 CFdbBaseObject::CEventData::CEventData()
@@ -1516,8 +1557,8 @@ class CAFCInvokeMsg : public CFdbMessage
 {
 public:
     CAFCInvokeMsg(FdbMsgCode_t code, CFdbBaseObject::tInvokeCallbackFn &reply_callback,
-                  CBaseWorker *worker = 0)
-        : CFdbMessage(code)
+                  CBaseWorker *worker, EFdbQOS qos)
+        : CFdbMessage(code, qos)
         , mReplyCallback(reply_callback)
         , mWorker(worker)
     {
@@ -1533,17 +1574,15 @@ public:
 class CDispOnOnlineJob : public CMethodJob<CFdbBaseObject>
 {
 public:
-    CDispOnOnlineJob(CFdbBaseObject *object, FdbSessionId_t sid, bool first_or_last, bool online,
+    CDispOnOnlineJob(CFdbBaseObject *object, const CFdbOnlineInfo &info, bool online,
                  CFdbBaseObject::tConnCallbackFn &callback)
         : CMethodJob<CFdbBaseObject>(object, &CFdbBaseObject::callDispOnOnline, JOB_FORCE_RUN)
-        , mSid(sid)
-        , mFirstOrLast(first_or_last)
+        , mInfo(info)
         , mOnline(online)
         , mCallback(callback)
     {}
 
-    FdbSessionId_t mSid;
-    bool mFirstOrLast;
+    CFdbOnlineInfo mInfo;
     bool mOnline;
     CFdbBaseObject::tConnCallbackFn mCallback;
 };
@@ -1553,11 +1592,11 @@ void CFdbBaseObject::callDispOnOnline(CBaseWorker *worker, CMethodJob<CFdbBaseOb
     auto the_job = fdb_dynamic_cast_if_available<CDispOnOnlineJob *>(job);
     if (the_job)
     {
-        the_job->mCallback(this, the_job->mSid, the_job->mOnline, the_job->mFirstOrLast);
+        the_job->mCallback(this, the_job->mInfo, the_job->mOnline);
     }
 }
 
-void CFdbBaseObject::migrateToWorker(FdbSessionId_t sid, bool first_or_last, bool online,
+void CFdbBaseObject::migrateToWorker(const CFdbOnlineInfo &info, bool online,
                                      tConnCallbackFn &callback, CBaseWorker *worker)
 {
     if (!callback)
@@ -1568,7 +1607,7 @@ void CFdbBaseObject::migrateToWorker(FdbSessionId_t sid, bool first_or_last, boo
     {
         try
         {
-            callback(this, sid, online, first_or_last);
+            callback(this, info, online);
         }
         catch (...)
         {
@@ -1576,7 +1615,7 @@ void CFdbBaseObject::migrateToWorker(FdbSessionId_t sid, bool first_or_last, boo
     }
     else
     {
-        worker->sendAsync(new CDispOnOnlineJob(this, sid, first_or_last, online, callback));
+        worker->sendAsync(new CDispOnOnlineJob(this, info, online, callback));
     }
 }
 
@@ -1597,7 +1636,8 @@ CFdbBaseObject::tRegEntryId CFdbBaseObject::registerConnNotification(tConnCallba
         return id;
     }
 
-    bool is_first = true;
+    bool is_first_secure = true;
+    bool is_first_insecure = true;
     auto &containers = mEndpoint->getContainer();
     for (auto socket_it = containers.begin(); socket_it != containers.end(); ++socket_it)
     {
@@ -1613,7 +1653,42 @@ CFdbBaseObject::tRegEntryId CFdbBaseObject::registerConnNotification(tConnCallba
                 {
                     continue;
                 }
-                migrateToWorker(session->sid(), is_first, true, callback, worker);
+                bool is_first;
+                if (onlineSeparateChannel())
+                {
+                    if (session->isSecure())
+                    {
+                        is_first = is_first_secure;
+                    }
+                    else
+                    {
+                        is_first = is_first_insecure;
+                    }
+                }
+                else
+                {
+                    is_first = is_first_secure && is_first_insecure;
+                }
+                if (session->isSecure())
+                {
+                    is_first_secure = false;
+                }
+                else
+                {
+                    is_first_insecure = false;
+                }
+                CFdbOnlineInfo info = {session->sid(),
+                                       is_first,
+                                       session->qos()};
+                if ((mEndpoint->checkOnlineChannel(mOnlineChannelType, info)))
+                {   // for client, only notify online/offline of secure channel
+                    // if secure channel is enabled;
+                    // for server, online/offline of all channels are notified;
+                    // but the is_first/is_last takes all channel into account
+                    LOG_I("server %s online: sid %d, QOS %d, is first: %d.\n",
+                            mName.c_str(), info.mSid, info.mQOS, info.mFirstOrLast);
+                    migrateToWorker(info, true, callback, worker);
+                }
                 is_first = false;
             }
         }
@@ -1676,7 +1751,7 @@ void CFdbBaseObject::onReply(CBaseJob::Ptr &msg_ref)
     }
 }
 
-void CFdbBaseObject::onOnline(FdbSessionId_t sid, bool is_first)
+void CFdbBaseObject::onOnline(const CFdbOnlineInfo &info)
 {
     CFdbEventDispatcher::tEvtHandleTbl events;
     mEvtDispather.dumpEvents(events);
@@ -1684,14 +1759,14 @@ void CFdbBaseObject::onOnline(FdbSessionId_t sid, bool is_first)
 
     for (auto it = mConnCallbackTbl.begin(); it != mConnCallbackTbl.end(); ++it)
     {
-        migrateToWorker(sid, is_first, true, it->second.mCallback, it->second.mWorker);
+        migrateToWorker(info, true, it->second.mCallback, it->second.mWorker);
     }
 }
-void CFdbBaseObject::onOffline(FdbSessionId_t sid, bool is_last)
+void CFdbBaseObject::onOffline(const CFdbOnlineInfo &info)
 {
     for (auto it = mConnCallbackTbl.begin(); it != mConnCallbackTbl.end(); ++it)
     {
-        migrateToWorker(sid, is_last, false, it->second.mCallback, it->second.mWorker);
+        migrateToWorker(info, false, it->second.mCallback, it->second.mWorker);
     }
 }
 
@@ -1705,19 +1780,27 @@ void CFdbBaseObject::onInvoke(CBaseJob::Ptr &msg_ref)
     mMsgDispather.processMessage(msg_ref, this);
 }
 
-bool CFdbBaseObject::invoke(FdbMsgCode_t code, IFdbMsgBuilder &data
+bool CFdbBaseObject::invoke(FdbMsgCode_t code
+                           , IFdbMsgBuilder &data
                            , CFdbBaseObject::tInvokeCallbackFn callback
-                           , CBaseWorker *worker, int32_t timeout)
+                           , CBaseWorker *worker
+                           , int32_t timeout
+                           , EFdbQOS qos)
 {
-    auto invoke_msg = new CAFCInvokeMsg(code, callback, worker);
+    auto invoke_msg = new CAFCInvokeMsg(code, callback, worker, qos);
     return CFdbBaseObject::invoke(invoke_msg, data, timeout);
 }
 
-bool CFdbBaseObject::invoke(FdbMsgCode_t code, CFdbBaseObject::tInvokeCallbackFn callback
-                           , const void *buffer, int32_t size, CBaseWorker *worker
-                           , int32_t timeout, const char *log_info)
+bool CFdbBaseObject::invoke(FdbMsgCode_t code
+                           , CFdbBaseObject::tInvokeCallbackFn callback
+                           , const void *buffer
+                           , int32_t size
+                           , CBaseWorker *worker
+                           , int32_t timeout
+                           , EFdbQOS qos
+                           , const char *log_info)
 {
-    auto invoke_msg = new CAFCInvokeMsg(code, callback, worker);
+    auto invoke_msg = new CAFCInvokeMsg(code, callback, worker, qos);
     invoke_msg->setLogData(log_info);
     return CFdbBaseObject::invoke(invoke_msg, buffer, size, timeout);
 }

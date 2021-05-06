@@ -30,7 +30,7 @@ enum FdbServerType
 class IAddressAllocator
 {
 public:
-    virtual void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type) = 0;
+    virtual void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure) = 0;
     virtual void reset() = 0;
     virtual ~IAddressAllocator() {}
     static FdbServerType getSvcType(const char *svc_name);
@@ -40,7 +40,7 @@ class CIPCAddressAllocator : public IAddressAllocator
 {
 public:
     CIPCAddressAllocator();
-    void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type);
+    void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure);
     void reset();
 
 private:
@@ -51,7 +51,7 @@ class CTCPAddressAllocator : public IAddressAllocator
 {
 public:
     CTCPAddressAllocator();
-    void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type);
+    void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure);
     void reset();
     void setInterfaceIp(const char *ip_addr);
 

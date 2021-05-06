@@ -40,13 +40,15 @@ class CBaseEndpoint : public CEntityContainer<FdbSocketId_t, CFdbSessionContaine
 public:
     typedef CEntityContainer<FdbObjectId_t, CFdbBaseObject *> tObjectContainer;
 
-#define FDB_EP_RECONNECT_ENABLED        (1 << 9)
-#define FDB_EP_RECONNECT_ACTIVATED      (1 << 10)
-#define FDB_EP_ENABLE_UDP               (1 << 11)
-#define FDB_EP_TCP_BLOCKING_MODE        (1 << 12)
-#define FDB_EP_IPC_BLOCKING_MODE        (1 << 13)
-#define FDB_EP_READ_ASYNC               (1 << 14)
-#define FDB_EP_WRITE_ASYNC              (1 << 15)
+#define FDB_EP_RECONNECT_ENABLED        (1 << 16)
+#define FDB_EP_RECONNECT_ACTIVATED      (1 << 17)
+#define FDB_EP_ENABLE_UDP               (1 << 18)
+#define FDB_EP_TCP_BLOCKING_MODE        (1 << 19)
+#define FDB_EP_IPC_BLOCKING_MODE        (1 << 20)
+#define FDB_EP_READ_ASYNC               (1 << 21)
+#define FDB_EP_WRITE_ASYNC              (1 << 22)
+#define FDB_EP_ALLOW_TCP_NORMAL         (1 << 23)
+#define FDB_EP_ALLOW_TCP_SECURE         (1 << 24)
 
     CBaseEndpoint(const char *name = 0, CBaseWorker *worker = 0, CFdbBaseContext *context = 0,
                   EFdbEndpointRole role = FDB_OBJECT_ROLE_UNKNOWN);
@@ -61,17 +63,21 @@ public:
      * Kick out a session (usually called by server to kick out a client)
      */
     void kickOut(FdbSessionId_t sid);
-    bool hostIp(std::string &host_ip, CFdbSession *session = 0);
-    bool peerIp(std::string &peer_ip, CFdbSession *session = 0);
-	
     uint32_t getSessionCount()
     {
-        return mSessionCnt;
+        return mSecureSessionCnt + mInsecureSessionCnt;
     }
 
-    bool connected()
+    bool connected(EFdbSecureType sec_type = FDB_SEC_TRY_SECURE)
     {
-        return !!mSessionCnt;
+        if (sec_type == FDB_SEC_TRY_SECURE)
+        {
+            return !!(mSecureSessionCnt + mInsecureSessionCnt);
+        }
+        else
+        {
+            return (sec_type == FDB_SEC_SECURE) ? !!mSecureSessionCnt : !!mInsecureSessionCnt;
+        }
     }
 
     FdbEndpointId_t epid() const
@@ -176,7 +182,7 @@ public:
         }
     }
 
-    bool enableAysncWrite()
+    bool enableAysncWrite() const
     {
         return !!(mFlag & FDB_EP_WRITE_ASYNC);
     }
@@ -192,7 +198,7 @@ public:
             mFlag &= ~FDB_EP_READ_ASYNC;
         }
     }
-    bool enableAysncRead()
+    bool enableAysncRead() const
     {
         return !!(mFlag & FDB_EP_READ_ASYNC);
     }
@@ -209,6 +215,38 @@ public:
             mFlag &= ~(FDB_EP_IPC_BLOCKING_MODE | FDB_EP_TCP_BLOCKING_MODE);
             mFlag |= FDB_EP_WRITE_ASYNC | FDB_EP_READ_ASYNC;
         }
+    }
+
+    bool enableTCP() const
+    {
+        return !!(mFlag & FDB_EP_ALLOW_TCP_NORMAL);
+    }
+    void TCPEnabled(bool enable)
+    {
+        if (enable)
+        {
+            mFlag |= FDB_EP_ALLOW_TCP_NORMAL;
+        }
+        else
+        {
+            mFlag &= ~FDB_EP_ALLOW_TCP_NORMAL;
+        }
+    }
+
+    void enableTCPSecure(bool enable)
+    {
+        if (enable)
+        {
+            mFlag |= FDB_EP_ALLOW_TCP_SECURE;
+        }
+        else
+        {
+            mFlag &= ~FDB_EP_ALLOW_TCP_SECURE;
+        }
+    }
+    bool TCPSecureEnabled() const
+    {
+        return !!(mFlag & FDB_EP_ALLOW_TCP_SECURE) && mSSLContext;
     }
 
     void prepareDestroy();
@@ -251,6 +289,10 @@ public:
         return mKeepAliveRetries;
     }
     bool createSSL(const char *public_key, const char *private_key, const char *root_ca = 0);
+
+    static EFdbSecureType QosToSecureType(EFdbQOS qos);
+
+    bool checkOnlineChannel(EFdbSecureType type, const CFdbOnlineInfo &channel_info);
 
 protected:
     std::string mNsName;
@@ -298,6 +340,8 @@ private:
     tObjectContainer mObjectContainer;
 
     uint32_t mSessionCnt;
+    uint32_t mInsecureSessionCnt;
+    uint32_t mSecureSessionCnt;
     FdbObjectId_t mSnAllocator;
     FdbEndpointId_t mEpid;
     CFdbEventRouter mEventRouter;
@@ -309,7 +353,7 @@ private:
     std::string mPrivateKey;
     void *mSSLContext;
     
-    CFdbSession *preferredPeer();
+    CFdbSession *preferredPeer(EFdbQOS qos);
     void checkAutoRemove();
     void getUrlList(std::vector<std::string> &url_list);
     FdbObjectId_t addObject(CFdbBaseObject *obj);

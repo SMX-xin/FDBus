@@ -89,9 +89,9 @@ protected:
         }
     }
 
-    void onOnline(FdbSessionId_t sid, bool is_first)
+    void onOnline(const CFdbOnlineInfo &info)
     {
-        invokeSideband(FDB_SIDEBAND_QUERY_CLIENT);
+        invokeSideband(FDB_SIDEBAND_QUERY_CLIENT, 0, 0, 0, info.mQOS);
     }
 
 private:

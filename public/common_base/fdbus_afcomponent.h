@@ -30,18 +30,9 @@ struct fdb_server_tag;
 
 typedef void (*fdb_connection_fn_t)(FdbSessionId_t sid, fdb_bool_t is_online,
                                     fdb_bool_t is_first, void *user_data);
-typedef void (*fdb_event_broadcast_fn_t)(FdbSessionId_t sid,
-                                         FdbMsgCode_t msg_code,
-                                         const uint8_t *msg_data,
-                                         int32_t data_size,
-                                         const char *topic,
-                                         void *user_data);
-typedef void (*fdb_message_invoke_fn_t)(FdbSessionId_t sid,
-                                       FdbMsgCode_t msg_code,
-                                       const uint8_t *msg_data,
-                                       int32_t data_size,
-                                       void *reply_handle,
-                                       void *user_data);
+typedef void (*fdb_event_broadcast_fn_t)(fdb_message_t *input_msg);
+typedef void (*fdb_message_invoke_fn_t)(fdb_message_t *req_msg,
+                                       void *reply_handle);
 
 typedef struct fdb_event_handle_tag
 {

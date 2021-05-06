@@ -134,7 +134,7 @@ void CFdbLogCache::dump(CFdbBaseObject *object, CFdbSession *session, int32_t si
     int32_t size_sent = 0;
     for (auto it = mCache.begin(); it != mCache.end(); ++it)
     {
-        CFdbMessage msg((*it)->mCode, object, 0, FDB_INVALID_ID, FDB_INVALID_ID, FDB_QOS_RELIABLE);
+        CFdbMessage msg((*it)->mCode, object, 0, FDB_INVALID_ID, FDB_INVALID_ID, FDB_LOG_QOS);
         if (!msg.serialize((*it)->mLogData, (*it)->mSize, object))
         {
             continue;

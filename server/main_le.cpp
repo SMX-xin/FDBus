@@ -81,19 +81,19 @@ protected:
         }
     }
 
-    void onOnline(FdbSessionId_t sid, bool is_first)
+    void onOnline(const CFdbOnlineInfo &info)
     {
         if (this->isPrimary())
         {
             if (fdb_obj_id == FDB_OBJECT_MAIN)
             {
-                this->invokeSideband(FDB_SIDEBAND_QUERY_EVT_CACHE);
+                this->invokeSideband(FDB_SIDEBAND_QUERY_EVT_CACHE, 0, info.mQOS);
             }
             else
             {
                 CEventFetcher<CFdbBaseObject> *obj = new CEventFetcher<CFdbBaseObject>("fdbus.__fetcher_object__");
                 obj->connect(fdb_event_fetcher, fdb_obj_id);
-                obj->invokeSideband(FDB_SIDEBAND_QUERY_EVT_CACHE);
+                obj->invokeSideband(FDB_SIDEBAND_QUERY_EVT_CACHE, 0, info.mQOS);
             }
         }
     }

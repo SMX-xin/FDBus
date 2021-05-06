@@ -20,19 +20,14 @@
 #include <common_base/fdbus_clib.h>
 #include "fdbus_test_msg_ids.h"
 
-static void fdb_message_handle(FdbSessionId_t sid,
-                               FdbMsgCode_t msg_code,
-                               const uint8_t *msg_data,
-                               int32_t data_size,
-                               void *reply_handle,
-                               void *user_data)
+static void fdb_message_handle(fdb_message_t *msg, void *reply_handle)
 {
     int32_t i;
 
-    FDB_LOG_D("on invoke: sid: %d, code: %d, size: %d\n", sid, msg_code, data_size);
-    for (i = 0; i < data_size; ++i)
+    FDB_LOG_D("on invoke: sid: %d, code: %d, size: %d\n", msg->sid, msg->msg_code, msg->data_size);
+    for (i = 0; i < msg->data_size; ++i)
     {
-        FDB_LOG_D("    data received: %d, user data: %s\n", msg_data[i], (char*)user_data);
+        FDB_LOG_D("    data received: %d, user data: %s\n", msg->msg_data[i], (char*)msg->user_data);
     }
 
     uint8_t buffer[7];
@@ -85,9 +80,12 @@ int main(int argc, char **argv)
         }
         for (i = 0; i < (argc - 1); ++i)
         {
-            fdb_server_broadcast(server_array[i], FDB_TEST_EVENT_ID_1, "topic1", buffer, Fdb_Num_Elems(buffer), 0);
-            fdb_server_broadcast(server_array[i], FDB_TEST_EVENT_ID_2, "topic2", buffer, Fdb_Num_Elems(buffer), 0);
-            fdb_server_broadcast(server_array[i], FDB_TEST_EVENT_ID_3, "topic3", buffer, Fdb_Num_Elems(buffer), 0);
+            fdb_server_broadcast(server_array[i], FDB_TEST_EVENT_ID_1, "topic1", buffer, Fdb_Num_Elems(buffer),
+                                 FDB_QOS_RELIABLE, 0);
+            fdb_server_broadcast(server_array[i], FDB_TEST_EVENT_ID_2, "topic2", buffer, Fdb_Num_Elems(buffer),
+                                 FDB_QOS_RELIABLE, 0);
+            fdb_server_broadcast(server_array[i], FDB_TEST_EVENT_ID_3, "topic3", buffer, Fdb_Num_Elems(buffer),
+                                 FDB_QOS_RELIABLE, 0);
         }
         sysdep_sleep(123);
     }

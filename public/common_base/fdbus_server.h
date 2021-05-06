@@ -29,10 +29,7 @@ typedef void (*fdb_server_online_fn_t)(struct fdb_server_tag *self,
 typedef void (*fdb_server_offline_fn_t)(struct fdb_server_tag *self,
                                         FdbSessionId_t sid, fdb_bool_t is_last);
 typedef void (*fdb_server_invoke_fn_t)(struct fdb_server_tag *self,
-                                       FdbSessionId_t sid,
-                                       FdbMsgCode_t msg_code,
-                                       const uint8_t *msg_data,
-                                       int32_t data_size,
+                                       fdb_message_t *req_msg,
                                        void *reply_handle);
 typedef void (*fdb_server_subscribe_fn_t)(struct fdb_server_tag *self,
                                           const fdb_subscribe_item_t *sub_items,
@@ -78,6 +75,7 @@ fdb_bool_t fdb_server_broadcast(fdb_server_t *handle,
                                 const char *topic,
                                 const uint8_t *msg_data,
                                 int32_t data_size,
+                                enum EFdbQOS qos,
                                 const char *log_data);
 
 LIB_EXPORT

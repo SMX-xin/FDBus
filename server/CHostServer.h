@@ -39,12 +39,14 @@ public:
 protected:
     void onSubscribe(CBaseJob::Ptr &msg_ref);
     void onInvoke(CBaseJob::Ptr &msg_ref);
-    void onOffline(FdbSessionId_t sid, bool is_last);
+    void onOffline(const CFdbOnlineInfo &info);
 private:
+    typedef std::list<CFdbSocketAddr> tHostAddressTbl;
     struct CHostInfo
     {
         std::string mHostName;
         std::string mIpAddress;
+        tHostAddressTbl mAddressTbl;
         std::string mNsUrl;
         int32_t mHbCount;
         bool mReady;

@@ -33,6 +33,7 @@
 #define JNICALL
 
 class CFdbMessage;
+struct CFdbOnlineInfo;
 
 class CGlobalParam
 {
@@ -71,7 +72,7 @@ public:
                                     int32_t numMethods);
     static void getSubscriptionList(JNIEnv *env, jobject sub_items, tSubscriptionTbl &sub_tbl);
     static void callAction(jobject callback, CBaseJob::Ptr &msg_ref, ECallbakType type);
-    static void callConnection(jobject callback, bool is_online, bool is_first);
+    static void callConnection(jobject callback, const CFdbOnlineInfo &info, bool is_online);
 };
 
 class CFdbusClientParam

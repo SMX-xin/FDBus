@@ -20,20 +20,15 @@
 #include <common_base/fdbus_clib.h>
 #include "fdbus_test_msg_ids.h"
 
-static void fdb_event_handle(FdbSessionId_t sid,
-                             FdbMsgCode_t msg_code,
-                             const uint8_t *msg_data,
-                             int32_t data_size,
-                             const char *topic,
-                             void *user_data)
+static void fdb_event_handle(fdb_message_t *msg)
 {
     int32_t i;
 
     FDB_LOG_D("on broadcast: sid: %d, code: %d, size: %d, topic: %s\n",
-                sid, msg_code, data_size, topic);
-    for (i = 0; i < data_size; ++i)
+                msg->sid, msg->msg_code, msg->data_size, msg->topic);
+    for (i = 0; i < msg->data_size; ++i)
     {
-        FDB_LOG_D("    data received: %d, user data: %s\n", msg_data[i], (char *)user_data);
+        FDB_LOG_D("    data received: %d, user data: %s\n", msg->msg_data[i], (char *)msg->user_data);
     }
 }
 
@@ -79,10 +74,14 @@ int main(int argc, char **argv)
         }
         for (i = 0; i < (argc - 1); ++i)
         {
-            fdb_client_invoke_async(client_array[i], FDB_TEST_MESSAGE_ID_1, buffer, Fdb_Num_Elems(buffer), 0, 0, 0);
-            fdb_client_invoke_async(client_array[i], FDB_TEST_MESSAGE_ID_2, buffer, Fdb_Num_Elems(buffer), 0, 0, 0);
-            fdb_client_invoke_async(client_array[i], FDB_TEST_MESSAGE_ID_3, buffer, Fdb_Num_Elems(buffer), 0, 0, 0);
-            fdb_client_invoke_async(client_array[i], FDB_TEST_MESSAGE_ID_4, buffer, Fdb_Num_Elems(buffer), 0, 0, 0);
+            fdb_client_invoke_async(client_array[i], FDB_TEST_MESSAGE_ID_1, buffer, Fdb_Num_Elems(buffer), 0,
+                                    FDB_QOS_RELIABLE, 0, 0);
+            fdb_client_invoke_async(client_array[i], FDB_TEST_MESSAGE_ID_2, buffer, Fdb_Num_Elems(buffer), 0,
+                                    FDB_QOS_RELIABLE, 0, 0);
+            fdb_client_invoke_async(client_array[i], FDB_TEST_MESSAGE_ID_3, buffer, Fdb_Num_Elems(buffer), 0,
+                                    FDB_QOS_RELIABLE, 0, 0);
+            fdb_client_invoke_async(client_array[i], FDB_TEST_MESSAGE_ID_4, buffer, Fdb_Num_Elems(buffer), 0,
+                                    FDB_QOS_RELIABLE, 0, 0);
         }
         sysdep_sleep(111);
     }

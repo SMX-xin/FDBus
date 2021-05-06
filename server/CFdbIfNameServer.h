@@ -60,7 +60,8 @@ class FdbMsgAddressItem : public IFdbParcelable
 {
 public:
     FdbMsgAddressItem()
-        : mOptions(0)
+        : mIsSecure(false)
+        , mOptions(0)
     {
     }
     std::string &tcp_ipc_address()
@@ -116,12 +117,21 @@ public:
     {
         return !!(mOptions & mMaskHasUDPPort);
     }
+    bool is_secure() const
+    {
+        return mIsSecure;
+    }
+    void set_secure(bool secure)
+    {
+        mIsSecure = secure;
+    }
     void fromSocketAddress(const CFdbSocketAddr &sckt_addr)
     {
         mTCPIPCAddress = sckt_addr.mAddr;
         mTCPPort = sckt_addr.mPort;
         mType = sckt_addr.mType;
         mTCPIPCUrl = sckt_addr.mUrl;
+        mIsSecure = sckt_addr.mSecure;
     }
     void toSocketAddress(CFdbSocketAddr &sckt_addr)
     {
@@ -129,6 +139,7 @@ public:
         sckt_addr.mPort = mTCPPort;
         sckt_addr.mType = mType;
         sckt_addr.mUrl = mTCPIPCUrl;
+        sckt_addr.mSecure = mIsSecure;
     }
     void serialize(CFdbSimpleSerializer &serializer) const
     {
@@ -136,6 +147,7 @@ public:
                    << mTCPPort
                    << (uint8_t)mType
                    << mTCPIPCUrl
+                   << mIsSecure
                    << mOptions;
         if (mOptions & mMaskHasUDPPort)
         {
@@ -149,6 +161,7 @@ public:
                      >> mTCPPort
                      >> type
                      >> mTCPIPCUrl
+                     >> mIsSecure
                      >> mOptions;
         mType = (EFdbSocketType)type;
         if (mOptions & mMaskHasUDPPort)
@@ -163,6 +176,7 @@ private:
 
     std::string mTCPIPCUrl;
     int32_t mUDPPort;
+    bool mIsSecure;
     uint8_t mOptions;
         static const uint8_t mMaskHasUDPPort = 1 << 0;
 };
@@ -171,7 +185,8 @@ class FdbMsgAddressList : public IFdbParcelable
 {
 public:
     FdbMsgAddressList()
-        : mOptions(0)
+        : mIsLocal(true)
+        , mOptions(0)
     {}
     std::string &service_name()
     {
@@ -338,6 +353,13 @@ private:
 class FdbMsgServerName : public IFdbParcelable
 {
 public:
+    FdbMsgServerName()
+        : mFlag(0)
+    {
+    }
+#define FDB_NS_LOCAL_ONLY (1 << 0)
+#define FDB_NS_ALLOW_TCP_NORMAL     (1 << 1)
+#define FDB_NS_ALLOW_TCP_SECURE     (1 << 2)
     std::string &name()
     {
         return mName;
@@ -351,16 +373,70 @@ public:
         mName = n;
     }
 
+    bool local_only() const
+    {
+        return !!(mFlag & FDB_NS_LOCAL_ONLY);
+    }
+    void set_local_only(bool local)
+    {
+        if (local)
+        {
+            mFlag |= FDB_NS_LOCAL_ONLY;
+        }
+        else
+        {
+            mFlag &= ~FDB_NS_LOCAL_ONLY;
+        }
+    }
+
+    bool allow_tcp_normal() const
+    {
+        return !!(mFlag & FDB_NS_ALLOW_TCP_NORMAL);
+    }
+    void set_allow_tcp_normal(bool enable)
+    {
+        if (enable)
+        {
+            mFlag |= FDB_NS_ALLOW_TCP_NORMAL;
+        }
+        else
+        {
+            mFlag &= ~FDB_NS_ALLOW_TCP_NORMAL;
+        }
+    }
+
+    bool allow_tcp_secure() const
+    {
+        return !!(mFlag & FDB_NS_ALLOW_TCP_SECURE);
+    }
+    void set_allow_tcp_secure(bool enable)
+    {
+        if (enable)
+        {
+            mFlag |= FDB_NS_ALLOW_TCP_SECURE;
+        }
+        else
+        {
+            mFlag &= ~FDB_NS_ALLOW_TCP_SECURE;
+        }
+    }
+
+    uint8_t flag() const
+    {
+        return mFlag;
+    }
+
     void serialize(CFdbSimpleSerializer &serializer) const
     {
-        serializer << mName;
+        serializer << mName << mFlag;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
-        deserializer >> mName;
+        deserializer >> mName >> mFlag;
     }
 private:
     std::string mName;
+    uint8_t mFlag;
 };
 
 class FdbMsgHostAddress : public IFdbParcelable
@@ -381,17 +457,13 @@ public:
     {
         mIpAddress = address;
     }
-    std::string &ns_url()
+    CFdbParcelableArray<FdbMsgAddressItem> &address_list()
     {
-        return mNsUrl;
+        return mAddressList;
     }
-    void set_ns_url(const std::string &url)
+    FdbMsgAddressItem *add_address_list()
     {
-        mNsUrl = url;
-    }
-    void set_ns_url(const char *url)
-    {
-        mNsUrl = url;
+        return mAddressList.Add();
     }
     std::string &host_name()
     {
@@ -427,12 +499,11 @@ public:
     {
         return !!(mOptions & mMaskCred);
     }
-
     void serialize(CFdbSimpleSerializer &serializer) const
     {
         serializer << mIpAddress
-                   << mNsUrl
                    << mHostName
+                   << mAddressList
                    << mOptions;
         if (mOptions & mMaskTokenList)
         {
@@ -446,8 +517,8 @@ public:
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
         deserializer >> mIpAddress
-                     >> mNsUrl
                      >> mHostName
+                     >> mAddressList
                      >> mOptions;
         if (mOptions & mMaskTokenList)
         {
@@ -460,8 +531,8 @@ public:
     }
 private:
     std::string mIpAddress;
-    std::string mNsUrl;
     std::string mHostName;
+    CFdbParcelableArray<FdbMsgAddressItem> mAddressList;
     FdbMsgTokens mTokenList;
     std::string mCred;
     uint8_t mOptions;

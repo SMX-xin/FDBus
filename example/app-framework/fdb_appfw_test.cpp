@@ -105,7 +105,7 @@ public:
     {
         // callback which will be called when server is online/offline
         CFdbBaseObject::tConnCallbackFn cb = std::bind(&MyComponent::onRadioClientOnline,
-                                                       this, _1, _2, _3, _4);
+                                                       this, _1, _2, _3);
         // a list of callbacks that will be called when associated event is broadcasted
         CFdbEventDispatcher::CEvtHandleTbl evt_tbl;
         tDispatcherCallbackFn cb1 = std::bind(&MyComponent::onRadioClientBroadcast1,
@@ -129,7 +129,7 @@ public:
     {
         // callback when a client is connected
         CFdbBaseObject::tConnCallbackFn cb = std::bind(&MyComponent::onRadioServerOnline,
-                                                      this, _1, _2, _3, _4);
+                                                      this, _1, _2, _3);
         // list of callbacks that will be called when associated method is invoked
         CFdbMsgDispatcher::CMsgHandleTbl msg_tbl;
         tDispatcherCallbackFn cb1 = std::bind(&MyComponent::onRadioServerInvoke1,
@@ -202,15 +202,15 @@ public:
 private:
     int32_t mFirstMethodId;
 
-    void onRadioClientOnline(CFdbBaseObject *obj, FdbSessionId_t sid, bool online, bool first_or_last)
+    void onRadioClientOnline(CFdbBaseObject *obj, const CFdbOnlineInfo &info, bool online)
     {
         FDB_LOG_I("component %s, endpoint %s: client online %d %d %d\n",
-                    name().c_str(), obj->name().c_str(), sid, online, first_or_last);
+                    name().c_str(), obj->name().c_str(), info.mSid, online, info.mFirstOrLast);
     }
-    void onRadioServerOnline(CFdbBaseObject *obj, FdbSessionId_t sid, bool online, bool first_or_last)
+    void onRadioServerOnline(CFdbBaseObject *obj, const CFdbOnlineInfo &info, bool online)
     {
         FDB_LOG_I("component %s, endpoint %s: server online %d %d %d\n",
-                    name().c_str(), obj->name().c_str(), sid, online, first_or_last);
+                    name().c_str(), obj->name().c_str(), info.mSid, online, info.mFirstOrLast);
     }
     void onRadioClientBroadcast1(CBaseJob::Ptr &msg_ref, CFdbBaseObject *obj)
     {

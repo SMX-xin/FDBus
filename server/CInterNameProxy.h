@@ -80,6 +80,7 @@ protected:
     void subscribeListener(NFdbBase::FdbNsMsgCode code
                          , const char *svc_name
                          , CBaseJob::Ptr &msg_ref);
+    void validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdbSession *session);
 private:
     std::string mIpAddress;
     std::string mNsUrl;

@@ -143,9 +143,10 @@ bool CFdbAFComponent::invoke(CFdbBaseObject *obj
                              , FdbMsgCode_t code
                              , IFdbMsgBuilder &data
                              , CFdbBaseObject::tInvokeCallbackFn callback
-                             , int32_t timeout)
+                             , int32_t timeout
+                             , enum EFdbQOS qos)
 {
-    return obj->invoke(code, data, callback, mWorker, timeout);
+    return obj->invoke(code, data, callback, mWorker, timeout, qos);
 }
 
 bool CFdbAFComponent::invoke(CFdbBaseObject *obj
@@ -154,9 +155,10 @@ bool CFdbAFComponent::invoke(CFdbBaseObject *obj
                              , const void *buffer
                              , int32_t size
                              , int32_t timeout
+                             , enum EFdbQOS qos
                              , const char *log_info)
 {
-    return obj->invoke(code, callback, buffer, size, mWorker, timeout, log_info);
+    return obj->invoke(code, callback, buffer, size, mWorker, timeout, qos, log_info);
 }
 
 class COfferServiceJob : public CMethodJob<CFdbAFComponent>

@@ -23,6 +23,8 @@
 #include "CFdbSimpleSerializer.h"
 #include <mutex>
 
+#define FDB_LOG_QOS FDB_QOS_TRY_SECURE_RELIABLE
+
 class CBaseEndpoint;
 namespace NFdbBase {
 enum FdbMessageLoggerCode
@@ -385,8 +387,8 @@ public:
     }
 protected:
     void onBroadcast(CBaseJob::Ptr &msg_ref);
-    void onOnline(FdbSessionId_t sid, bool is_first);
-    void onOffline(FdbSessionId_t sid, bool is_last);
+    void onOnline(const CFdbOnlineInfo &info);
+    void onOffline(const CFdbOnlineInfo &info);
 private:
     typedef std::set<std::string> tFilterTbl;
     

@@ -27,6 +27,7 @@
 class CInterNameProxy;
 class CNameServer;
 class CQueryServiceMsg;
+class CFdbSession;
 class CHostProxy : public CBaseClient
 {
 public:
@@ -46,7 +47,6 @@ public:
     {
         return mNameServer;
     }
-    void hostOffline();
     std::string &hostName() /* local */
     {
         return mHostName;
@@ -59,12 +59,16 @@ public:
     void queryServiceReq(CBaseJob::Ptr &msg_ref);
     void finalizeServiceQuery(NFdbBase::FdbMsgServiceTable *svc_tbl, CQueryServiceMsg *query);
 
-    void getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl);
+    void getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl, CFdbSession *session);
+    std::string &getSelfIp()
+    {
+        return mSelfIp;
+    }
 protected:
     void onReply(CBaseJob::Ptr &msg_ref);
     void onBroadcast(CBaseJob::Ptr &msg_ref);
-    void onOnline(FdbSessionId_t sid, bool is_first);
-    void onOffline(FdbSessionId_t sid, bool is_last);
+    void onOnline(const CFdbOnlineInfo &info);
+    void onOffline(const CFdbOnlineInfo &info);
 private:
     typedef std::map<std::string, CInterNameProxy *> tNameProxyTbl;
     tNameProxyTbl mNameProxyTbl;
@@ -72,12 +76,13 @@ private:
     CFdbMessageHandle<CHostProxy> mNotifyHdl;
     std::string mHostName;
     std::string mHostUrl;
+    std::string mSelfIp;
 
-    void subscribeListener(NFdbBase::FdbHsMsgCode code, bool sub);
     void onHostOnlineNotify(CBaseJob::Ptr &msg_ref);
     void onHeartbeatOk(CBaseJob::Ptr &msg_ref);
-    void hostOnline();
     void hostOnline(FdbMsgCode_t code);
+    void hostOnline();
+    void hostOffline();
     void isolate();
     void isolate(tNameProxyTbl::iterator &it);
 
@@ -113,6 +118,8 @@ private:
     void onConnectTimer(CMethodLoopTimer<CHostProxy> *timer);
     bool importTokens(const NFdbBase::FdbMsgHostAddress &host_addr,
                                         CBaseEndpoint *endpoint);
+    bool getNsAddress(NFdbBase::FdbMsgHostAddress &host_addr, CFdbSession *session,
+                      std::string &ns_ip, std::string &ns_url);
 };
 
 #endif

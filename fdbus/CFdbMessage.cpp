@@ -50,7 +50,7 @@ private:
     friend class CFdbMessage;
 };
 
-CFdbMessage::CFdbMessage(FdbMsgCode_t code)
+CFdbMessage::CFdbMessage(FdbMsgCode_t code, EFdbQOS qos)
     : mType(FDB_MT_REQUEST)
     , mCode(code)
     , mSn(FDB_INVALID_ID)
@@ -64,7 +64,7 @@ CFdbMessage::CFdbMessage(FdbMsgCode_t code)
     , mFlag(0)
     , mTimer(0)
     , mTimeStamp(0)
-    , mQOS(FDB_QOS_RELIABLE)
+    , mQOS(qos)
     , mContext(0)
 {
 }
@@ -110,7 +110,7 @@ CFdbMessage::CFdbMessage(FdbMsgCode_t code, CFdbMessage *msg, const char *filter
     , mFlag(MSG_FLAG_INITIAL_RESPONSE | MSG_FLAG_NOREPLY_EXPECTED)
     , mTimer(0)
     , mTimeStamp(0)
-    , mQOS(FDB_QOS_RELIABLE)
+    , mQOS(msg->mQOS)
     , mContext(msg->mContext)
 {
     if (filter)
@@ -126,40 +126,7 @@ CFdbMessage::CFdbMessage(FdbMsgCode_t code, CFdbMessage *msg, const char *filter
 }
 
 CFdbMessage::CFdbMessage(NFdbBase::CFdbMessageHeader &head
-                         , CFdbMsgPrefix &prefix
-                         , uint8_t *buffer
-                         , FdbSessionId_t sid
-                         , const char *peer_name
-                        )
-    : mType(FDB_MT_REPLY)
-    , mCode(head.code())
-    , mSn(head.serial_number())
-    , mPayloadSize(head.payload_size())
-    , mHeadSize(prefix.mHeadLength)
-    , mOffset(0)
-    , mEpid(FDB_INVALID_ID)
-    , mSid(sid)
-    , mOid(head.object_id())
-    , mBuffer(buffer)
-    , mFlag((head.flag() & MSG_GLOBAL_FLAG_MASK) | MSG_FLAG_EXTERNAL_BUFFER)
-    , mTimer(0)
-    , mStringData(peer_name ? peer_name : "None")
-    , mTimeStamp(0)
-    , mQOS(head.qos())
-    , mContext(0)
-{
-    if (head.has_broadcast_filter())
-    {
-        mFilter = head.broadcast_filter().c_str();
-    }
-    if (head.has_reply_time() || head.has_send_or_arrive_time())
-    {
-        mTimeStamp = new CFdbMsgMetadata();
-    }
-};
-
-CFdbMessage::CFdbMessage(NFdbBase::CFdbMessageHeader &head
-                         , CFdbSession *session
+                         , CBaseSession *session
                         )
     : mType(FDB_MT_REPLY)
     , mCode(head.code())
@@ -652,7 +619,7 @@ bool CFdbMessage::update(CBaseJob::Ptr &msg_ref
     return msg ? msg->subscribe(msg_ref, FDB_MSG_TX_SYNC, FDB_CODE_UPDATE, timeout) : false;
 }
 
-bool CFdbMessage::buildHeader()
+bool CFdbMessage::buildHeader(CBaseSession *session)
 {
     if (mFlag & MSG_FLAG_HEAD_OK)
     {
@@ -671,7 +638,7 @@ bool CFdbMessage::buildHeader()
     msg_hdr.set_flag(mFlag & MSG_GLOBAL_FLAG_MASK);
     msg_hdr.set_object_id(mOid);
     msg_hdr.set_payload_size(mPayloadSize);
-    msg_hdr.qos(mQOS);
+    msg_hdr.qos(session->qos());
     if (!mToken.empty())
     {
         msg_hdr.set_token(mToken.c_str());
@@ -821,23 +788,28 @@ void CFdbMessage::doRequest(Ptr &ref)
     {
         if (mFlag & MSG_FLAG_NOREPLY_EXPECTED)
         {
-            if ((mQOS == FDB_QOS_RELIABLE) || !session->sendUDPMessage(this))
+            success = session->sendMessage(this);
+            if (!success)
             {
-                success = session->sendMessage(this);
-                if (!success)
-                {
-                    reason = "Fail to send!";
-                }
+                reason = "Fail to send!";
             }
         }
         else
         {
-            if (session->sendMessage(ref) && mTimer)
+            success = session->sendMessage(ref);
+            if (success)
             {
-                mTimer->mSession = session;
-                //TODO: store ref rather than sn for performance
-                mTimer->mMsgSn = mSn;
-                mTimer->attach(mContext);
+                if (mTimer)
+                {
+                    mTimer->mSession = session;
+                    //TODO: store ref rather than sn for performance
+                    mTimer->mMsgSn = mSn;
+                    mTimer->attach(mContext);
+                }
+            }
+            else
+            {
+                reason = "Fail to send!";
             }
         }
     }
@@ -1084,7 +1056,8 @@ CFdbSession *CFdbMessage::getSession()
     auto endpoint = mContext->getEndpoint(mEpid);
     if (endpoint)
     {
-        return fdbValidFdbId(mSid) ? endpoint->getSession(mSid) : endpoint->preferredPeer();
+        return fdbValidFdbId(mSid) ? endpoint->getSession(mSid) :
+                                     endpoint->preferredPeer(mQOS);
     }
     return 0;
 }

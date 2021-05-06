@@ -62,6 +62,7 @@ static bool fdb_sync_invoke = false;
 static std::mutex fdb_ts_mutex;
 static std::list<CUDPSenderTimer *> fdb_timestamps;
 static int32_t fdb_init_skip_count = XCLT_INIT_SKIP_COUNT;
+static bool fdb_secure_test = false;
 
 class CStatisticTimer : public CMethodLoopTimer<CXClient>
 {
@@ -128,7 +129,8 @@ public:
 
         if (fdb_init_skip_count)
         {
-            send(XCLT_TEST_SINGLE_DIRECTION, mBuffer, fdb_block_size, FDB_QOS_BEST_EFFORTS);
+            send(XCLT_TEST_SINGLE_DIRECTION, mBuffer, fdb_block_size,
+                 fdb_secure_test ? FDB_QOS_SECURE_BEST_EFFORTS : FDB_QOS_BEST_EFFORTS);
             return;
         }
 
@@ -146,7 +148,8 @@ public:
         *(ptr++) = (uint8_t)((sn >> 8) & 0xff);
         *(ptr++) = (uint8_t)((sn >> 16) & 0xff);
         *(ptr++) = (uint8_t)((sn >> 24) & 0xff);
-        send(XCLT_TEST_SINGLE_DIRECTION, mBuffer, fdb_block_size, FDB_QOS_BEST_EFFORTS);
+        send(XCLT_TEST_SINGLE_DIRECTION, mBuffer, fdb_block_size,
+                fdb_secure_test ? FDB_QOS_SECURE_BEST_EFFORTS : FDB_QOS_BEST_EFFORTS);
         sn++;
     }
     void invokeMethod()
@@ -154,28 +157,45 @@ public:
         incrementSend(fdb_block_size);
         if (fdb_sync_invoke)
         {
-            CBaseJob::Ptr ref(new CBaseMessage(XCLT_TEST_BI_DIRECTION));
+            CBaseJob::Ptr ref(new CBaseMessage(XCLT_TEST_BI_DIRECTION,
+                              fdb_secure_test ? FDB_QOS_SECURE_RELIABLE : FDB_QOS_RELIABLE));
             invoke(ref, mBuffer, fdb_block_size);
             handleReply(ref);
         }
         else
         {
-            invoke(XCLT_TEST_BI_DIRECTION, mBuffer, fdb_block_size);
+            invoke(XCLT_TEST_BI_DIRECTION, mBuffer, fdb_block_size, 0, 
+                    fdb_secure_test ? FDB_QOS_SECURE_RELIABLE : FDB_QOS_RELIABLE);
         }
     }
 protected:
     /* called when connected to the server */
-    void onOnline(FdbSessionId_t sid, bool is_first)
+    void onOnline(const CFdbOnlineInfo &info)
     {
+        if (fdb_secure_test)
+        {
+            if (!checkOnlineChannel(FDB_SEC_SECURE, info))
+            {
+                return;
+            }
+        }
+        else
+        {
+            if (!checkOnlineChannel(FDB_SEC_INSECURE, info))
+            {
+                return;
+            }
+        }
+
         resetTotal();
         mTimer->enable();
         fdb_stop_job = false;
         fdb_worker_A->sendAsync(new CXTestJob());
         CFdbMsgSubscribeList sub_list;
         addNotifyItem(sub_list, XCLT_TEST_SINGLE_DIRECTION);
-        subscribe(sub_list);
+        subscribe(sub_list, 0, info.mQOS);
     }
-    void onOffline(FdbSessionId_t sid, bool is_last)
+    void onOffline(const CFdbOnlineInfo &info)
     {
         mTimer->disable();
         fdb_stop_job = true;
@@ -427,12 +447,14 @@ int main(int argc, char **argv)
     uint32_t block_size = 1024;
     uint32_t delay = 0;
     int32_t sync_invoke = 0;
+    int32_t secure_test = 0;
     const struct fdb_option core_options[] = {
         { FDB_OPTION_INTEGER, "block_size", 'b', &block_size},
         { FDB_OPTION_INTEGER, "burst_size", 's', &burst_size},
         { FDB_OPTION_INTEGER, "delay", 'd', &delay},
         { FDB_OPTION_BOOLEAN, "udp_test", 'u', &udp_test},
         { FDB_OPTION_BOOLEAN, "sync", 'y', &sync_invoke},
+        { FDB_OPTION_BOOLEAN, "secure", 'c', &secure_test},
         { FDB_OPTION_BOOLEAN, "help", 'h', &help}
     };
     fdb_parse_options(core_options, ARRAY_LENGTH(core_options), &argc, argv);
@@ -442,12 +464,14 @@ int main(int argc, char **argv)
     fdb_block_size = block_size;
     fdb_delay = delay;
     fdb_sync_invoke = !!sync_invoke;
+    fdb_secure_test = !!secure_test;
 
     std::cout << "block size: " << fdb_block_size
               << ", burst size: " << fdb_burst_size
               << ", UDP test: " << (fdb_udp_test ? "true" : "false")
               << ", delay: " << fdb_delay
               << ", sync: " << (fdb_sync_invoke ? "true" : "false")
+              << ", secure: " << (fdb_secure_test ? "true" : "false")
               << std::endl;
 
     if (help)
@@ -463,6 +487,7 @@ int main(int argc, char **argv)
         std::cout << "    -d delay: specify delay between two bursts in micro second" << std::endl;
         std::cout << "    -u: if set, UDP is tested; otherwise TCP/UDS will be tested" << std::endl;
         std::cout << "    -y: if set, TCP test with synchronous API; otherwise asynchronous API will be called" << std::endl;
+        std::cout << "    -c: if set, force test on secure channel; otherwise insecure channel will be tested" << std::endl;
         exit(0);
     }
 
@@ -478,6 +503,7 @@ int main(int argc, char **argv)
     fdb_statistic_worker->start();
     fdb_xtest_client = new CXClient(FDB_XTEST_NAME);
 
+    fdb_xtest_client->setOnlineChannelType(FDB_SEC_NO_CHECK);
     fdb_xtest_client->connect();
 
     /* convert main thread into worker */

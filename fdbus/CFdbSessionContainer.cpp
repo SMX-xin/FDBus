@@ -24,14 +24,16 @@
 #include <algorithm>
 
 CFdbSessionContainer::CFdbSessionContainer(FdbSocketId_t skid , CBaseEndpoint *owner,
-                                           CBaseSocket *tcp_socket, int32_t udp_port)
+                                           CBaseSocket *tcp_socket, int32_t udp_port, bool secure)
     : mSkid(skid)
     , mOwner(owner)
     , mSocket(tcp_socket)
+    , mSecure(secure)
     , mEnableSessionDestroyHook(true)
     , mUDPSocket(0)
     , mUDPSession(0)
     , mPendingUDPPort(udp_port)
+    , mPeerUDPPort(FDB_INET_PORT_INVALID)
 {
 }
 
@@ -152,6 +154,7 @@ bool CFdbSessionContainer::bindUDPSocket(const char *ip_address, int32_t udp_por
     }
     udp_addr.mType = FDB_SOCKET_UDP;
     udp_addr.mPort = udp_port;
+    udp_addr.mSecure = tcp_addr.mSecure;
     auto udp_socket = CBaseSocketFactory::createUDPSocket(udp_addr);
     if (udp_socket)
     {
@@ -172,6 +175,10 @@ bool CFdbSessionContainer::bindUDPSocket(const char *ip_address, int32_t udp_por
             mUDPSocket = udp_socket;
             mUDPSession = new CFdbUDPSession(this, socket_imp);
             mUDPSession->attach(mOwner->context());
+            if (!mPeerUDPIp.empty())
+            {
+                mUDPSession->setUDPDestAddr(mPeerUDPIp.c_str(), mPeerUDPPort);
+            }
 
             const CFdbSocketAddr &newly_addr = socket_imp->getAddress();
             mPendingUDPPort = newly_addr.mPort;
@@ -187,9 +194,9 @@ bool CFdbSessionContainer::bindUDPSocket(const char *ip_address, int32_t udp_por
     return false;
 }
 
-bool CFdbSessionContainer::sendUDPmessage(CFdbMessage *msg, const CFdbSocketAddr &dest_addr)
+bool CFdbSessionContainer::sendUDPMessage(CFdbMessage *msg)
 {
-    return mUDPSession ? mUDPSession->sendMessage(msg, dest_addr) : false;
+    return mUDPSession ? mUDPSession->sendMessage(msg) : false;
 }
 
 bool CFdbSessionContainer::getUDPSocketInfo(CFdbSocketInfo &info)
@@ -229,5 +236,18 @@ CFdbSession *CFdbSessionContainer::bound(const CFdbSocketAddr &addr)
         }
     }
     return 0;
+}
+
+void CFdbSessionContainer::setUDPDestAddr(const char *ip_addr, int32_t port)
+{
+    if (ip_addr && FDB_VALID_PORT(port))
+    {
+        mPeerUDPIp = ip_addr;
+        mPeerUDPPort = port;
+        if (mUDPSession)
+        {
+            mUDPSession->setUDPDestAddr(ip_addr, port);
+        }
+    }
 }
 

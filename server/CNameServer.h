@@ -33,6 +33,7 @@ namespace NFdbBase {
     class FdbMsgAddressList;
     class FdbMsgServiceInfo;
     class FdbMsgAddressItem;
+    class FdbMsgHostAddress;
 }
 class CFdbMessage;
 class CHostProxy;
@@ -44,10 +45,10 @@ private:
     struct CFdbAddressDesc
     {
         CFdbAddressDesc()
+            : mStatus(ADDR_FREE)
+            , mUDPPort(FDB_INET_PORT_INVALID)
+            , mRebindCount(0)
         {
-            mStatus = ADDR_FREE;
-            reconnect_cnt = 0;
-            mUDPPort = FDB_INET_PORT_INVALID;
         }
         enum eAddressStatus
         {
@@ -59,7 +60,7 @@ private:
         CFdbSocketAddr mAddress;
         // Actually it doesn't make sense to have UDP port for server
         int32_t mUDPPort;
-        int32_t reconnect_cnt;
+        int32_t mRebindCount;
     };
 
 public:
@@ -68,23 +69,31 @@ public:
     bool online(const char *hs_url = 0, const char *hs_name = 0,
                 char **interface_ips = 0, uint32_t num_interface_ips = 0,
                 char **interface_names = 0, uint32_t num_interface_names = 0);
-    const std::string getNsTCPUrl(const char *ip_addr = 0);
+    void getNsTCPUrl(std::string &ns_url, const char *ip_addr = 0);
     void populateServerTable(CFdbSession *session, NFdbBase::FdbMsgServiceTable &svc_tbl, bool is_local);
 
     void notifyRemoteNameServerDrop(const char *host_name);
     void onHostOnline(bool online);
+    void populateNsAddrList(NFdbBase::FdbMsgHostAddress &host_address, const char *peer_addr = 0);
 protected:
     void onSubscribe(CBaseJob::Ptr &msg_ref);
     void onInvoke(CBaseJob::Ptr &msg_ref);
-    void onOffline(FdbSessionId_t sid, bool is_last);
+    void onOffline(const CFdbOnlineInfo &info);
     void onBark(CFdbSession * session);
 private:
     typedef std::list<CFdbAddressDesc> tAddressDescTbl;
     struct CSvcRegistryEntry
     {
+        CSvcRegistryEntry()
+            : mSid(FDB_INVALID_ID)
+            , mAllowTcpSecure(false)
+            , mAllowTcpNormal(true)
+        {}
         FdbSessionId_t mSid;
         tAddressDescTbl mAddrTbl;
         CFdbToken::tTokenList mTokens;
+        bool mAllowTcpSecure;
+        bool mAllowTcpNormal;
     };
     typedef std::map<std::string, CSvcRegistryEntry> tRegistryTbl;
     typedef std::map<std::string, CTCPAddressAllocator> tTCPAllocatorTbl;
@@ -125,11 +134,17 @@ private:
 
     CFdbAddressDesc *findAddress(EFdbSocketType type, const char *url);
     void createTCPAllocator();
-    bool allocateAddress(IAddressAllocator &allocator, FdbServerType svc_type, CFdbSocketAddr &sckt_addr);
-    void allocateTCPAddress(const std::string &svc_name, tSocketAddrTbl &sckt_addr_tbl);
-    void allocateTCPAddress(FdbServerType svc_type, tSocketAddrTbl &sckt_addr_tbl);
+    bool allocateAddress(IAddressAllocator &allocator, FdbServerType svc_type,
+                         CFdbSocketAddr &sckt_addr, bool secure);
+    
+    IAddressAllocator *getTCPAllocator(const std::string &ip_address);
+    void allocateTCPAddress(IAddressAllocator &allocator, FdbServerType svc_type, 
+                            tSocketAddrTbl &sckt_addr_tbl, bool allow_normal, bool allow_secure);
+    void allocateTCPAddress(const std::string &svc_name, tSocketAddrTbl &sckt_addr_tbl,
+                            bool allow_normal, bool allow_secure);
+    void allocateTCPAddress(FdbServerType svc_type, tSocketAddrTbl &sckt_addr_tbl,
+                            bool allow_normal, bool allow_secure);
     void allocateIPCAddress(const std::string &svc_name, tSocketAddrTbl &sckt_addr_tbl);
-    void allocateAddress(EFdbSocketType sckt_type, const std::string &svc_name, tSocketAddrTbl &sckt_addr_tbl);
 
     EFdbSocketType getSocketType(FdbSessionId_t sid);
     void removeService(tRegistryTbl::iterator &it);
@@ -146,12 +161,12 @@ private:
     bool addServiceAddress(const std::string &svc_name,
                             FdbSessionId_t sid,
                             EFdbSocketType skt_type,
-                            NFdbBase::FdbMsgAddressList *msg_addr_list);
+                            NFdbBase::FdbMsgAddressList *msg_addr_list,
+                            uint32_t flag);
     void setHostInfo(CFdbSession *session, NFdbBase::FdbMsgServiceInfo *msg_svc_info, const char *svc_name);
     void broadServiceAddress(tRegistryTbl::iterator &reg_it, CFdbMessage *msg, FdbMsgCode_t msg_code);
     bool bindNsAddress(tAddressDescTbl &addr_tbl);
-    bool reconnectToAddress(CFdbAddressDesc *addr_desc, const char *svc_name);
-    void buildSpecificTCPAddress(CFdbSession *session, int32_t port, std::string &out_url);
+    bool rebindToAddress(CFdbAddressDesc *addr_desc, const char *svc_name);
     void populateTokens(const CFdbToken::tTokenList &tokens,
                         NFdbBase::FdbMsgAddressList &list);
 

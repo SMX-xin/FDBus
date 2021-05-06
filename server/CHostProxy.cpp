@@ -21,6 +21,7 @@
 #include "CNameServer.h"
 #include <utils/Log.h>
 #include <common_base/CBaseSocketFactory.h>
+#include <common_base/CFdbSession.h>
 #include <algorithm>
 
 #define FDB_HOST_NAME_MAX 1024
@@ -91,12 +92,26 @@ bool CHostProxy::connectToHostServer()
     return true;
 }
 
-void CHostProxy::onOnline(FdbSessionId_t sid, bool is_first)
+void CHostProxy::onOnline(const CFdbOnlineInfo &info)
 {
     mConnectTimer.disable();
 
-    subscribeListener(NFdbBase::NTF_HOST_ONLINE, true);
-    subscribeListener(NFdbBase::NTF_HEART_BEAT, true);
+    {
+        CFdbMsgSubscribeList subscribe_list;
+        addNotifyItem(subscribe_list, NFdbBase::NTF_HOST_ONLINE);
+        subscribe(subscribe_list, 0, info.mQOS);
+    }
+    {
+        CFdbMsgSubscribeList subscribe_list;
+        addNotifyItem(subscribe_list, NFdbBase::NTF_HEART_BEAT);
+        subscribe(subscribe_list, 0, info.mQOS);
+    }
+
+    if (mSelfIp.empty())
+    {
+        auto session = getSession(info.mSid);
+        session->hostIp(mSelfIp);
+    }
 
     mNameServer->onHostOnline(true);
     hostOnline();
@@ -104,37 +119,18 @@ void CHostProxy::onOnline(FdbSessionId_t sid, bool is_first)
     LOG_I("CHostProxy: connected to host server: %s\n.", mHostUrl.c_str());
 }
 
-void CHostProxy::onOffline(FdbSessionId_t sid, bool is_last)
+void CHostProxy::onOffline(const CFdbOnlineInfo &info)
 {
     mNameServer->onHostOnline(false);
     mConnectTimer.startReconnectMode();
     
     NFdbBase::FdbMsgHostAddressList host_list;
-    getHostTbl(host_list);
+    getHostTbl(host_list, getSession(info.mSid));
     CFdbParcelableBuilder builder(host_list);
     mNameServer->broadcast(NFdbBase::NTF_HOST_ONLINE_LOCAL, builder);
 
     LOG_E("CHostProxy: Name Proxy: Fail to connect address: %s. Reconnecting...\n",
             mHostUrl.c_str());
-}
-
-void CHostProxy::subscribeListener(NFdbBase::FdbHsMsgCode code, bool sub)
-{
-    if (!connected())
-    {
-        return;
-    }
-
-    CFdbMsgSubscribeList subscribe_list;
-    addNotifyItem(subscribe_list, code);
-    if (sub)
-    {
-        subscribe(subscribe_list);
-    }
-    else
-    {
-        unsubscribe(subscribe_list);
-    }
 }
 
 void CHostProxy::onReply(CBaseJob::Ptr &msg_ref)
@@ -179,6 +175,163 @@ void CHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
     mNotifyHdl.processMessage(this, msg_ref);
 }
 
+bool CHostProxy::getNsAddress(NFdbBase::FdbMsgHostAddress &host_addr, CFdbSession *session,
+                              std::string &ns_ip, std::string &ns_url)
+{
+    const char *best_secure_url = 0;
+    const char *best_secure_ip = 0;
+
+    const char *best_insecure_url = 0;
+    const char *best_insecure_ip = 0;
+
+    const char *fallback_secure_url = 0;
+    const char *fallback_secure_ip = 0;
+
+    const char *fallback_insecure_url = 0;
+    const char *fallback_insecure_ip = 0;
+
+    std::string all_interface_secure_url;
+    const char *all_interface_secure_ip = 0;
+
+    std::string all_interface_insecure_url;
+    const char *all_interface_insecure_ip = 0;
+
+    std::string peer_ip;
+
+    session->peerIp(peer_ip);
+    auto &addrs = host_addr.address_list();
+    for (auto it = addrs.vpool().begin(); it != addrs.vpool().end(); ++it)
+    {
+        if (it->tcp_ipc_address() == FDB_LOCAL_HOST)
+        {
+            continue;
+        }
+        if ((it->tcp_ipc_address() == FDB_IP_ALL_INTERFACE) && !peer_ip.empty())
+        {
+            if (it->is_secure())
+            {
+                if (all_interface_secure_url.empty())
+                {
+                    all_interface_secure_ip = peer_ip.c_str();
+                    CBaseSocketFactory::buildUrl(all_interface_secure_url, all_interface_secure_ip,
+                                                 it->tcp_port(), true);
+                }
+            }
+            else
+            {
+                if (all_interface_insecure_url.empty())
+                {
+                    all_interface_insecure_ip = peer_ip.c_str();
+                    CBaseSocketFactory::buildUrl(all_interface_insecure_url, all_interface_insecure_ip,
+                                                 it->tcp_port(), false);
+                }
+            }
+        }
+        else if (it->tcp_ipc_address() == host_addr.ip_address())
+        {
+            if (it->is_secure())
+            {
+                if (!best_secure_url)
+                {
+                    best_secure_ip = it->tcp_ipc_address().c_str();
+                    best_secure_url = it->tcp_ipc_url().c_str();
+                }
+            }
+            else
+            {
+                if (!best_insecure_url)
+                {
+                    best_insecure_ip = it->tcp_ipc_address().c_str();
+                    best_insecure_url = it->tcp_ipc_url().c_str();
+                }
+            }
+        }
+        else
+        {
+            if (it->is_secure())
+            {
+                if (!fallback_secure_url)
+                {
+                    fallback_secure_ip = it->tcp_ipc_address().c_str();
+                    fallback_secure_url = it->tcp_ipc_url().c_str();
+                }
+            }
+            else
+            {
+                if (!fallback_insecure_url)
+                {
+                    fallback_insecure_ip = it->tcp_ipc_address().c_str();
+                    fallback_insecure_url = it->tcp_ipc_url().c_str();
+                }
+            }
+        }
+    }
+
+    const char *select_secure_ip = 0;
+    const char *select_secure_url = 0;
+    if (best_secure_url)
+    {
+        select_secure_ip = best_secure_ip;
+        select_secure_url = best_secure_url;
+    }
+    else if (!all_interface_secure_url.empty())
+    {
+        select_secure_ip = all_interface_secure_ip;
+        select_secure_url = all_interface_secure_url.c_str();
+    }
+    else
+    {
+        select_secure_ip = fallback_secure_ip;
+        select_secure_url = fallback_secure_url;
+    }
+
+    const char *select_insecure_ip = 0;
+    const char *select_insecure_url = 0;
+    if (best_insecure_url)
+    {
+        select_insecure_ip = best_insecure_ip;
+        select_insecure_url = best_insecure_url;
+    }
+    else if (!all_interface_insecure_url.empty())
+    {
+        select_insecure_ip = all_interface_insecure_ip;
+        select_insecure_url = all_interface_insecure_url.c_str();
+    }
+    else
+    {
+        select_insecure_ip = fallback_insecure_ip;
+        select_insecure_url = fallback_insecure_url;
+    }
+
+    const char *selected_ip = 0;
+    const char *selected_url = 0;
+    // connect with other name server with secure channel if enabled
+    if (mNameServer->TCPSecureEnabled())
+    {
+        selected_ip = select_secure_ip;
+        selected_url = select_secure_url;
+        if (!selected_url)
+        {
+            selected_ip = select_insecure_ip;
+            selected_url = select_insecure_url;
+        }
+    }
+    else
+    {
+        selected_ip = select_insecure_ip;
+        selected_url = select_insecure_url;
+    }
+
+    if (selected_ip && selected_url)
+    {
+        ns_ip = selected_ip;
+        ns_url = selected_url;
+        return true;
+    }
+
+    return false;
+}
+
 void CHostProxy::onHostOnlineNotify(CBaseJob::Ptr &msg_ref)
 {
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
@@ -195,7 +348,7 @@ void CHostProxy::onHostOnlineNotify(CBaseJob::Ptr &msg_ref)
     }
 
     std::string host_ip;
-    hostIp(host_ip, session);
+    session->hostIp(host_ip);
 
     tFdbFilterSets registered_service_tbl;
     mNameServer->getSubscribeTable(NFdbBase::NTF_SERVICE_ONLINE, registered_service_tbl);
@@ -208,37 +361,23 @@ void CHostProxy::onHostOnlineNotify(CBaseJob::Ptr &msg_ref)
     for (auto it = addr_list.vpool().begin(); it != addr_list.vpool().end(); ++it)
     {
         auto &addr = *it;
-        std::string ns_url(addr.ns_url());
-        std::string ip_address(addr.ip_address());
-        if (addr.ip_address() == FDB_IP_ALL_INTERFACE)
+
+        std::string ns_ip;
+        std::string ns_url;
+        if (!getNsAddress(addr, session, ns_ip, ns_url))
         {
-            if (!peerIp(ip_address, session))
-            {
-                continue;
-            }
-            if (!ns_url.empty())
-            {
-                CFdbSocketAddr addr;
-                if (CBaseSocketFactory::parseUrl(ns_url.c_str(), addr))
-                {
-                    CBaseSocketFactory::buildUrl(ns_url, ip_address.c_str(), addr.mPort);
-                }
-                else
-                {
-                    continue;
-                }
-            }
+            LOG_E("CHostProxy: unable to obtain url of name server for host %s!\n", addr.host_name().c_str());
+            continue;
         }
 
-        if (!host_ip.empty() && (ip_address == host_ip))
+        if (!host_ip.empty() && (ns_ip == host_ip))
         {
             // don't connect to self.
             continue;
         }
 
-        auto np_it = mNameProxyTbl.find(ip_address);
-        bool is_offline = ns_url.empty();
-        if (is_offline)
+        auto np_it = mNameProxyTbl.find(ns_ip);
+        if (addr.address_list().pool().empty())
         {
             if (np_it != mNameProxyTbl.end())
             {
@@ -248,15 +387,18 @@ void CHostProxy::onHostOnlineNotify(CBaseJob::Ptr &msg_ref)
         }
         else
         {
-            online_host_list.push_back(ip_address);
+            online_host_list.push_back(ns_ip);
             if (np_it == mNameProxyTbl.end())
             {
-                auto proxy = new CInterNameProxy(this, ip_address, ns_url, addr.host_name());
+                auto proxy = new CInterNameProxy(this, ns_ip, ns_url, addr.host_name());
+                if (mNameServer->TCPSecureEnabled())
+                {   // TODO: enable secure channel of proxy here!
+                }
                 proxy->enableReconnect(true);
                 proxy->autoRemove(true);
                 if (proxy->connectToNameServer())
                 {
-                    mNameProxyTbl[ip_address] = proxy;
+                    mNameProxyTbl[ns_ip] = proxy;
                     if (addr.has_token_list() && proxy->importTokens(addr.token_list().tokens()))
                     {
                         proxy->updateSecurityLevel();
@@ -268,14 +410,14 @@ void CHostProxy::onHostOnlineNotify(CBaseJob::Ptr &msg_ref)
                     {
                         proxy->addServiceListener(filter_it->c_str());
                         LOG_I("CHostProxy: registry of %s is forwarded due to host %s online.\n",
-                              filter_it->c_str(), ip_address.c_str());
+                              filter_it->c_str(), ns_ip.c_str());
                     }
                     for (auto filter_it = monitored_service_tbl.begin();
                                 filter_it != monitored_service_tbl.end(); ++filter_it)
                     {
                         proxy->addServiceMonitorListener(filter_it->c_str());
                         LOG_I("CHostProxy: registry of %s is forwarded due to host %s online.\n",
-                              filter_it->c_str(), ip_address.c_str());
+                              filter_it->c_str(), ns_ip.c_str());
                     }
                 }
                 else
@@ -310,20 +452,25 @@ void CHostProxy::onHeartbeatOk(CBaseJob::Ptr &msg_ref)
 
 void CHostProxy::hostOnline(FdbMsgCode_t code)
 {
-    std::string host_ip;
-    if (!hostIp(host_ip))
+    const char *host_ip;
+    if (mSelfIp.empty() || (mSelfIp == FDB_LOCAL_HOST))
     {
         host_ip = FDB_IP_ALL_INTERFACE;
     }
-    if (host_ip == FDB_LOCAL_HOST)
+    else
     {
-        host_ip = FDB_IP_ALL_INTERFACE;
+        host_ip = mSelfIp.c_str();
     }
 
     NFdbBase::FdbMsgHostAddress host_addr;
     host_addr.set_ip_address(host_ip);
     host_addr.set_host_name(hostName());
-    host_addr.set_ns_url(mNameServer->getNsTCPUrl(host_ip.c_str()));
+    // The interface connecting to host server takes precedence
+    mNameServer->populateNsAddrList(host_addr, host_ip);
+    if (host_addr.address_list().pool().empty())
+    {   // otherwise fallback to other interfaces
+        mNameServer->populateNsAddrList(host_addr);
+    }
     CFdbParcelableBuilder builder(host_addr);
     invoke(code, builder);
 }
@@ -469,25 +616,32 @@ void CHostProxy::finalizeServiceQuery(NFdbBase::FdbMsgServiceTable *svc_tbl, CQu
     }
 }
 
-void CHostProxy::getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl)
+void CHostProxy::getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl, CFdbSession *session)
 {
     for (auto it = mNameProxyTbl.begin(); it != mNameProxyTbl.end(); ++it)
     {
         auto addr = host_tbl.add_address_list();
         addr->set_ip_address(it->second->getHostIp());
         addr->set_host_name(it->second->getHostName());
-        addr->set_ns_url(it->second->getNsUrl());
+        CFdbSocketAddr ns_addr;
+        CBaseSocketFactory::parseUrl(it->second->getNsUrl().c_str(), ns_addr);
+        auto host_addr = addr->add_address_list();
+        host_addr->fromSocketAddress(ns_addr);
     }
 
     auto addr = host_tbl.add_address_list();
     std::string host_ip;
-    if (!hostIp(host_ip))
+    if (!session->hostIp(host_ip))
     {
         host_ip = FDB_IP_ALL_INTERFACE;
     }
 
     addr->set_ip_address(host_ip);
     addr->set_host_name(mHostName);
-    addr->set_ns_url(mNameServer->getNsTCPUrl(host_ip.c_str()));
+    mNameServer->populateNsAddrList(*addr, host_ip.c_str());
+    if (addr->address_list().pool().empty())
+    {   // otherwise fallback to other interfaces
+        mNameServer->populateNsAddrList(*addr);
+    }
 }
 

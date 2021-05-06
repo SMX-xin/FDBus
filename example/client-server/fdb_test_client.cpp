@@ -176,34 +176,31 @@ public:
 
 protected:
     /* called when connected to the server */
-    void onOnline(FdbSessionId_t sid, bool is_first)
+    void onOnline(const CFdbOnlineInfo &info)
     {
-        FDB_LOG_I("client session online: %d\n", sid);
-        if (is_first)
-        {
-            mTimer->enable(); /* enable timer to invoke the server periodically */
+        FDB_LOG_I("client session online: %d, secure: %d\n", info.mSid, info.mQOS);
+        mTimer->enable(); /* enable timer to invoke the server periodically */
 
-            /* add all events to subscribe list */
-            CFdbMsgSubscribeList subscribe_list;
-            addNotifyItem(subscribe_list, NTF_ELAPSE_TIME, "my_filter");
-            addNotifyItem(subscribe_list, NTF_ELAPSE_TIME, "raw_buffer");
-            addNotifyItem(subscribe_list, NTF_CJSON_TEST);
-            addNotifyGroup(subscribe_list, MEDIA_GROUP_1);
-            /*
-             * register NTF_MANUAL_UPDATE for manual update: it will not
-             * update unless update() is called
-             */
-            addUpdateItem(subscribe_list, NTF_MANUAL_UPDATE);
-            /* subscribe them, leading to onSubscribe() to be called at server */
-            subscribe(subscribe_list);
-        }
+        /* add all events to subscribe list */
+        CFdbMsgSubscribeList subscribe_list;
+        addNotifyItem(subscribe_list, NTF_ELAPSE_TIME, "my_filter");
+        addNotifyItem(subscribe_list, NTF_ELAPSE_TIME, "raw_buffer");
+        addNotifyItem(subscribe_list, NTF_CJSON_TEST);
+        addNotifyGroup(subscribe_list, MEDIA_GROUP_1);
+        /*
+         * register NTF_MANUAL_UPDATE for manual update: it will not
+         * update unless update() is called
+         */
+        addUpdateItem(subscribe_list, NTF_MANUAL_UPDATE);
+        /* subscribe them, leading to onSubscribe() to be called at server */
+        subscribe(subscribe_list, 0, info.mQOS);
     }
 
     /* called when disconnected from server */
-    void onOffline(FdbSessionId_t sid, bool is_last)
+    void onOffline(const CFdbOnlineInfo &info)
     {
-        FDB_LOG_I("client session shutdown: %d\n", sid);
-        if (is_last)
+        FDB_LOG_I("client session shutdown: %d, secure: %d\n", info.mSid, info.mQOS);
+        if (info.mFirstOrLast)
         {
             mTimer->disable(); /* disable the timer */
         }
@@ -213,7 +210,7 @@ protected:
     void onBroadcast(CBaseJob::Ptr &msg_ref)
     {
         auto msg = castToMessage<CBaseMessage *>(msg_ref);
-        FDB_LOG_I("Broadcast is received: %d; filter: %s\n", msg->code(), msg->topic().c_str());
+        FDB_LOG_I("Broadcast is received: %d; filter: %s, qos: %d\n", msg->code(), msg->topic().c_str(), msg->qos());
 
         switch (msg->code())
         {

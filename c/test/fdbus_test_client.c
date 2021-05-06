@@ -34,37 +34,26 @@ static void on_offline(fdb_client_t *self, FdbSessionId_t sid)
     FDB_LOG_D("on offline: %d\n", sid);
 }
 
-static void on_reply(fdb_client_t *self,
-                     FdbSessionId_t sid,
-                     FdbMsgCode_t msg_code,
-                     const uint8_t *msg_data,
-                     int32_t data_size,
-                     int32_t status,
-                     void *user_data)
+static void on_reply(fdb_client_t *self, fdb_message_t *msg)
 {
     int32_t i;
 
-    FDB_LOG_D("on reply: sid: %d, code: %d, size: %d\n", sid, msg_code, data_size);
-    for (i = 0; i < data_size; ++i)
+    FDB_LOG_D("on reply: sid: %d, code: %d, size: %d\n", msg->sid, msg->msg_code, msg->data_size);
+    for (i = 0; i < msg->data_size; ++i)
     {
-        FDB_LOG_D("    data received: %d\n", msg_data[i]);
+        FDB_LOG_D("    data received: %d\n", msg->msg_data[i]);
     }
 }
 
-static void on_broadcast(fdb_client_t *self,
-                         FdbSessionId_t sid,
-                         FdbMsgCode_t msg_code,
-                         const uint8_t *msg_data,
-                         int32_t data_size,
-                         const char *filter)
+static void on_broadcast(fdb_client_t *self, fdb_message_t *msg)
 {
     int32_t i;
 
-    FDB_LOG_D("on broadcast: sid: %d, code: %d, size: %d, filter: %s\n",
-                sid, msg_code, data_size, filter);
-    for (i = 0; i < data_size; ++i)
+    FDB_LOG_D("on broadcast: sid: %d, code: %d, size: %d, topic: %s\n",
+                msg->sid, msg->msg_code, msg->data_size, msg->topic);
+    for (i = 0; i < msg->data_size; ++i)
     {
-        FDB_LOG_D("    data received: %d\n", msg_data[i]);
+        FDB_LOG_D("    data received: %d\n", msg->msg_data[i]);
     }
 }
 
@@ -105,7 +94,8 @@ int main(int argc, char **argv)
         }
         for (i = 0; i < (argc - 1); ++i)
         {
-            fdb_client_invoke_async(client_array[i], msg_code++, buffer, Fdb_Num_Elems(buffer), 0, 0, 0);
+            fdb_client_invoke_async(client_array[i], msg_code++, buffer, Fdb_Num_Elems(buffer),
+                                    0, FDB_QOS_RELIABLE, 0, 0);
         }
         sysdep_sleep(111);
     }

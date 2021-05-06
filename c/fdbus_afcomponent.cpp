@@ -78,12 +78,16 @@ fdb_client_t *fdb_afcomponent_query_service(void *component_handle,
                 (CBaseJob::Ptr &msg_ref, CFdbBaseObject *obj)
                 {
                     auto *fdb_msg = castToMessage<CFdbMessage *>(msg_ref);
-                    fn(fdb_msg->session(),
-                       fdb_msg->code(),
-                       fdb_msg->getPayloadBuffer(),
-                       fdb_msg->getPayloadSize(),
-                       fdb_msg->topic().c_str(),
-                       user_data);
+                    fdb_message_t input_msg = {fdb_msg->session(),              //sid
+                                               fdb_msg->code(),                 //msg_code
+                                               fdb_msg->getPayloadBuffer(),     //msg_data
+                                               fdb_msg->getPayloadSize(),       //data_size
+                                               0,                               //status
+                                               fdb_msg->topic().c_str(),        //topic
+                                               user_data,                       //user_data
+                                               fdb_msg->qos()                   //qos
+                                               };
+                    fn(&input_msg);
                 },
                 item.topic);
         }
@@ -93,9 +97,9 @@ fdb_client_t *fdb_afcomponent_query_service(void *component_handle,
     if (connection_fn)
     {
         client = component->queryService(bus_name, evt_tbl, [connection_fn, client_user_data]
-            (CFdbBaseObject *obj, FdbSessionId_t sid, bool is_online, bool first_or_last)
+            (CFdbBaseObject *obj, const CFdbOnlineInfo &info, bool is_online)
             {
-                connection_fn(sid, is_online, first_or_last, client_user_data);
+                connection_fn(info.mSid, is_online, info.mFirstOrLast, client_user_data);
             });
     }
     else
@@ -133,12 +137,16 @@ fdb_server_t *fdb_afcomponent_offer_service(void *component_handle,
                 {
                     auto *fdb_msg = castToMessage<CFdbMessage *>(msg_ref);
                     auto reply_handle = new CBaseJob::Ptr(msg_ref);
-                    fn(fdb_msg->session(),
-                       fdb_msg->code(),
-                       fdb_msg->getPayloadBuffer(),
-                       fdb_msg->getPayloadSize(),
-                       (void *)reply_handle,
-                       user_data);
+                    fdb_message_t req_msg = {fdb_msg->session(),              //sid
+                                             fdb_msg->code(),                 //msg_code
+                                             fdb_msg->getPayloadBuffer(),     //msg_data
+                                             fdb_msg->getPayloadSize(),       //data_size
+                                             0,                               //status
+                                             0,                               //topic
+                                             user_data,                       //user_data
+                                             fdb_msg->qos()                   //qos
+                                             };
+                    fn(&req_msg, (void *)reply_handle);
                 });
         }
     }
@@ -147,9 +155,9 @@ fdb_server_t *fdb_afcomponent_offer_service(void *component_handle,
     if (connection_fn)
     {
         server = component->offerService(bus_name, msg_tbl, [connection_fn, server_user_data]
-            (CFdbBaseObject *obj, FdbSessionId_t sid, bool is_online, bool first_or_last)
+            (CFdbBaseObject *obj, const CFdbOnlineInfo &info, bool is_online)
             {
-                connection_fn(sid, is_online, first_or_last, server_user_data);
+                connection_fn(info.mSid, is_online, info.mFirstOrLast, server_user_data);
             });
     }
     else

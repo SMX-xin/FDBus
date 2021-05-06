@@ -61,8 +61,9 @@ public:
 protected:
     void onReply(CBaseJob::Ptr &msg_ref);
     void onBroadcast(CBaseJob::Ptr &msg_ref);
-    void onOnline(FdbSessionId_t sid, bool is_first);
-    void onOffline(FdbSessionId_t sid, bool is_last);
+    void onOnline(const CFdbOnlineInfo &info);
+    void onOffline(const CFdbOnlineInfo &info);
+    void validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdbSession *session);
     
 private:
     std::string mHostName;

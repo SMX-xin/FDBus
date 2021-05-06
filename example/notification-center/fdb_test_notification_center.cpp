@@ -132,10 +132,10 @@ public:
 
 protected:
     /* called when connected to the server */
-    void onOnline(FdbSessionId_t sid, bool is_first)
+    void onOnline(const CFdbOnlineInfo &info)
     {
-        FDB_LOG_I("client session online: %d\n", sid);
-        if (is_first)
+        FDB_LOG_I("client session online: %d\n", info.mSid);
+        if (info.mFirstOrLast)
         {
             mTimer->enable(); /* enable timer to invoke the server periodically */
             if (!is_publisher)
@@ -152,10 +152,10 @@ protected:
     }
 
     /* called when disconnected from server */
-    void onOffline(FdbSessionId_t sid, bool is_last)
+    void onOffline(const CFdbOnlineInfo &info)
     {
-        FDB_LOG_I("client session shutdown: %d\n", sid);
-        if (is_last)
+        FDB_LOG_I("client session shutdown: %d\n", info.mSid);
+        if (info.mFirstOrLast)
         {
             mTimer->disable(); /* disable the timer */
         }

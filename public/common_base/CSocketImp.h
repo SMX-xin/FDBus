@@ -32,10 +32,16 @@ enum EFdbSocketType
 
 struct CFdbSocketAddr
 {
+    CFdbSocketAddr()
+        : mType(FDB_SOCKET_MAX)
+        , mPort(FDB_INET_PORT_INVALID)
+        , mSecure(false)
+    {}
     std::string mUrl;
     EFdbSocketType mType;
     std::string mAddr;
     int32_t mPort;
+    bool mSecure;
 };
 
 struct CFdbSocketCredentials
@@ -128,21 +134,20 @@ public:
     {
     }
 
-    virtual int32_t send(const uint8_t *data, int32_t size, bool secure)
+    virtual int32_t send(const uint8_t *data, int32_t size)
     {
         return -1;
     }
 
-    virtual int32_t send(const uint8_t *data, int32_t size, const CFdbSocketAddr &dest_addr, bool secure)
-    {
-        return -1;
-    }
-
-    virtual int32_t recv(uint8_t *data, int32_t size, bool secure)
+    virtual int32_t recv(uint8_t *data, int32_t size)
     {
         return -1;
     }
     virtual bool createSSL(void *ctx, bool server)
+    {
+        return false;
+    }
+    virtual bool isSecure()
     {
         return false;
     }

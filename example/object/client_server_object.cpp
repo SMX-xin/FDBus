@@ -131,11 +131,11 @@ public:
     }
     
 protected:
-    void onOnline(FdbSessionId_t sid, bool is_first);
-    void onOffline(FdbSessionId_t sid, bool is_last)
+    void onOnline(const CFdbOnlineInfo &info);
+    void onOffline(const CFdbOnlineInfo &info)
     {
-        FDB_LOG_I("OBJ %d server session shutdown: %d\n", this->objId(), sid);
-        if (is_last)
+        FDB_LOG_I("OBJ %d server session shutdown: %d\n", this->objId(), info.mSid);
+        if (info.mFirstOrLast)
         {
             mTimer->disable();
         }
@@ -356,11 +356,11 @@ public:
     }
 
 protected:
-    void onOnline(FdbSessionId_t sid, bool is_first);
-    void onOffline(FdbSessionId_t sid, bool is_last)
+    void onOnline(const CFdbOnlineInfo &info);
+    void onOffline(const CFdbOnlineInfo &info)
     {
-        FDB_LOG_I("OBJ %d client session shutdown: %d\n", this->objId(), sid);
-        if (is_last)
+        FDB_LOG_I("OBJ %d client session shutdown: %d\n", this->objId(), info.mSid);
+        if (info.mFirstOrLast)
         {
             mTimer->disable();
         }
@@ -527,9 +527,9 @@ protected:
 };
 
 template<typename T>
-void CMyServer<T>::onOnline(FdbSessionId_t sid, bool is_first)
+void CMyServer<T>::onOnline(const CFdbOnlineInfo &info)
 {
-    FDB_LOG_I("OBJ %d server session up: %d\n", this->objId(), sid);
+    FDB_LOG_I("OBJ %d server session up: %d\n", this->objId(), info.mSid);
     if (this->isPrimary())
     {
 #ifdef OBJ_FROM_SERVER_TO_CLIENT
@@ -553,10 +553,10 @@ void CMyServer<T>::onOnline(FdbSessionId_t sid, bool is_first)
 }
 
 template<typename T>
-void CMyClient<T>::onOnline(FdbSessionId_t sid, bool is_first)
+void CMyClient<T>::onOnline(const CFdbOnlineInfo &info)
 {
-    FDB_LOG_I("OBJ %d client session online: %d\n", this->objId(), sid);
-    if (is_first)
+    FDB_LOG_I("OBJ %d client session online: %d\n", this->objId(), info.mSid);
+    if (info.mFirstOrLast)
     {
         CFdbMsgSubscribeList subscribe_list;
         this->addNotifyItem(subscribe_list, NTF_ELAPSE_TIME, "my_filter");

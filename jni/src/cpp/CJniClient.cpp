@@ -31,8 +31,8 @@ public:
     CJniClient(const char *name);
     ~CJniClient();
 protected:
-    void onOnline(FdbSessionId_t sid, bool is_first);
-    void onOffline(FdbSessionId_t sid, bool is_last);
+    void onOnline(const CFdbOnlineInfo &info);
+    void onOffline(const CFdbOnlineInfo &info);
     void onReply(CBaseJob::Ptr &msg_ref);
     void onGetEvent(CBaseJob::Ptr &msg_ref);
     void onBroadcast(CBaseJob::Ptr &msg_ref);
@@ -101,32 +101,32 @@ CJniClient::~CJniClient()
     }
 }
 
-void CJniClient::onOnline(FdbSessionId_t sid, bool is_first)
+void CJniClient::onOnline(const CFdbOnlineInfo &info)
 {
     if (!mJavaClient)
     {
-        CFdbBaseObject::onOnline(sid, is_first);
+        CFdbBaseObject::onOnline(info);
         return;
     }
     JNIEnv *env = CGlobalParam::obtainJniEnv();
     if (env)
     {
-        env->CallVoidMethod(mJavaClient, CFdbusClientParam::mOnOnline, sid);
+        env->CallVoidMethod(mJavaClient, CFdbusClientParam::mOnOnline, info.mSid);
     }
     CGlobalParam::releaseJniEnv(env);
 }
 
-void CJniClient::onOffline(FdbSessionId_t sid, bool is_last)
+void CJniClient::onOffline(const CFdbOnlineInfo &info)
 {
     if (!mJavaClient)
     {
-        CFdbBaseObject::onOffline(sid, is_last);
+        CFdbBaseObject::onOffline(info);
         return;
     }
     JNIEnv *env = CGlobalParam::obtainJniEnv();
     if (env)
     {
-        env->CallVoidMethod(mJavaClient, CFdbusClientParam::mOnOffline, sid);
+        env->CallVoidMethod(mJavaClient, CFdbusClientParam::mOnOffline, info.mSid);
     }
     CGlobalParam::releaseJniEnv(env);
 }
@@ -364,7 +364,7 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusClient_fdb_1invoke_1async
             {
                 CGlobalParam::callAction(callback, msg_ref, CGlobalParam::REPLY);
             },
-            (const void *)c_array, len_arr, 0, timeout, c_log_data
+            (const void *)c_array, len_arr, 0, timeout, FDB_QOS_RELIABLE, c_log_data
         );
     }
     else

@@ -30,6 +30,18 @@ typedef struct fdb_subscribe_item_tag
     const char *topic;
 } fdb_subscribe_item_t;
 
+typedef struct fdb_message_tag
+{
+    FdbSessionId_t sid;
+    FdbMsgCode_t msg_code;
+    uint8_t *msg_data;
+    int32_t data_size;
+    int32_t status;
+    const char *topic;
+    void *user_data;
+    enum EFdbQOS qos;
+}fdb_message_t;
+
 #ifdef __cplusplus
 }
 #endif

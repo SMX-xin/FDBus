@@ -310,7 +310,7 @@ _release:
     releaseJniEnv(env);
 }
 
-void CGlobalParam::callConnection(jobject callback, bool is_online, bool is_first)
+void CGlobalParam::callConnection(jobject callback, const CFdbOnlineInfo &info, bool is_online)
 {
     if (!callback)
     {
@@ -320,7 +320,7 @@ void CGlobalParam::callConnection(jobject callback, bool is_online, bool is_firs
     JNIEnv *env = obtainJniEnv();
     if (env)
     {
-        env->CallVoidMethod(callback, CFdbusConnectionParam::mHandleConnection, is_online, is_first);
+        env->CallVoidMethod(callback, CFdbusConnectionParam::mHandleConnection, is_online, info.mFirstOrLast);
     }
     releaseJniEnv(env);
 }

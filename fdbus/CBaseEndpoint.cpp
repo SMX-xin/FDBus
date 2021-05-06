@@ -30,7 +30,8 @@
 CBaseEndpoint::CBaseEndpoint(const char *name, CBaseWorker *worker, CFdbBaseContext *context,
                              EFdbEndpointRole role)
     : CFdbBaseObject(name, worker, context, role)
-    , mSessionCnt(0)
+    , mInsecureSessionCnt(0)
+    , mSecureSessionCnt(0)
     , mSnAllocator(1)
     , mEpid(FDB_INVALID_ID)
     , mEventRouter(this)
@@ -42,6 +43,10 @@ CBaseEndpoint::CBaseEndpoint(const char *name, CBaseWorker *worker, CFdbBaseCont
     mContext = context ? context : FDB_CONTEXT;
     mContext->init(); // will not multi-initialization
     enableBlockingMode(false);
+    mFlag |= FDB_EP_ALLOW_TCP_NORMAL | FDB_EP_ALLOW_TCP_SECURE | FDB_EP_ENABLE_UDP;
+#if 0
+    createSSL("cacert.pem", "privkey.pem");
+#endif
     mObjId = FDB_OBJECT_MAIN;
     mEndpoint = this;
     registerSelf();
@@ -103,18 +108,73 @@ void CBaseEndpoint::getDefaultSvcUrl(std::string &svc_url)
     }
 }
 
-CFdbSession *CBaseEndpoint::preferredPeer()
+EFdbSecureType CBaseEndpoint::QosToSecureType(EFdbQOS qos)
 {
-    CFdbSession *session = 0;
-    auto &containers = getContainer();
-    auto it = containers.begin();
-    if (it != containers.end())
+    EFdbSecureType sec_type;
+    switch (qos)
     {
-        auto sessions = it->second;
-        session = sessions->getDefaultSession();
+        case FDB_QOS_SECURE_RELIABLE:
+        case FDB_QOS_SECURE_BEST_EFFORTS:
+        case FDB_QOS_LOCAL:
+            sec_type = FDB_SEC_SECURE;
+        break;
+        case FDB_QOS_TRY_SECURE_RELIABLE:
+        case FDB_QOS_TRY_SECURE_BEST_EFFORTS:
+            sec_type = FDB_SEC_TRY_SECURE;
+        break;
+        default:
+            sec_type = FDB_SEC_INSECURE;
+        break;
     }
 
-    return session;
+    return sec_type;
+}
+
+CFdbSession *CBaseEndpoint::preferredPeer(EFdbQOS qos)
+{
+    CFdbSession *fallback_session = 0;
+    auto &containers = getContainer();
+    auto sec_type = QosToSecureType(qos);
+    for (auto it = containers.begin(); it != containers.end(); ++it)
+    {
+        auto sessions = it->second;
+        auto session = sessions->getDefaultSession();
+        if (!session)
+        {
+            continue;
+        }
+        CFdbSocketInfo sinfo;
+        sessions->getSocketInfo(sinfo);
+        if (sinfo.mAddress->mType == FDB_SOCKET_IPC)
+        {
+            return session;
+        }
+
+        auto session_secure = session->isSecure();
+        switch (sec_type)
+        {
+            case FDB_SEC_INSECURE:
+                if (!session_secure)
+                {
+                    return session;
+                }
+            break;
+            case FDB_SEC_SECURE:
+                if (session_secure)
+                {
+                    return session;
+                }
+            break;
+            default:
+                fallback_session = session;
+                if (session_secure)
+                {
+                    return fallback_session;
+                }
+            break;
+        }
+    }
+    return fallback_session;
 }
 
 void CBaseEndpoint::checkAutoRemove()
@@ -183,7 +243,8 @@ FdbObjectId_t CBaseEndpoint::addObject(CFdbBaseObject *obj)
     }
 
     obj->enableMigrate(true);
-    bool is_first = true;
+    bool is_first_secure = true;
+    bool is_first_insecure = true;
     auto &containers = getContainer();
     for (auto socket_it = containers.begin(); socket_it != containers.end(); ++socket_it)
     {
@@ -199,8 +260,32 @@ FdbObjectId_t CBaseEndpoint::addObject(CFdbBaseObject *obj)
                 {
                     continue;
                 }
+
+                bool is_first;
+                if (mRole == FDB_OBJECT_ROLE_CLIENT)
+                {
+                    if (session->isSecure())
+                    {
+                        is_first = is_first_secure;
+                    }
+                    else
+                    {
+                        is_first = is_first_insecure;
+                    }
+                }
+                else
+                {
+                    is_first = is_first_secure && is_first_insecure;
+                }
+                if (session->isSecure())
+                {
+                    is_first_secure = false;
+                }
+                else
+                {
+                    is_first_insecure = false;
+                }
                 obj->notifyOnline(session, is_first);
-                is_first = false;
             }
         }
     }
@@ -215,9 +300,8 @@ void CBaseEndpoint::removeObject(CFdbBaseObject *obj)
         return;
     }
 
-    auto is_last = false;
-    auto session_cnt = mSessionCnt;
-
+    auto secure_session_cnt = mSecureSessionCnt;
+    auto insecure_session_cnt = mInsecureSessionCnt;
     auto &containers = getContainer();
     for (auto socket_it = containers.begin(); socket_it != containers.end(); ++socket_it)
     {
@@ -228,11 +312,39 @@ void CBaseEndpoint::removeObject(CFdbBaseObject *obj)
             auto tbl = container->mConnectedSessionTable;
             for (auto session_it = tbl.begin(); session_it != tbl.end(); ++session_it)
             {
-                if (session_cnt-- == 1)
+                auto session = *session_it;
+                bool is_last;
+                if (onlineSeparateChannel())
                 {
-                    is_last = true;
+                    if (session->isSecure())
+                    {
+                        is_last = secure_session_cnt == 1;
+                    }
+                    else
+                    {
+                        is_last = insecure_session_cnt == 1;
+                    }
                 }
-            
+                else
+                {
+                    is_last = (secure_session_cnt + insecure_session_cnt) == 1;
+                }
+
+                if (session->isSecure())
+                {
+                    if (secure_session_cnt > 0)
+                    {
+                        secure_session_cnt--;
+                    }
+                }
+                else
+                {
+                    if (insecure_session_cnt > 0)
+                    {
+                        insecure_session_cnt--;
+                    }
+                }
+
                 obj->notifyOffline(*session_it, is_last);
             }
         }
@@ -326,11 +438,34 @@ bool CBaseEndpoint::addConnectedSession(CFdbSessionContainer *socket, CFdbSessio
         return false;
     }
 
-    bool is_first = !mSessionCnt;
+    bool is_first;
+    if (onlineSeparateChannel())
+    {   // separate last session flag between secure and insecure channel for client
+        if (session->isSecure())
+        {
+            is_first = !mSecureSessionCnt;
+        }
+        else
+        {
+            is_first = !mInsecureSessionCnt;
+        }
+    }
+    else
+    {   // last session flag of total channels for server
+        is_first = !(mSecureSessionCnt + mInsecureSessionCnt);
+    }
+
+    if (session->isSecure())
+    {
+        mSecureSessionCnt++;
+    }
+    else
+    {
+        mInsecureSessionCnt++;
+    }
 
     socket->addSession(session);
-    mSessionCnt++;
-    
+
     auto &object_tbl = mObjectContainer.getContainer();
     if (!object_tbl.empty())
     {
@@ -354,17 +489,48 @@ bool CBaseEndpoint::addConnectedSession(CFdbSessionContainer *socket, CFdbSessio
 
 void CBaseEndpoint::deleteConnectedSession(CFdbSession *session)
 {
-    bool is_last = (mSessionCnt == 1);
+    bool is_last;
     
-    session->container()->removeSession(session);
-    if (mSessionCnt > 0)
+    if (onlineSeparateChannel())
+    {   // separate last session flag between secure and insecure channel for client
+        if (session->isSecure())
+        {
+            is_last = (mSecureSessionCnt == 1);
+        }
+        else
+        {
+            is_last = (mInsecureSessionCnt == 1);
+        }
+    }
+    else
+    {   // last session flag of total channels for server
+        is_last = (mSecureSessionCnt + mInsecureSessionCnt) == 1;
+    }
+
+    if (session->isSecure())
     {
-        mSessionCnt--;
+        if (mSecureSessionCnt > 0)
+        {
+            mSecureSessionCnt--;
+        }
+        else
+        {
+            LOG_E("CBaseEndpoint: secure session count < 0 for object %s!\n", mName.c_str());
+        }
     }
     else
     {
-        LOG_E("CBaseEndpoint: session count < 0 for object %s!\n", mName.c_str());
+        if (mInsecureSessionCnt > 0)
+        {
+            mInsecureSessionCnt--;
+        }
+        else
+        {
+            LOG_E("CBaseEndpoint: secure session count < 0 for object %s!\n", mName.c_str());
+        }
     }
+    
+    session->container()->removeSession(session);
 
     notifyOffline(session, is_last);
     
@@ -379,24 +545,6 @@ void CBaseEndpoint::deleteConnectedSession(CFdbSession *session)
             object->notifyOffline(session, is_last);
         }
     }
-}
-
-bool CBaseEndpoint::hostIp(std::string &host_ip, CFdbSession *session)
-{
-    if (!session)
-    {
-        session = preferredPeer();
-    }
-    return session ? session->hostIp(host_ip) : false;
-}
-
-bool CBaseEndpoint::peerIp(std::string &peer_ip, CFdbSession *session)
-{
-    if (!session)
-    {
-        session = preferredPeer();
-    }
-    return session ? session->peerIp(peer_ip) : false;
 }
 
 CFdbBaseObject *CBaseEndpoint::findObject(FdbObjectId_t obj_id, bool server_only)
@@ -654,9 +802,7 @@ void CBaseEndpoint::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
             }
             if (FDB_VALID_PORT(udp_port) && session->peerIp(peer_ip))
             {
-                CFdbSocketAddr &udp_addr = const_cast<CFdbSocketAddr &>(session->getPeerUDPAddress());
-                udp_addr.mAddr = peer_ip;
-                udp_addr.mPort = udp_port;
+                session->container()->setUDPDestAddr(peer_ip.c_str(), udp_port);
             }
         }
         break;
@@ -703,14 +849,7 @@ void CBaseEndpoint::updateSessionInfo(CFdbSession *session)
         sinfo_sent.set_udp_port(udp_port);
     }
     CFdbParcelableBuilder builder(sinfo_sent);
-    if (role() == FDB_OBJECT_ROLE_CLIENT)
-    {
-        sendSideband(FDB_SIDEBAND_SESSION_INFO, builder);
-    }
-    else
-    {
-        sendSideband(session->sid(), FDB_SIDEBAND_SESSION_INFO, builder);
-    }
+    sendSideband(session, FDB_SIDEBAND_SESSION_INFO, builder);
 }
 
 CFdbSession *CBaseEndpoint::connected(const CFdbSocketAddr &addr)
@@ -790,7 +929,12 @@ bool CBaseEndpoint::onEventAuthentication(CFdbMessage *msg)
 void CBaseEndpoint::onPublish(CBaseJob::Ptr &msg_ref)
 {
     CFdbBaseObject::onPublish(msg_ref);
-    mEventRouter.routeMessage(msg_ref);
+    auto msg = castToMessage<CBaseMessage *>(msg_ref);
+    auto session = getSession(msg->session());
+    if (session)
+    {
+        mEventRouter.routeMessage(session, msg);
+    }
 }
 
 void CBaseEndpoint::registerSession(CFdbSession *session)
@@ -909,4 +1053,34 @@ bool CBaseEndpoint::createSSL(const char *public_key, const char *private_key, c
     return false;
 }
 #endif
+
+bool CBaseEndpoint::checkOnlineChannel(EFdbSecureType type, const CFdbOnlineInfo &channel_info)
+{
+    if ((type == FDB_SEC_NO_CHECK) || (channel_info.mQOS == FDB_QOS_LOCAL))
+    {
+        return true;
+    }
+
+    bool allowed = false;
+    if (type == FDB_SEC_TRY_SECURE)
+    {
+        type = TCPSecureEnabled() ? FDB_SEC_SECURE : FDB_SEC_INSECURE;
+    }
+    if (type == FDB_SEC_INSECURE)
+    {
+        if (channel_info.mQOS == FDB_QOS_RELIABLE)
+        {
+            allowed = true;
+        }
+    }
+    else
+    {
+        if (channel_info.mQOS == FDB_QOS_SECURE_RELIABLE)
+        {
+            allowed = true;
+        }
+    }
+
+    return allowed;
+}
 

@@ -105,6 +105,7 @@ bool CBaseSocketFactory::parseUrl(const char *url, CFdbSocketAddr &addr)
     }
 
     addr.mUrl = url;
+    addr.mSecure = false;
     if (protocol == FDB_URL_TCP_IND)
     {
         addr.mType = FDB_SOCKET_TCP;
@@ -124,6 +125,7 @@ bool CBaseSocketFactory::parseUrl(const char *url, CFdbSocketAddr &addr)
     else if (protocol == FDB_URL_IPC_IND)
     {
         addr.mType = FDB_SOCKET_IPC;
+        addr.mSecure = true;
         if (buildIPCAddress(addr_str.c_str(), addr))
         {
             return false;
@@ -133,6 +135,15 @@ bool CBaseSocketFactory::parseUrl(const char *url, CFdbSocketAddr &addr)
     {
         addr.mType = FDB_SOCKET_SVC;
         if (buildSvcAddress(addr_str.c_str(), addr))
+        {
+            return false;
+        }
+    }
+    else if (protocol == FDB_URL_TCPS_IND)
+    {
+        addr.mType = FDB_SOCKET_TCP;
+        addr.mSecure = true;
+        if (buildINetAddress(addr_str.c_str(), addr))
         {
             return false;
         }
@@ -233,9 +244,9 @@ bool CBaseSocketFactory::getIpAddress(std::string &address, const char *if_name)
     return false;
 }
 
-void CBaseSocketFactory::buildUrl(std::string &url, const char *ip_addr, const char *port)
+void CBaseSocketFactory::buildUrl(std::string &url, const char *ip_addr, const char *port, bool secure)
 {
-    url = FDB_URL_TCP;
+    url = secure ? FDB_URL_TCPS : FDB_URL_TCP;
     if (ip_addr)
     {
         url = url + ip_addr + ":" + port;
@@ -246,11 +257,11 @@ void CBaseSocketFactory::buildUrl(std::string &url, const char *ip_addr, const c
     }
 }
 
-void CBaseSocketFactory::buildUrl(std::string &url, const char *ip_addr, int32_t port)
+void CBaseSocketFactory::buildUrl(std::string &url, const char *ip_addr, int32_t port, bool secure)
 {
     char port_string[64];
     sprintf(port_string, "%u", port);
-    buildUrl(url, ip_addr, port_string);
+    buildUrl(url, ip_addr, port_string, secure);
 }
 
 void CBaseSocketFactory::buildUrl(std::string &url, uint32_t uds_id, const char *ipc_path)

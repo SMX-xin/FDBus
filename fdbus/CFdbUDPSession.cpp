@@ -17,19 +17,15 @@
 #include <utils/CFdbUDPSession.h>
 #include <common_base/CFdbSessionContainer.h>
 #include <common_base/CFdbContext.h>
-#include <common_base/CBaseEndpoint.h>
 #include <common_base/CLogProducer.h>
 #include <common_base/CSocketImp.h>
 #include <common_base/CFdbMessage.h>
+#include <platform/socket/linux/CLinuxSocket.h>
 #include <utils/Log.h>
 #include <utils/CFdbIfMessageHeader.h>
 
-#define FDB_UDP_RECEIVE_BUFFER_SIZE     (64 * 1024 - 1)
-
 CFdbUDPSession::CFdbUDPSession(CFdbSessionContainer *container, CSocketImp *socket)
-    : CBaseFdWatch(socket->getFd(), POLLIN | POLLHUP | POLLERR)
-    , mContainer(container)
-    , mSocket(socket)
+    : CBaseSession(container, socket)
 {
 }
 
@@ -44,23 +40,13 @@ CFdbUDPSession::~CFdbUDPSession()
     descriptor(0);
 }
 
-bool CFdbUDPSession::sendMessage(const uint8_t *buffer, int32_t size, const CFdbSocketAddr &dest_addr)
+bool CFdbUDPSession::sendMessage(CFdbMessage *msg)
 {
-    if (FDB_VALID_PORT(dest_addr.mPort) && !dest_addr.mAddr.empty())
-    {
-        auto sent = mSocket->send(buffer, size, dest_addr, false);
-        return sent == size;
-    }
-    return false;
-}
-
-bool CFdbUDPSession::sendMessage(CFdbMessage *msg, const CFdbSocketAddr &dest_addr)
-{
-    if (!msg->buildHeader())
+    if (!msg->buildHeader(this))
     {
         return false;
     }
-    if (sendMessage(msg->getRawBuffer(), msg->getRawDataSize(), dest_addr))
+    if (mSocket->send(msg->getRawBuffer(), msg->getRawDataSize()))
     {
         if (msg->isLogEnabled())
         {
@@ -75,88 +61,24 @@ bool CFdbUDPSession::sendMessage(CFdbMessage *msg, const CFdbSocketAddr &dest_ad
     return false;
 }
 
-int32_t CFdbUDPSession::receiveData(uint8_t *buf, int32_t size)
+bool CFdbUDPSession::receiveData(uint8_t *buf, int32_t size)
 {
-    return mSocket->recv(buf, size, false);
-}
-
-void CFdbUDPSession::onInput()
-{
-    uint8_t rx_buffer[FDB_UDP_RECEIVE_BUFFER_SIZE];
-    int32_t rx_size = receiveData(rx_buffer, sizeof(rx_buffer));
-    if (rx_size < CFdbMessage::mPrefixSize)
-    {
-        return;
-    }
-
-    CFdbMsgPrefix prefix(rx_buffer);
-    if ((uint32_t)rx_size < prefix.mTotalLength)
-    {
-        return;
-    }
-
-    int32_t data_size = prefix.mTotalLength - CFdbMessage::mPrefixSize;
-    if (data_size < 0)
-    {
-        return;
-    }
-    /*
-     * The leading CFdbMessage::mPrefixSize bytes are not used; just for
-     * keeping uniform structure
-     */
-    uint8_t *whole_buf;
-    try
-    {
-        whole_buf = new uint8_t[prefix.mTotalLength];
-    }
-    catch (...)
-    {
-        LOG_E("CFdbUDPSession: Unable to allocate buffer of size %d!\n",
-                CFdbMessage::mPrefixSize + data_size);
-        fatalError(true);
-        return;
-    }
-    uint8_t *head_start = whole_buf + CFdbMessage::mPrefixSize;
-    memcpy(head_start, rx_buffer + CFdbMessage::mPrefixSize, data_size);
-
-    NFdbBase::CFdbMessageHeader head;
-    CFdbParcelableParser parser(head);
-    if (!parser.parse(head_start, prefix.mHeadLength))
-    {
-        LOG_E("CFdbUDPSession: Unable to deserialize message head!\n");
-        delete[] whole_buf;
-        fatalError(true);
-        return;
-    }
-
-    switch (head.type())
-    {
-        case FDB_MT_BROADCAST:
-            doBroadcast(head, prefix, whole_buf);
-        break;
-        case FDB_MT_REQUEST:
-        case FDB_MT_PUBLISH:
-            doRequest(head, prefix, whole_buf);
-        break;
-        default:
-            LOG_E("CFdbUDPSession: Message %d: Unknown type!\n", (int32_t)head.serial_number());
-            delete[] whole_buf;
-        break;
-    }
+    return mSocket->recv(buf, size) >= 0;
 }
 
 void CFdbUDPSession::onError()
 {
+    onHup();
 }
 
 void CFdbUDPSession::onHup()
 {
+    delete this;
 }
 
-void CFdbUDPSession::doBroadcast(NFdbBase::CFdbMessageHeader &head,
-                                 CFdbMsgPrefix &prefix, uint8_t *buffer)
+void CFdbUDPSession::doBroadcast(NFdbBase::CFdbMessageHeader &head)
 {
-    auto msg = new CFdbMessage(head, prefix, buffer, FDB_INVALID_ID);
+    auto msg = new CFdbMessage(head, this);
     auto object = mContainer->owner()->getObject(msg, false);
     CBaseJob::Ptr msg_ref(msg);
     if (object)
@@ -166,10 +88,9 @@ void CFdbUDPSession::doBroadcast(NFdbBase::CFdbMessageHeader &head,
     }
 }
 
-void CFdbUDPSession::doRequest(NFdbBase::CFdbMessageHeader &head,
-                               CFdbMsgPrefix &prefix, uint8_t *buffer)
+void CFdbUDPSession::doRequest(NFdbBase::CFdbMessageHeader &head)
 {
-    auto msg = new CFdbMessage(head, prefix, buffer, FDB_INVALID_ID);
+    auto msg = new CFdbMessage(head, this);
     auto object = mContainer->owner()->getObject(msg, true);
     CBaseJob::Ptr msg_ref(msg);
 
@@ -204,3 +125,21 @@ void CFdbUDPSession::doRequest(NFdbBase::CFdbMessageHeader &head,
     {
     }
 }
+
+void CFdbUDPSession::setUDPDestAddr(const char *ip_addr, int32_t port)
+{
+    auto udp_socket_imp = fdb_dynamic_cast_if_available<CUDPTransportSocket *>(mSocket);
+    udp_socket_imp->setUDPDestAddr(ip_addr, port);
+}
+
+const std::string &CFdbUDPSession::getUDPDestAddr(int32_t &port) const
+{
+    auto udp_socket_imp = fdb_dynamic_cast_if_available<CUDPTransportSocket *>(mSocket);
+    return udp_socket_imp->getUDPDestAddr(port);
+}
+
+EFdbQOS CFdbUDPSession::qos()
+{
+    return mContainer->isSecure() ? FDB_QOS_SECURE_BEST_EFFORTS : FDB_QOS_BEST_EFFORTS;
+}
+

@@ -39,7 +39,8 @@ public:
                   , FdbSocketId_t skid
                   , CClientSocketImp *socket
                   , const char *host_name
-                  , int32_t udp_port);
+                  , int32_t udp_port
+                  , bool secure);
     ~CClientSocket();
     CFdbSession *connect();
     void setSocket(CClientSocketImp *skt)

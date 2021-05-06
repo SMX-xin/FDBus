@@ -60,16 +60,16 @@ void CHostServer::onInvoke(CBaseJob::Ptr &msg_ref)
     mMsgHdl.processMessage(this, msg_ref);
 }
 
-void CHostServer::onOffline(FdbSessionId_t sid, bool is_last)
+void CHostServer::onOffline(const CFdbOnlineInfo &info)
 {
-    auto it = mHostTbl.find(sid);
+    auto it = mHostTbl.find(info.mSid);
     if (it != mHostTbl.end())
     {
-        auto &info = it->second;
-        LOG_I("CHostServer: host is dropped: name: %s, ip: %s, ns: %s\n", info.mHostName.c_str(),
-                                                                          info.mIpAddress.c_str(),
-                                                                          info.mNsUrl.c_str());
-        broadcastSingleHost(sid, false, info);
+        auto &host = it->second;
+        LOG_I("CHostServer: host is dropped: name: %s, ip: %s, ns: %s\n", host.mHostName.c_str(),
+                                                                          host.mIpAddress.c_str(),
+                                                                          host.mNsUrl.c_str());
+        broadcastSingleHost(info.mSid, false, host);
         mHostTbl.erase(it);
         if (mHostTbl.size() == 0)
         {
@@ -92,36 +92,15 @@ void CHostServer::onRegisterHostReq(CBaseJob::Ptr &msg_ref)
     //TODO: check host cred and deny unauthorized host from being connected
 
     auto ip_addr = host_addr.ip_address().c_str();
-    auto host_name = ip_addr;
-    if (!host_addr.host_name().empty())
+    auto host_name = host_addr.host_name().c_str();
+    if (host_addr.host_name().empty())
     {
-        host_name = host_addr.host_name().c_str();
-    }
-    std::string str_ns_url;
-    const char *ns_url;
-    if (host_addr.ns_url().empty())
-    {
-        CBaseSocketFactory::buildUrl(str_ns_url, ip_addr, CNsConfig::getNameServerTCPPort());
-        ns_url = str_ns_url.c_str();
-    }
-    else
-    {
-        ns_url = host_addr.ns_url().c_str();
-    }
-    LOG_I("HostServer: host is registered: name: %s; ip: %s, ns: %s\n.", host_name, ip_addr, ns_url);
-    for (auto it = mHostTbl.begin(); it != mHostTbl.end(); ++it)
-    {
-        if (it->second.mIpAddress == ip_addr)
-        {
-            msg->status(msg_ref, NFdbBase::FDB_ST_ALREADY_EXIST);
-            return;
-        }
+        host_name = ip_addr;
     }
 
     auto &info = mHostTbl[msg->session()];
     info.mHostName = host_name;
     info.mIpAddress = ip_addr;
-    info.mNsUrl = ns_url;
     info.mHbCount = 0;
     info.mReady = false;
     info.mAuthorized = false;
@@ -134,6 +113,13 @@ void CHostServer::onRegisterHostReq(CBaseJob::Ptr &msg_ref)
         }
     }
     CFdbToken::allocateToken(info.mTokens);
+    auto &addrs = host_addr.address_list();
+    for (auto it = addrs.vpool().begin(); it != addrs.vpool().end(); ++it)
+    {
+        info.mAddressTbl.resize(info.mAddressTbl.size() + 1);
+        auto &addr_desc = info.mAddressTbl.back();
+        it->toSocketAddress(addr_desc);
+    }
 
     NFdbBase::FdbMsgHostRegisterAck ack;
     populateTokens(info.mTokens, ack);
@@ -169,7 +155,8 @@ void CHostServer::addToken(const CHostInfo &this_host,
     int32_t security_level;
     if (that_host.mAuthorized)
     {
-         security_level =  mHostSecurity.getSecurityLevel(this_host.mHostName.c_str(), that_host.mHostName.c_str());
+         security_level =  mHostSecurity.getSecurityLevel(this_host.mHostName.c_str(),
+                                                          that_host.mHostName.c_str());
     }
     else
     {
@@ -195,7 +182,11 @@ void CHostServer::broadcastSingleHost(FdbSessionId_t sid, bool online, CHostInfo
     auto addr = addr_list.add_address_list();
     addr->set_host_name(info.mHostName);
     addr->set_ip_address(info.mIpAddress);
-    addr->set_ns_url(online ? info.mNsUrl : ""); // ns_url being empty means offline
+    for (auto it = info.mAddressTbl.begin(); it != info.mAddressTbl.end(); ++it)
+    {
+        auto host_addr = addr->add_address_list();
+        host_addr->fromSocketAddress(*it);
+    }
 
     if (online)
     {
@@ -277,8 +268,12 @@ void CHostServer::onHostOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribe
         {
             auto addr = addr_list.add_address_list();
             addr->set_ip_address(info.mIpAddress);
-            addr->set_ns_url(info.mNsUrl); // ns_url being empty means offline
             addr->set_host_name(info.mHostName);
+            for (auto it = info.mAddressTbl.begin(); it != info.mAddressTbl.end(); ++it)
+            {
+                auto host_addr = addr->add_address_list();
+                host_addr->fromSocketAddress(*it);
+            }
 
             auto info_it = mHostTbl.find(session->sid());
             if (info_it != mHostTbl.end()) 
