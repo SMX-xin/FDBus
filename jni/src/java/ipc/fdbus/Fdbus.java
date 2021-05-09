@@ -77,6 +77,16 @@ public class Fdbus
     public final static int FDB_LL_SILENT           = 6;
     public final static int FDB_LL_MAX              = 7;
 
+    // Fdbus QOS
+    public final static int FDB_QOS_LOCAL                   = 0;
+    public final static int FDB_QOS_RELIABLE                = 1;
+    public final static int FDB_QOS_BEST_EFFORTS            = 2;
+    public final static int FDB_QOS_SECURE_RELIABLE         = 3;
+    public final static int FDB_QOS_SECURE_BEST_EFFORTS     = 4;
+    public final static int FDB_QOS_TRY_SECURE_RELIABLE     = 5;
+    public final static int FDB_QOS_TRY_SECURE_BEST_EFFORTS = 6;
+    public final static int FDB_QOS_INVALID                 = 7;
+
     private native void fdb_init(Class server, Class client, Class sub_item, Class msg,
                                  Class connection, Class action);
     private static native void fdb_log_trace(String tag, int level, String data);

@@ -84,8 +84,8 @@ void CCClient::onOnline(const CFdbOnlineInfo &info)
     {
         return;
     }
-    
-    mClient->handles->on_online_func(mClient, info.mSid);
+
+    mClient->handles->on_online_func(mClient, info.mSid, info.mQOS);
 }
 
 void CCClient::onOffline(const CFdbOnlineInfo &info)
@@ -100,7 +100,7 @@ void CCClient::onOffline(const CFdbOnlineInfo &info)
     {
         return;
     }
-    mClient->handles->on_offline_func(mClient, info.mSid);
+    mClient->handles->on_offline_func(mClient, info.mSid, info.mQOS);
 }
 
 void CCClient::onReply(CBaseJob::Ptr &msg_ref)
@@ -141,7 +141,8 @@ void CCClient::onReply(CBaseJob::Ptr &msg_ref)
                                error_code,                      //status
                                0,                               //topic
                                c_msg ? c_msg->mUserData : 0,    //user_data
-                               fdb_msg->qos()                   //qos
+                               fdb_msg->qos(),                  //qos
+                               0                                //_msg_buffer
                                };
 
     mClient->handles->on_reply_func(mClient, &reply_msg);
@@ -179,7 +180,8 @@ void CCClient::onGetEvent(CBaseJob::Ptr &msg_ref)
                                error_code,                      //status
                                fdb_msg->topic().c_str(),        //topic
                                c_msg ? c_msg->mUserData : 0,    //user_data
-                               fdb_msg->qos()                   //qos
+                               fdb_msg->qos(),                  //qos
+                               0                                //_msg_buffer
                                };
 
     mClient->handles->on_get_event_func(mClient, &reply_msg);
@@ -207,7 +209,8 @@ void CCClient::onBroadcast(CBaseJob::Ptr &msg_ref)
                                    0,                               //status
                                    fdb_msg->topic().c_str(),        //topic
                                    0,                               //user_data
-                                   fdb_msg->qos()                   //qos
+                                   fdb_msg->qos(),                  //qos
+                                   0                                //_msg_buffer
                                    };
         mClient->handles->on_broadcast_func(mClient, &reply_msg);
     }
@@ -351,7 +354,8 @@ fdb_bool_t fdb_client_invoke_callback(fdb_client_t *handle,
                                            error_code,                      //status
                                            0,                               //topic
                                            user_data,                       //user_data
-                                           fdb_msg->qos()                   //qos
+                                           fdb_msg->qos(),                  //qos
+                                           0                                //_msg_buffer
                                            };
                 reply_fn(handle, &reply_msg);
             },
@@ -366,13 +370,13 @@ fdb_bool_t fdb_client_invoke_sync(fdb_client_t *handle,
                                   int32_t timeout,
                                   enum EFdbQOS qos,
                                   const char *log_data,
-                                  fdb_sync_message_t *ret_msg)
+                                  fdb_message_t *ret_msg)
 {
     if (ret_msg)
     {
-        ret_msg->msg.status = NFdbBase::FDB_ST_UNKNOWN;
-        ret_msg->msg_buffer = 0;
-        ret_msg->msg.topic = 0;
+        ret_msg->status = NFdbBase::FDB_ST_UNKNOWN;
+        ret_msg->_msg_buffer = 0;
+        ret_msg->topic = 0;
     }
     if (!handle || !handle->native_handle)
     {
@@ -403,33 +407,35 @@ fdb_bool_t fdb_client_invoke_sync(fdb_client_t *handle,
 
     if (ret_msg)
     {
-        ret_msg->msg.sid = fdb_msg->session();
-        ret_msg->msg.msg_code = fdb_msg->code();
-        ret_msg->msg.msg_data = fdb_msg->getPayloadBuffer();
-        ret_msg->msg.data_size = fdb_msg->getPayloadSize();
-        ret_msg->msg.status = error_code;
-        ret_msg->msg.topic = 0;
-        ret_msg->msg.user_data = 0;
-        ret_msg->msg.qos = fdb_msg->qos();
+        ret_msg->sid = fdb_msg->session();
+        ret_msg->msg_code = fdb_msg->code();
+        ret_msg->msg_data = fdb_msg->getPayloadBuffer();
+        ret_msg->data_size = fdb_msg->getPayloadSize();
+        ret_msg->status = error_code;
+        ret_msg->topic = 0;
+        ret_msg->user_data = 0;
+        ret_msg->qos = fdb_msg->qos();
 
         // avoid buffer from being released.
-        ret_msg->msg_buffer = fdb_msg->ownBuffer();
+        ret_msg->_msg_buffer = fdb_msg->ownBuffer();
     }
 
     return fdb_true;
 }
 
-void fdb_client_release_return_msg(fdb_sync_message_t *ret_msg)
+void fdb_client_release_return_msg(fdb_message_t *ret_msg)
 {
     if (ret_msg)
     {
-        if (ret_msg->msg.topic)
+        if (ret_msg->topic)
         {
-            free((void *)(ret_msg->msg.topic));
+            free((void *)(ret_msg->topic));
+            ret_msg->topic = 0;
         }
-        if (ret_msg->msg_buffer)
+        if (ret_msg->_msg_buffer)
         {
-            delete[] (uint8_t *)ret_msg->msg_buffer;
+            delete[] (uint8_t *)ret_msg->_msg_buffer;
+            ret_msg->_msg_buffer = 0;
         }
     }
 }
@@ -453,7 +459,8 @@ fdb_bool_t fdb_client_send(fdb_client_t *handle,
 
 fdb_bool_t fdb_client_subscribe(fdb_client_t *handle,
                                 const fdb_subscribe_item_t *sub_items,
-                                int32_t nr_items)
+                                int32_t nr_items,
+                                enum EFdbQOS qos)
 {
     if (!handle || !handle->native_handle)
     {
@@ -474,12 +481,13 @@ fdb_bool_t fdb_client_subscribe(fdb_client_t *handle,
                                   sub_items[i].event_code,
                                   sub_items[i].topic);
     }
-    return fdb_client->subscribe(subscribe_list);
+    return fdb_client->subscribe(subscribe_list, 0, qos);
 }
 
 fdb_bool_t fdb_client_unsubscribe(fdb_client_t *handle,
                                   const fdb_subscribe_item_t *sub_items,
-                                  int32_t nr_items)
+                                  int32_t nr_items,
+                                  enum EFdbQOS qos)
 {
     if (!handle || !handle->native_handle)
     {
@@ -500,7 +508,7 @@ fdb_bool_t fdb_client_unsubscribe(fdb_client_t *handle,
                                   sub_items[i].event_code,
                                   sub_items[i].topic);
     }
-    return fdb_client->unsubscribe(subscribe_list);
+    return fdb_client->unsubscribe(subscribe_list, qos);
 }
 
 fdb_bool_t fdb_client_publish(fdb_client_t *handle,
@@ -546,13 +554,13 @@ fdb_bool_t fdb_client_get_event_sync(fdb_client_t *handle,
                                      const char *topic,
                                      int32_t timeout,
                                      enum EFdbQOS qos,
-                                     fdb_sync_message_t *ret_msg)
+                                     fdb_message_t *ret_msg)
 {
     if (ret_msg)
     {
-        ret_msg->msg.status = NFdbBase::FDB_ST_UNKNOWN;
-        ret_msg->msg_buffer = 0;
-        ret_msg->msg.topic = 0;
+        ret_msg->status = NFdbBase::FDB_ST_UNKNOWN;
+        ret_msg->_msg_buffer = 0;
+        ret_msg->topic = 0;
     }
     if (!handle || !handle->native_handle)
     {
@@ -582,17 +590,17 @@ fdb_bool_t fdb_client_get_event_sync(fdb_client_t *handle,
     
     if (ret_msg)
     {
-        ret_msg->msg.sid = fdb_msg->session();
-        ret_msg->msg.msg_code = fdb_msg->code();
-        ret_msg->msg.msg_data = fdb_msg->getPayloadBuffer();
-        ret_msg->msg.data_size = fdb_msg->getPayloadSize();
-        ret_msg->msg.status = error_code;
-        ret_msg->msg.topic = fdb_msg->topic().empty() ? 0 : fdb_msg->topic().c_str();
-        ret_msg->msg.user_data = 0;
-        ret_msg->msg.qos = fdb_msg->qos();
+        ret_msg->sid = fdb_msg->session();
+        ret_msg->msg_code = fdb_msg->code();
+        ret_msg->msg_data = fdb_msg->getPayloadBuffer();
+        ret_msg->data_size = fdb_msg->getPayloadSize();
+        ret_msg->status = error_code;
+        ret_msg->topic = fdb_msg->topic().empty() ? 0 : fdb_msg->topic().c_str();
+        ret_msg->user_data = 0;
+        ret_msg->qos = fdb_msg->qos();
 
         // avoid buffer from being released.
-        ret_msg->msg_buffer = fdb_msg->ownBuffer();
+        ret_msg->_msg_buffer = fdb_msg->ownBuffer();
     }
     
     return fdb_true;

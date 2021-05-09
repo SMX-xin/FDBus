@@ -670,7 +670,8 @@ void CIntraNameProxy::validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CF
     }
     else
     {
-        LOG_E("CInterNameProxy: unable to broadcast address!\n", msg_addr_list.service_name().c_str());
+        LOG_E("CInterNameProxy: unable to broadcast address for service %s!\n",
+              msg_addr_list.service_name().c_str());
     }
 }
 

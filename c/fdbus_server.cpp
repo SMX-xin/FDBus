@@ -66,7 +66,7 @@ void CCServer::onOnline(const CFdbOnlineInfo &info)
     {
         return;
     }
-    mServer->handles->on_online_func(mServer, info.mSid, info.mFirstOrLast);
+    mServer->handles->on_online_func(mServer, info.mSid, info.mFirstOrLast, info.mQOS);
 }
 
 void CCServer::onOffline(const CFdbOnlineInfo &info)
@@ -81,7 +81,7 @@ void CCServer::onOffline(const CFdbOnlineInfo &info)
     {
         return;
     }
-    mServer->handles->on_offline_func(mServer, info.mSid, info.mFirstOrLast);
+    mServer->handles->on_offline_func(mServer, info.mSid, info.mFirstOrLast, info.mQOS);
 }
 
 void CCServer::onInvoke(CBaseJob::Ptr &msg_ref)

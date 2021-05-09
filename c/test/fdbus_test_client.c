@@ -20,18 +20,17 @@
 #include <common_base/fdbus_clib.h>
 #include "fdbus_test_msg_ids.h"
 
-static void on_online(fdb_client_t *self, FdbSessionId_t sid)
+static void on_online(fdb_client_t *self, FdbSessionId_t sid, enum EFdbQOS qos)
 {
     fdb_subscribe_item_t items[] = {{FDB_TEST_EVENT_ID_1, "topic1"},
                                     {FDB_TEST_EVENT_ID_2, "topic2"},
                                     {FDB_TEST_EVENT_ID_3, "topic3"}};
-    fdb_client_subscribe(self, items, Fdb_Num_Elems(items));
-    FDB_LOG_D("on online: %d\n", sid);
+    fdb_client_subscribe(self, items, Fdb_Num_Elems(items), FDB_QOS_TRY_SECURE_RELIABLE);
 }
 
-static void on_offline(fdb_client_t *self, FdbSessionId_t sid)
+static void on_offline(fdb_client_t *self, FdbSessionId_t sid, enum EFdbQOS qos)
 {
-    FDB_LOG_D("on offline: %d\n", sid);
+    FDB_LOG_D("on offline: %d, qos: %d\n", sid, qos);
 }
 
 static void on_reply(fdb_client_t *self, fdb_message_t *msg)

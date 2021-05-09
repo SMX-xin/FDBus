@@ -33,7 +33,8 @@ public class FdbusServer
                                          int msg_code,
                                          String filter,
                                          byte[] pb_data,
-                                         String log_msg);
+                                         String log_msg,
+                                         int qos);
 
     private native String fdb_endpoint_name(long native_handle);
     private native String fdb_bus_name(long native_handle);
@@ -149,7 +150,7 @@ public class FdbusServer
      * Note that only the clients subscribed the message code and topic
      *    can receive the message at onBroadcast()
      */
-    public boolean broadcast(int msg_code, String topic, Object msg)
+    public boolean broadcast(int msg_code, String topic, Object msg, int qos)
     {
         FdbusMsgBuilder builder = Fdbus.encodeMessage(msg, logEnabled(Fdbus.FDB_MT_BROADCAST));
         if (builder == null)
@@ -161,7 +162,26 @@ public class FdbusServer
                             msg_code,
                             topic,
                             builder.toBuffer(),
-                            builder.toString());
+                            builder.toString(),
+                            qos);
+    }
+
+    public boolean broadcast(int msg_code, String topic, Object msg)
+    {
+        return broadcast(msg_code, topic, msg, Fdbus.FDB_QOS_TRY_SECURE_RELIABLE);
+    }
+
+    /*
+     * broadcast event to client without topic
+     */
+    public boolean broadcast(int msg_code, Object msg, int qos)
+    {
+        return broadcast(msg_code, null, msg, qos);
+    }
+
+    public boolean broadcast(int msg_code, Object msg)
+    {
+        return broadcast(msg_code, null, msg, Fdbus.FDB_QOS_TRY_SECURE_RELIABLE);
     }
 
     public boolean initEventCache(int event, String topic, Object msg, boolean always_update)
@@ -174,14 +194,6 @@ public class FdbusServer
 
         fdb_init_event_cache(mNativeHandle, event, topic, builder.toBuffer(), always_update);
         return true;
-    }
-
-    /*
-     * broadcast event to client without topic
-     */
-    public boolean broadcast(int msg_code, Object msg)
-    {
-        return broadcast(msg_code, null, msg);
     }
 
     /*
@@ -212,24 +224,24 @@ public class FdbusServer
         fdb_enable_event_cache(mNativeHandle, enable);
     }
     
-    private void callbackOnline(int sid, boolean is_first)
+    private void callbackOnline(int sid, boolean is_first, int qos)
     {
         if (mFdbusListener != null)
         {
             try {
-                mFdbusListener.onOnline(sid, is_first);
+                mFdbusListener.onOnline(sid, is_first, qos);
             } catch (Exception e) {
                 System.out.println(e);
             }
         }
     }
     
-    private void callbackOffline(int sid, boolean is_last)
+    private void callbackOffline(int sid, boolean is_last, int qos)
     {
         if (mFdbusListener != null)
         {
             try {
-                mFdbusListener.onOffline(sid, is_last);
+                mFdbusListener.onOffline(sid, is_last, qos);
             } catch (Exception e) {
                 System.out.println(e);
             }

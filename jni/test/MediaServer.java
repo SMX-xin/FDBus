@@ -67,14 +67,14 @@ public class MediaServer
             return mServer;
         }
         
-        public void onOnline(int sid, boolean is_first)
+        public void onOnline(int sid, boolean is_first, int qos)
         {
-            System.out.println(mServer.endpointName() + ": onOnline is received: " + is_first);
+            System.out.println(mServer.endpointName() + ": onOnline is received: " + is_first + ", qos: " + qos);
         }
         
-        public void onOffline(int sid, boolean is_last)
+        public void onOffline(int sid, boolean is_last, int qos)
         {
-            System.out.println(mServer.endpointName() + ": onOffline is received: " + is_last);
+            System.out.println(mServer.endpointName() + ": onOffline is received: " + is_last + ", qos: " + qos);
         }
 
         public void onInvoke(FdbusMessage msg)

@@ -25,14 +25,14 @@ public interface FdbusServerListener
      * @sid - session id of the connection
      * @is_first - whether this is the first connected client
      */
-    public void onOnline(int sid, boolean is_first);
+    public void onOnline(int sid, boolean is_first, int qos);
 
     /*
      * called when client is disconnected with the server
      * @sid - session id of the connection
      * @is_last - whether this is the last connected client
      */
-    public void onOffline(int sid, boolean is_last);
+    public void onOffline(int sid, boolean is_last, int qos);
 
     /*
      * called when invokeAsync(), invokeSync() or send() is called by client

@@ -22,13 +22,13 @@ public interface FdbusClientListener
      * called when a client is connected with a server
      * @sid - session id of the connection
      */
-    public void onOnline(int sid);
+    public void onOnline(int sid, int qos);
 
     /*
      * called when a client is disconnected with a server
      * @sid - session id of the connection
      */
-    public void onOffline(int sid);
+    public void onOffline(int sid, int qos);
 
     /*
      * called when reply is received from server

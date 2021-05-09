@@ -74,17 +74,17 @@ public class MediaClient
             return mClient;
         }
         
-        public void onOnline(int sid)
+        public void onOnline(int sid, int qos)
         {
-            System.out.println(mClient.endpointName() + ": onOnline is received: " + sid);
+            System.out.println(mClient.endpointName() + ": onOnline is received: " + sid + ", qos: " + qos);
             ArrayList<SubscribeItem> subscribe_items = new ArrayList<SubscribeItem>();
             subscribe_items.add(SubscribeItem.newEvent(NFdbExample.FdbMediaSvcMsgId.NTF_ELAPSE_TIME_VALUE, "my_filter"));
             subscribe_items.add(SubscribeItem.newEvent(NFdbExample.FdbMediaSvcMsgId.NTF_ELAPSE_TIME_VALUE, "raw_buffer"));
             mClient.subscribe(subscribe_items);
         }
-        public void onOffline(int sid)
+        public void onOffline(int sid, int qos)
         {
-            System.out.println(mClient.endpointName() + ": onOffline is received: " + sid);
+            System.out.println(mClient.endpointName() + ": onOffline is received: " + sid + ", qos: " + qos);
         }
 
         public void handleReplyMsg(FdbusMessage msg, String tag)
@@ -182,7 +182,7 @@ public class MediaClient
 
             if (CONFIG_SYNC_INVOKE)
             {
-                FdbusMessage msg = mClient.invokeSync(NFdbExample.FdbMediaSvcMsgId.REQ_METADATA_VALUE, builder, 0);
+                FdbusMessage msg = mClient.invokeSync(NFdbExample.FdbMediaSvcMsgId.REQ_METADATA_VALUE, builder);
                 handleReplyMsg(msg, "sync");
             }
             else
@@ -196,8 +196,7 @@ public class MediaClient
                             {
                                 handleReplyMsg(msg, "async callback");
                             }
-                        },
-                        0);
+                        });
                 }
                 else
                 {
@@ -206,10 +205,10 @@ public class MediaClient
                     {
                         usr_data.add(new String("a quick fox dump over brown dog " + i));
                     }
-                    mClient.invokeAsync(NFdbExample.FdbMediaSvcMsgId.REQ_METADATA_VALUE, builder, usr_data, 0);
+                    mClient.invokeAsync(NFdbExample.FdbMediaSvcMsgId.REQ_METADATA_VALUE, builder, usr_data);
                 }
             }
-            mClient.invokeAsync(NFdbExample.FdbMediaSvcMsgId.REQ_RAWDATA_VALUE, null, null, 0);
+            mClient.invokeAsync(NFdbExample.FdbMediaSvcMsgId.REQ_RAWDATA_VALUE, null, null);
             mTimerRunning = false;
         }
     }

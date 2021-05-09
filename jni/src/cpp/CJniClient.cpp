@@ -45,8 +45,8 @@ class CJniInvokeMsg : public CBaseMessage
 public:
     jobject mUserData;
 
-    CJniInvokeMsg(FdbMsgCode_t code, jobject user_data)
-        : CBaseMessage(code)
+    CJniInvokeMsg(FdbMsgCode_t code, jobject user_data, EFdbQOS qos)
+        : CBaseMessage(code, qos)
         , mUserData(user_data)
     {
     }
@@ -111,7 +111,7 @@ void CJniClient::onOnline(const CFdbOnlineInfo &info)
     JNIEnv *env = CGlobalParam::obtainJniEnv();
     if (env)
     {
-        env->CallVoidMethod(mJavaClient, CFdbusClientParam::mOnOnline, info.mSid);
+        env->CallVoidMethod(mJavaClient, CFdbusClientParam::mOnOnline, info.mSid, (jint)info.mQOS);
     }
     CGlobalParam::releaseJniEnv(env);
 }
@@ -126,7 +126,7 @@ void CJniClient::onOffline(const CFdbOnlineInfo &info)
     JNIEnv *env = CGlobalParam::obtainJniEnv();
     if (env)
     {
-        env->CallVoidMethod(mJavaClient, CFdbusClientParam::mOnOffline, info.mSid);
+        env->CallVoidMethod(mJavaClient, CFdbusClientParam::mOnOffline, info.mSid, (jint)info.mQOS);
     }
     CGlobalParam::releaseJniEnv(env);
 }
@@ -334,10 +334,15 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusClient_fdb_1invoke_1async
                               jbyteArray pb_data,
                               jstring log_data,
                               jobject user_data,
-                              jint timeout)
+                              jint timeout,
+                              jint qos)
 {
     auto client = (CJniClient *)handle;
     if (!client)
+    {
+        return false;
+    }
+    if (qos >= (jint)FDB_QOS_INVALID)
     {
         return false;
     }
@@ -364,12 +369,12 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusClient_fdb_1invoke_1async
             {
                 CGlobalParam::callAction(callback, msg_ref, CGlobalParam::REPLY);
             },
-            (const void *)c_array, len_arr, 0, timeout, FDB_QOS_RELIABLE, c_log_data
+            (const void *)c_array, len_arr, 0, timeout, (EFdbQOS)qos, c_log_data
         );
     }
     else
     {
-        auto msg = new CJniInvokeMsg(code, user_data ? env->NewGlobalRef(user_data) : 0);
+        auto msg = new CJniInvokeMsg(code, user_data ? env->NewGlobalRef(user_data) : 0, (EFdbQOS)qos);
         if (c_log_data)
         {
             msg->setLogData(c_log_data);
@@ -396,10 +401,15 @@ JNIEXPORT jobject JNICALL Java_ipc_fdbus_FdbusClient_fdb_1invoke_1sync
                                jint code,
                                jbyteArray pb_data,
                                jstring log_data,
-                               jint timeout)
+                               jint timeout,
+                               jint qos)
 {
     auto client = (CJniClient *)handle;
     if (!client)
+    {
+        return 0;
+    }
+    if (qos >= (jint)FDB_QOS_INVALID)
     {
         return 0;
     }
@@ -418,7 +428,7 @@ JNIEXPORT jobject JNICALL Java_ipc_fdbus_FdbusClient_fdb_1invoke_1sync
         c_log_data = env->GetStringUTFChars(log_data, 0);
     }
 
-    auto invoke_msg = new CBaseMessage(code);
+    auto invoke_msg = new CBaseMessage(code, (EFdbQOS)qos);
     CBaseJob::Ptr ref(invoke_msg);
 
     if (c_log_data)
@@ -472,10 +482,15 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusClient_fdb_1send
                                jlong handle,
                                jint code,
                                jbyteArray pb_data,
-                               jstring log_data)
+                               jstring log_data,
+                               jint qos)
 {
     auto client = (CJniClient *)handle;
     if (!client)
+    {
+        return false;
+    }
+    if (qos >= (jint)FDB_QOS_INVALID)
     {
         return false;
     }
@@ -497,7 +512,7 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusClient_fdb_1send
     jboolean ret = client->send((FdbMsgCode_t)code,
                         (const void *)c_array,
                         len_arr,
-                        FDB_QOS_RELIABLE,
+                        (EFdbQOS)qos,
                         c_log_data);
     if (c_array)
     {
@@ -528,31 +543,47 @@ static jint getSubscriptionList(JNIEnv *env,
 }
 
 JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusClient_fdb_1subscribe
-  (JNIEnv *env, jobject, jlong handle, jobject sub_items)
+                        (JNIEnv *env,
+                         jobject,
+                         jlong handle,
+                         jobject sub_items,
+                         jint qos)
 {
     auto client = (CJniClient *)handle;
     if (!client)
     {
         return false;
     }
+    if (qos >= (jint)FDB_QOS_INVALID)
+    {
+        return false;
+    }
 
     CFdbMsgSubscribeList subscribe_list;
     jint len = getSubscriptionList(env, sub_items, client, subscribe_list);
-    return len ? client->subscribe(subscribe_list) : false;
+    return len ? client->subscribe(subscribe_list, 0, (EFdbQOS)qos) : false;
 }
 
 JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusClient_fdb_1unsubscribe
-  (JNIEnv *env, jobject, jlong handle, jobject sub_items)
+                        (JNIEnv *env,
+                         jobject,
+                         jlong handle,
+                         jobject sub_items,
+                         jint qos)
 {
     auto client = (CJniClient *)handle;
     if (!client)
     {
         return false;
     }
+    if (qos >= (jint)FDB_QOS_INVALID)
+    {
+        return false;
+    }
 
     CFdbMsgSubscribeList subscribe_list;
     jint len = getSubscriptionList(env, sub_items, client, subscribe_list);
-    return len ? client->unsubscribe(subscribe_list) : false;
+    return len ? client->unsubscribe(subscribe_list, (EFdbQOS)qos) : false;
 }
 
 JNIEXPORT jstring JNICALL Java_ipc_fdbus_FdbusClient_fdb_1endpoint_1name
@@ -607,10 +638,15 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusClient_fdb_1publish
                              jstring topic,
                              jbyteArray event_data,
                              jstring log_data,
-                             jboolean always_update)
+                             jboolean always_update,
+                             jint qos)
 {
     auto client = (CJniClient *)handle;
     if (!client)
+    {
+        return false;
+    }
+    if (qos >= (jint)FDB_QOS_INVALID)
     {
         return false;
     }
@@ -640,7 +676,7 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusClient_fdb_1publish
                                    len_arr,
                                    c_topic,
                                    always_update,
-                                   FDB_QOS_RELIABLE,
+                                   (EFdbQOS)qos,
                                    c_log_data);
     if (c_array)
     {
@@ -664,10 +700,15 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusClient_fdb_1get_1event_1async
                              jint event,
                              jstring topic,
                              jobject user_data,
-                             jint timeout)
+                             jint timeout,
+                             jint qos)
 {
     auto client = (CJniClient *)handle;
     if (!client)
+    {
+        return false;
+    }
+    if (qos >= (jint)FDB_QOS_INVALID)
     {
         return false;
     }
@@ -678,7 +719,7 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusClient_fdb_1get_1event_1async
         c_topic = env->GetStringUTFChars(topic, 0);
     }
 
-    auto msg = new CJniInvokeMsg(event, user_data ? env->NewGlobalRef(user_data) : 0);
+    auto msg = new CJniInvokeMsg(event, user_data ? env->NewGlobalRef(user_data) : 0, (EFdbQOS)qos);
     
     jboolean ret = client->get(msg, c_topic, timeout);
 
@@ -696,10 +737,15 @@ JNIEXPORT jobject JNICALL Java_ipc_fdbus_FdbusClient_fdb_1get_1event_1sync
                              jlong handle,
                              jint event,
                              jstring topic,
-                             jint timeout)
+                             jint timeout,
+                             jint qos)
 {
     auto client = (CJniClient *)handle;
     if (!client)
+    {
+        return 0;
+    }
+    if (qos >= (jint)FDB_QOS_INVALID)
     {
         return 0;
     }
@@ -710,7 +756,7 @@ JNIEXPORT jobject JNICALL Java_ipc_fdbus_FdbusClient_fdb_1get_1event_1sync
         c_topic = env->GetStringUTFChars(topic, 0);
     }
     
-    auto invoke_msg = new CBaseMessage(event);
+    auto invoke_msg = new CBaseMessage(event, (EFdbQOS)qos);
     CBaseJob::Ptr ref(invoke_msg);
     
     jboolean ret = client->get(ref, c_topic, timeout);
@@ -769,19 +815,19 @@ static const JNINativeMethod gFdbusClientMethods[] = {
              (char *)"(J)Z",
              (void*) Java_ipc_fdbus_FdbusClient_fdb_1disconnect},
     {(char *)"fdb_invoke_async",
-             (char *)"(JI[BLjava/lang/String;Ljava/lang/Object;I)Z",
+             (char *)"(JI[BLjava/lang/String;Ljava/lang/Object;II)Z",
              (void*) Java_ipc_fdbus_FdbusClient_fdb_1invoke_1async},
     {(char *)"fdb_invoke_sync",
-             (char *)"(JI[BLjava/lang/String;I)Lipc/fdbus/FdbusMessage;",
+             (char *)"(JI[BLjava/lang/String;II)Lipc/fdbus/FdbusMessage;",
              (void*) Java_ipc_fdbus_FdbusClient_fdb_1invoke_1sync},
     {(char *)"fdb_send",
-             (char *)"(JI[BLjava/lang/String;)Z",
+             (char *)"(JI[BLjava/lang/String;I)Z",
              (void*) Java_ipc_fdbus_FdbusClient_fdb_1send},
     {(char *)"fdb_subscribe",
-             (char *)"(JLjava/util/ArrayList;)Z",
+             (char *)"(JLjava/util/ArrayList;I)Z",
              (void*) Java_ipc_fdbus_FdbusClient_fdb_1subscribe},
     {(char *)"fdb_unsubscribe",
-             (char *)"(JLjava/util/ArrayList;)Z",
+             (char *)"(JLjava/util/ArrayList;I)Z",
              (void*) Java_ipc_fdbus_FdbusClient_fdb_1unsubscribe},
     {(char *)"fdb_endpoint_name",
              (char *)"(J)Ljava/lang/String;",
@@ -793,13 +839,13 @@ static const JNINativeMethod gFdbusClientMethods[] = {
              (char *)"(JI)Z",
              (void*) Java_ipc_fdbus_FdbusClient_fdb_1log_1enabled},
     {(char *)"fdb_publish",
-             (char *)"(JILjava/lang/String;[BLjava/lang/String;Z)Z",
+             (char *)"(JILjava/lang/String;[BLjava/lang/String;ZI)Z",
              (void*) Java_ipc_fdbus_FdbusClient_fdb_1publish},
     {(char *)"fdb_get_event_async",
-             (char *)"(JILjava/lang/String;Ljava/lang/Object;I)Z",
+             (char *)"(JILjava/lang/String;Ljava/lang/Object;II)Z",
              (void*) Java_ipc_fdbus_FdbusClient_fdb_1get_1event_1async},
     {(char *)"fdb_get_event_sync",
-             (char *)"(JILjava/lang/String;I)Lipc/fdbus/FdbusMessage;",
+             (char *)"(JILjava/lang/String;II)Lipc/fdbus/FdbusMessage;",
              (void*) Java_ipc_fdbus_FdbusClient_fdb_1get_1event_1sync},
 };
   

@@ -320,7 +320,8 @@ void CGlobalParam::callConnection(jobject callback, const CFdbOnlineInfo &info, 
     JNIEnv *env = obtainJniEnv();
     if (env)
     {
-        env->CallVoidMethod(callback, CFdbusConnectionParam::mHandleConnection, is_online, info.mFirstOrLast);
+        env->CallVoidMethod(callback, CFdbusConnectionParam::mHandleConnection, is_online,
+                            info.mFirstOrLast, (jint)info.mQOS);
     }
     releaseJniEnv(env);
 }
@@ -329,13 +330,13 @@ bool CFdbusClientParam::init(JNIEnv *env, jclass clazz)
 {
     bool ret = false;
     
-    mOnOnline = env->GetMethodID(clazz, "callbackOnline", "(I)V");
+    mOnOnline = env->GetMethodID(clazz, "callbackOnline", "(II)V");
     if (!mOnOnline)
     {
         FDB_LOG_E("CFdbusClientParam::init: fail to get method mOnOnline!\n");
         goto _quit;
     }
-    mOnOffline = env->GetMethodID(clazz, "callbackOffline", "(I)V");
+    mOnOffline = env->GetMethodID(clazz, "callbackOffline", "(II)V");
     if (!mOnOffline)
     {
         FDB_LOG_E("CFdbusClientParam::init: fail to get method mOnOffline!\n");
@@ -368,13 +369,13 @@ _quit:
 bool CFdbusServerParam::init(JNIEnv *env, jclass clazz)
 {
     bool ret = false;
-    mOnOnline = env->GetMethodID(clazz, "callbackOnline", "(IZ)V");
+    mOnOnline = env->GetMethodID(clazz, "callbackOnline", "(IZI)V");
     if (!mOnOnline)
     {
         FDB_LOG_E("CFdbusServerParam::init: fail to get method mOnOnline!\n");
         goto _quit;
     }
-    mOnOffline = env->GetMethodID(clazz, "callbackOffline", "(IZ)V");
+    mOnOffline = env->GetMethodID(clazz, "callbackOffline", "(IZI)V");
     if (!mOnOffline)
     {
         FDB_LOG_E("CFdbusServerParam::init: fail to get method mOnOffline!\n");
@@ -438,7 +439,7 @@ bool CFdbusMessageParam::init(JNIEnv *env, jclass &clazz)
 bool CFdbusConnectionParam::init(JNIEnv *env, jclass &clazz)
 {
     bool ret = false;
-    mHandleConnection = env->GetMethodID(clazz, "onConnectionStatus", "(IZZ)V");
+    mHandleConnection = env->GetMethodID(clazz, "onConnectionStatus", "(IZZI)V");
     if (!mHandleConnection)
     {
         FDB_LOG_E("CFdbusConnectionParam::init: fail to get method onConnectionStatus!\n");

@@ -23,15 +23,9 @@ extern "C"
 {
 #endif
 
-typedef struct fdb_sync_message_tag
-{
-    fdb_message_t msg;
-    void *msg_buffer;
-}fdb_sync_message_t;
-
 struct fdb_client_tag;
-typedef void (*fdb_client_online_fn_t)(struct fdb_client_tag *self, FdbSessionId_t sid);
-typedef void (*fdb_client_offline_fn_t)(struct fdb_client_tag *self, FdbSessionId_t sid);
+typedef void (*fdb_client_online_fn_t)(struct fdb_client_tag *self, FdbSessionId_t sid, enum EFdbQOS qos);
+typedef void (*fdb_client_offline_fn_t)(struct fdb_client_tag *self, FdbSessionId_t sid, enum EFdbQOS qos);
 typedef void (*fdb_client_reply_fn_t)(struct fdb_client_tag *self, fdb_message_t *msg);
 typedef void (*fdb_message_reply_fn_t)(struct fdb_client_tag *self, fdb_message_t *msg);
 typedef void (*fdb_client_get_event_fn_t)(struct fdb_client_tag *self, fdb_message_t *msg);
@@ -95,7 +89,7 @@ fdb_bool_t fdb_client_invoke_sync(fdb_client_t *handle,
                                   int32_t timeout,
                                   enum EFdbQOS qos,
                                   const char *log_data,
-                                  fdb_sync_message_t *ret_msg);
+                                  fdb_message_t *ret_msg);
 
 LIB_EXPORT
 void fdb_client_release_return_msg(fdb_message_t *ret_msg);
@@ -111,12 +105,14 @@ fdb_bool_t fdb_client_send(fdb_client_t *handle,
 LIB_EXPORT
 fdb_bool_t fdb_client_subscribe(fdb_client_t *handle,
                                 const fdb_subscribe_item_t *sub_items,
-                                int32_t nr_items);
+                                int32_t nr_items,
+                                enum EFdbQOS qos);
 
 LIB_EXPORT
 fdb_bool_t fdb_client_unsubscribe(fdb_client_t *handle,
                                   const fdb_subscribe_item_t *sub_items,
-                                  int32_t nr_items);
+                                  int32_t nr_items,
+                                  enum EFdbQOS qos);
 
 LIB_EXPORT
 fdb_bool_t fdb_client_publish(fdb_client_t *handle,

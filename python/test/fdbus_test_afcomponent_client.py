@@ -36,8 +36,9 @@ class MyReplyClosure(fdbus.ReplyClosure):
             process_response(msg_code, msg_data, 'handleMessage: ')
 
 class MyConnectionHandle(fdbus.ConnectionClosure):
-    def handleConnection(self, sid, is_online, first_or_last):
-        print('Connection status is changed - sid: ', sid, ', online: ', is_online, ', f or l: ', first_or_last)
+    def handleConnection(self, sid, is_online, first_or_last, qos):
+        print('Connection status is changed - sid: ', sid, ', online: ', is_online,
+              ', f or l: ', first_or_last, ', qos: ', qos)
 
 class MyEventHandle(fdbus.EventClosure):
     def handleEvent(self, sid, event_code, event_data, topic):

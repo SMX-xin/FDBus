@@ -22,6 +22,7 @@ SRC_FILES = [
     "fdbus/CFdbMsgDispatcher.cpp",
     "fdbus/CEventSubscribeHandle.cpp",
     "fdbus/CFdbUDPSession.cpp",
+    "fdbus/CBaseSession.cpp",
     "fdbus/CFdbWatchdog.cpp",
     "fdbus/CFdbEventRouter.cpp",
     "platform/CEventFd_eventfd.cpp",

@@ -34,17 +34,15 @@ class MyTestClient(fdbus.FdbusClient):
     def __init__(self, name):
         super(MyTestClient, self).__init__(name)
         
-    def onOnline(self, sid):
-        print('MyTestClient: onOnline')
+    def onOnline(self, sid, qos):
+        print('MyTestClient: onOnline, sid: ', sid,  ', qos: ', qos)
         subscribe_list = [{'event_code' : ex.NTF_ELAPSE_TIME,         'topic' : None},
                           {'event_code' : ex.NTF_MEDIAPLAYER_CREATED, 'topic' : 'topic-1'},
                           {'event_code' : ex.NTF_MEDIAPLAYER_CREATED, 'topic' : 'topic-2'}]
-        self.subscribe(subscribe_list)
-        super(MyTestClient, self).onOnline(sid)
+        self.subscribe(subscribe_list, qos)
 
-    def onOffline(self, sid):
-        print('MyTestClient: onOffline')
-        super(MyTestClient, self).onOffline(sid)
+    def onOffline(self, sid, qos):
+        print('MyTestClient: onOffline, sid: ', sid,  ', qos: ', qos)
 
     def onReply(self, sid, msg_code, msg_data, status, user_data):
         if status == 0:

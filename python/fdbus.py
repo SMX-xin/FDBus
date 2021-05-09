@@ -23,6 +23,14 @@ import threading
 
 fdb_clib = None
 
+FDB_QOS_LOCAL = 0
+FDB_QOS_RELIABLE = 1
+FDB_QOS_BEST_EFFORTS = 2
+FDB_QOS_SECURE_RELIABLE = 3
+FDB_QOS_SECURE_BEST_EFFORTS = 4
+FDB_QOS_TRY_SECURE_RELIABLE = 5
+FDB_QOS_TRY_SECURE_BEST_EFFORTS = 6
+
 def castToChar(wchar):
     if wchar:
         return wchar.encode('utf-8')
@@ -89,18 +97,12 @@ class ReplyClosure(object):
     def setClient(self, client):
         self.client = client
     def getReplyCallback(self):
-        def _handleReply(handle,
-                          sid,
-                          msg_code,
-                          msg_data,
-                          data_size,
-                          status,
-                          user_data):
+        def _handleReply(handle, msg):
             try:
-                self.handleReply(sid,
-                                 msg_code,
-                                 fdbusCtypes2buffer(msg_data, data_size),
-                                 status)
+                self.handleReply(msg.contents.sid,
+                                 msg.contents.msg_code,
+                                 fdbusCtypes2buffer(msg.contents.msg_data, msg.contents.data_size),
+                                 msg.contents.status)
             except Exception as e:
                 print('Except in handleReply: ', e)
             if (self.client):
@@ -118,52 +120,36 @@ class ReturnMessage(ctypes.Structure):
                 ('msg_data', ctypes.POINTER(ctypes.c_byte)), 
                 ('data_size', ctypes.c_int),
                 ('status', ctypes.c_int),
-                ('msg_buffer', ctypes.c_void_p),
-                ('topic', ctypes.c_char_p)]
+                ('topic', ctypes.c_char_p),
+                ('user_data', ctypes.c_void_p),
+                ('qos', ctypes.c_int),
+                ('_msg_buffer', ctypes.c_void_p),]
 
 fdb_client_online_fn_t = ctypes.CFUNCTYPE(None,                                  #return
                                           ctypes.c_void_p,                       #handle
-                                          ctypes.c_int                           #sid
+                                          ctypes.c_int,                          #sid
+                                          ctypes.c_int                           #qos
                                           )
 fdb_client_offline_fn_t = ctypes.CFUNCTYPE(None,                                 #return
                                            ctypes.c_void_p,                      #handle
-                                           ctypes.c_int                          #sid
+                                           ctypes.c_int,                         #sid
+                                           ctypes.c_int                          #qos
                                            )
 fdb_client_reply_fn_t = ctypes.CFUNCTYPE(None,                                   #return
                                          ctypes.c_void_p,                        #handle
-                                         ctypes.c_int,                           #sid
-                                         ctypes.c_int,                           #msg_code
-                                         ctypes.POINTER(ctypes.c_byte),          #msg_data
-                                         ctypes.c_int,                           #data_size
-                                         ctypes.c_int,                           #status
-                                         ctypes.c_void_p                         #user_data
+                                         ctypes.POINTER(ReturnMessage)           #message
                                          )
-fdb_message_reply_fn_t = ctypes.CFUNCTYPE(None,                                   #return
-                                          ctypes.c_void_p,                        #handle
-                                          ctypes.c_int,                           #sid
-                                          ctypes.c_int,                           #msg_code
-                                          ctypes.POINTER(ctypes.c_byte),          #msg_data
-                                          ctypes.c_int,                           #data_size
-                                          ctypes.c_int,                           #status
-                                          ctypes.c_void_p                         #user_data
+fdb_message_reply_fn_t = ctypes.CFUNCTYPE(None,                                  #return
+                                          ctypes.c_void_p,                       #handle
+                                          ctypes.POINTER(ReturnMessage)          #message
                                           )
 fdb_client_get_event_fn_t = ctypes.CFUNCTYPE(None,                               #return
                                              ctypes.c_void_p,                    #handle
-                                             ctypes.c_int,                       #sid
-                                             ctypes.c_int,                       #msg_code
-                                             ctypes.c_char_p,                    #topic
-                                             ctypes.POINTER(ctypes.c_byte),      #msg_data
-                                             ctypes.c_int,                       #data_size
-                                             ctypes.c_int,                       #status
-                                             ctypes.c_void_p                     #user_data
+                                             ctypes.POINTER(ReturnMessage)       #message
                                          )
 fdb_client_broadcast_fn_t = ctypes.CFUNCTYPE(None,                               #return
                                              ctypes.c_void_p,                    #handle
-                                             ctypes.c_int,                       #sid
-                                             ctypes.c_int,                       #event_code
-                                             ctypes.POINTER(ctypes.c_byte),      #event_data
-                                             ctypes.c_int,                       #data_size
-                                             ctypes.c_char_p                     #topic
+                                             ctypes.POINTER(ReturnMessage)       #message
                                              )
 
 class ClientHandles(ctypes.Structure):
@@ -220,75 +206,57 @@ class FdbusClient(object):
 
     # private method
     def getOnOnlineFunc(self):
-        def callOnOnline(handle, sid):
+        def callOnOnline(handle, sid, qos):
             try:
-                self.onOnline(sid)
+                self.onOnline(sid, qos)
             except Exception as e:
                 print('Except in onOnline: ', e)
         return fdb_client_online_fn_t(callOnOnline)
 
     # private method
     def getOnOfflineFunc(self):
-        def callOnOffline(handle, sid):
+        def callOnOffline(handle, sid, qos):
             try:
-                self.onOffline(sid)
+                self.onOffline(sid, qos)
             except Exception as e:
                 print('Except in onOffline: ', e)
         return fdb_client_offline_fn_t(callOnOffline)
 
     # private method
     def getOnReplyFunc(self):
-        def callOnReply(handle,
-                        sid,
-                        msg_code,
-                        msg_data,
-                        data_size,
-                        status,
-                        user_data):
+        def callOnReply(handle, msg):
             try:
-                self.onReply(sid,
-                             msg_code,
-                             fdbusCtypes2buffer(msg_data, data_size),
-                             status,
-                             user_data)
+                self.onReply(msg.contents.sid,
+                             msg.contents.msg_code,
+                             fdbusCtypes2buffer(msg.contents.msg_data, msg.contents.data_size),
+                             msg.contents.status,
+                             msg.contents.user_data)
             except Exception as e:
                 print('Except in onReply: ', e)
         return fdb_client_reply_fn_t(callOnReply)
 
     # private method
     def getOnGetEventFunc(self):
-        def callOnGetEvent(handle,
-                           sid,
-                           event,
-                           topic,
-                           event_data,
-                           data_size,
-                           status,
-                           user_data):
+        def callOnGetEvent(handle, msg):
             try:
-                self.onGetEvent(sid,
-                                event,
-                                topic,
-                                fdbusCtypes2buffer(event_data, data_size),
-                                status,
-                                user_data)
+                self.onGetEvent(msg.contents.sid,
+                                msg.contents.msg_code,
+                                msg.contents.topic,
+                                fdbusCtypes2buffer(msg.contents.event_data, msg.contents.data_size),
+                                msg.contents.status,
+                                msg.contents.user_data)
             except Exception as e:
                 print('Except in onGetEvent: ', e)
         return fdb_client_get_event_fn_t(callOnGetEvent)
 
     # private method
     def getOnBroadcast(self):
-        def callOnBroadcast(handle,
-                            sid,
-                            event_code,
-                            event_data,
-                            data_size,
-                            topic):
+        def callOnBroadcast(handle, msg):
             try:
-                self.onBroadcast(sid,
-                                 event_code,
-                                 fdbusCtypes2buffer(event_data, data_size),
-                                 topic)
+                self.onBroadcast(msg.contents.sid,
+                                 msg.contents.msg_code,
+                                 fdbusCtypes2buffer(msg.contents.msg_data, msg.contents.data_size),
+                                 msg.contents.topic)
             except Exception as e:
                 print('Except in onBroadcast: ', e)
         return fdb_client_broadcast_fn_t(callOnBroadcast)
@@ -300,7 +268,7 @@ class FdbusClient(object):
         global fdb_clib
         fdb_clib.fdb_client_connect.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
         fdb_clib.fdb_client_connect(self.native, castToChar(url))
-        
+
     # public method
     # disconnect with server
     def disconnect(self):
@@ -324,6 +292,7 @@ class FdbusClient(object):
                      msg_code,
                      msg_data = None,
                      timeout = 0,
+                     qos = FDB_QOS_TRY_SECURE_RELIABLE,
                      user_data = None,
                      log_data = None):
         if msg_data is None:
@@ -336,6 +305,7 @@ class FdbusClient(object):
                                                      ctypes.c_char_p,
                                                      ctypes.c_int,
                                                      ctypes.c_int,
+                                                     ctypes.c_int,
                                                      ctypes.c_void_p,
                                                      ctypes.c_char_p]
         fdb_clib.fdb_client_invoke_async(self.native,
@@ -343,6 +313,7 @@ class FdbusClient(object):
                                          msg_data,
                                          data_size,
                                          timeout,
+                                         qos,
                                          user_data,
                                          castToChar(log_data))
 
@@ -351,6 +322,7 @@ class FdbusClient(object):
                         msg_code,
                         msg_data = None,
                         timeout = 0,
+                        qos = FDB_QOS_TRY_SECURE_RELIABLE,
                         log_data = None):
         if msg_data is None:
             data_size = 0
@@ -362,6 +334,7 @@ class FdbusClient(object):
                                                         ctypes.c_char_p,
                                                         ctypes.c_int,
                                                         ctypes.c_int,
+                                                        ctypes.c_int,
                                                         fdb_message_reply_fn_t,
                                                         ctypes.c_void_p,
                                                         ctypes.c_char_p]
@@ -370,6 +343,7 @@ class FdbusClient(object):
                                             msg_data,
                                             data_size,
                                             timeout,
+                                            qos,
                                             callback.getReplyCallback(),
                                             None,
                                             castToChar(log_data))
@@ -400,7 +374,12 @@ class FdbusClient(object):
         'msg_data'(str) - message data
         'status'(int) - return status
     """
-    def invoke_sync(self, msg_code, msg_data = None, timeout = 0, log_data = None):
+    def invoke_sync(self,
+                    msg_code,
+                    msg_data = None,
+                    timeout = 0,
+                    qos = FDB_QOS_TRY_SECURE_RELIABLE,
+                    log_data = None):
         global fdb_clib
         ret = ReturnMessage()
         if msg_data is None:
@@ -412,6 +391,7 @@ class FdbusClient(object):
                                                     ctypes.c_char_p,
                                                     ctypes.c_int,
                                                     ctypes.c_int,
+                                                    ctypes.c_int,
                                                     ctypes.c_char_p,
                                                     ctypes.POINTER(ReturnMessage)]
         fdb_clib.fdb_client_invoke_sync(self.native,
@@ -419,13 +399,15 @@ class FdbusClient(object):
                                         msg_data,
                                         data_size,
                                         timeout,
+                                        qos,
                                         castToChar(log_data),
                                         ctypes.byref(ret))
         return {'sid' : ret.sid,
                 'msg_code' : ret.msg_code,
                 'msg_data' : fdbusCtypes2buffer(ret.msg_data, ret.data_size),
                 'status' : ret.status,
-                'msg_buffer' : ret.msg_buffer}
+                'qos' : ret.qos,
+                '_msg_buffer' : ret._msg_buffer}
 
     """
     public method
@@ -434,7 +416,11 @@ class FdbusClient(object):
     @msg_data(str) - data of the message
     @log_data(str) - extra information that will be printed in logsvc
     """
-    def send(self, msg_code, msg_data = None, log_data = None):
+    def send(self,
+             msg_code,
+             msg_data = None,
+             qos = FDB_QOS_TRY_SECURE_RELIABLE,
+             log_data = None):
         global fdb_clib
         if msg_data is None:
             data_size = 0
@@ -444,14 +430,22 @@ class FdbusClient(object):
                                              ctypes.c_int,
                                              ctypes.c_char_p,
                                              ctypes.c_int,
+                                             ctypes.c_int,
                                              ctypes.c_char_p]
         fdb_clib.fdb_client_send(self.native,
                                  msg_code,
                                  msg_data,
                                  data_size,
+                                 qos,
                                  castToChar(log_data))
 
-    def publish(self, event, topic = None, event_data = None, log_data = None, always_update = False):
+    def publish(self,
+                event,
+                topic = None,
+                event_data = None,
+                qos = FDB_QOS_TRY_SECURE_RELIABLE,
+                log_data = None,
+                always_update = False):
         global fdb_clib
         if event_data is None:
             data_size = 0
@@ -463,6 +457,7 @@ class FdbusClient(object):
                                                 ctypes.c_char_p,
                                                 ctypes.c_char_p,
                                                 ctypes.c_int,
+                                                ctypes.c_int,
                                                 ctypes.c_char_p,
                                                 ctypes.c_bool]
         fdb_clib.fdb_client_publish(self.native,
@@ -470,14 +465,21 @@ class FdbusClient(object):
                                     castToChar(topic),
                                     event_data,
                                     data_size,
+                                    qos,
                                     castToChar(log_data),
                                     always_update)
 
-    def get_async(self, event, topic = None, timeout = 0, user_data = None):
+    def get_async(self,
+                  event,
+                  topic = None,
+                  timeout = 0,
+                  qos = FDB_QOS_TRY_SECURE_RELIABLE,
+                  user_data = None):
         global fdb_clib
         fdb_clib.fdb_client_get_event_async.argtypes = [ctypes.c_void_p,
                                                         ctypes.c_int,
                                                         ctypes.c_char_p,
+                                                        ctypes.c_int,
                                                         ctypes.c_int,
                                                         ctypes.c_void_p
                                                         ]
@@ -485,14 +487,20 @@ class FdbusClient(object):
                                             event,
                                             castToChar(topic),
                                             timeout,
+                                            qos,
                                             user_data)
 
-    def get_sync(self, event, topic = None, timeout = 0):
+    def get_sync(self,
+                 event,
+                 topic = None,
+                 timeout = 0,
+                 qos = FDB_QOS_TRY_SECURE_RELIABLE):
         global fdb_clib
         ret = ReturnMessage()
         fdb_clib.fdb_client_get_event_sync.argtypes = [ctypes.c_void_p,
                                                        ctypes.c_int,
                                                        ctypes.c_char_p,
+                                                       ctypes.c_int,
                                                        ctypes.c_int,
                                                        ctypes.POINTER(ReturnMessage)
                                                        ]
@@ -500,13 +508,15 @@ class FdbusClient(object):
                                            event,
                                            castToChar(topic),
                                            timeout,
+                                           qos,
                                            ctypes.byref(ret))
         return {'sid' : ret.sid,
                 'event' : ret.msg_code,
                 'topic' : topic,
                 'event_data' : fdbusCtypes2buffer(ret.msg_data, ret.data_size),
                 'status' : ret.status,
-                'msg_buffer' : ret.msg_buffer}
+                'qos' : ret.qos,
+                '_msg_buffer' : ret._msg_buffer}
 
     """
     public method
@@ -516,7 +526,7 @@ class FdbusClient(object):
         event_list[n]['group'](int) - event group
         event_list[n]['topic'](str) - topic
     """
-    def subscribe(self, event_list):
+    def subscribe(self, event_list, qos = FDB_QOS_TRY_SECURE_RELIABLE):
         global fdb_clib
         class SubscribeItem(ctypes.Structure):
             _fields_ = [('event_code', ctypes.c_int), ('topic', ctypes.c_char_p)]
@@ -535,15 +545,16 @@ class FdbusClient(object):
         # what if topic is None?
         fdb_clib.fdb_client_subscribe.argtypes = [ctypes.c_void_p,
                                                   ctypes.POINTER(SubscribeItem),
-                                                  ctypes.c_int]
-        fdb_clib.fdb_client_subscribe(self.native, subscribe_items, len(subscribe_items))
+                                                  ctypes.c_int,
+                                                  ctypes.c_int,]
+        fdb_clib.fdb_client_subscribe(self.native, subscribe_items, len(subscribe_items), qos)
         
     """
     public method
     unsubscribe list of events upon the server
     event_list - the same as subscribe()
     """
-    def unsubscribe(self, event_list):
+    def unsubscribe(self, event_list, qos = FDB_QOS_TRY_SECURE_RELIABLE):
         global fdb_clib
         subscribe_items = (SubscribeItem * len(event_list))()
         for i in range(len(event_list)):
@@ -552,24 +563,25 @@ class FdbusClient(object):
 
         fdb_clib.fdb_client_unsubscribe.argtypes = [ctypes.c_void_p,
                                                     ctypes.POINTER(SubscribeItem),
+                                                    ctypes.c_int,
                                                     ctypes.c_int]
-        fdb_clib.fdb_client_unsubscribe(self.native, subscribe_items, len(subscribe_items))
+        fdb_clib.fdb_client_unsubscribe(self.native, subscribe_items, len(subscribe_items), qos)
     
     """
     Callback method and should be overrided
     will be called when the client is connected with server
     @sid - session id
     """
-    def onOnline(self, sid):
-        print('onOnline for client ', self.name)
+    def onOnline(self, sid, qos):
+        print('onOnline for client ', self.name, ', qos: ', qos)
     
     """
     Callback method
     will be called when the client is disconnected with server
     @sid(int) - session id
     """
-    def onOffline(self, sid):
-        print('onOffline for client ', self.name)
+    def onOffline(self, sid, qos):
+        print('onOffline for client ', self.name, ', qos: ', qos)
     
     """
     Callback method and should be overrided
@@ -620,7 +632,7 @@ class FdbusClient(object):
 def releaseReturnMsg(ret_msg):
     global fdb_clib
     c_ret_msg = ReturnMessage()
-    c_ret_msg.msg_buffer = ret_msg['msg_buffer']
+    c_ret_msg._msg_buffer = ret_msg['_msg_buffer']
     fdb_clib.fdb_client_release_return_msg.argtypes = [ctypes.POINTER(ReturnMessage)]
     fdb_clib.fdb_client_release_return_msg(ctypes.byref(c_ret_msg))
 
@@ -697,19 +709,18 @@ class FdbusReplyHandle():
 fdb_server_online_fn_t = ctypes.CFUNCTYPE(None,                             #return
                                           ctypes.c_void_p,                  #handle
                                           ctypes.c_int,                     #sid
-                                          ctypes.c_byte                     #is_first
+                                          ctypes.c_byte,                    #is_first
+                                          ctypes.c_int                       #qos
                                           )
 fdb_server_offline_fn_t = ctypes.CFUNCTYPE(None,                            #return
                                            ctypes.c_void_p,                 #handle
                                            ctypes.c_int,                    #sid
-                                           ctypes.c_byte                    #is_last
+                                           ctypes.c_byte,                   #is_last
+                                           ctypes.c_int                     #qos
                                            )
 fdb_server_invoke_fn_t = ctypes.CFUNCTYPE(None,                             #return
                                           ctypes.c_void_p,                  #handle
-                                          ctypes.c_int,                     #sid
-                                          ctypes.c_int,                     #msg_code
-                                          ctypes.POINTER(ctypes.c_byte),    #msg_data
-                                          ctypes.c_int,                     #data_size
+                                          ctypes.POINTER(ReturnMessage),    #message
                                           ctypes.c_void_p                   #reply_handle
                                           )
 fdb_server_subscribe_fn_t = ctypes.CFUNCTYPE(None,                          #return
@@ -754,29 +765,29 @@ class FdbusServer(object):
 
     # private method
     def getOnOnlineFunc(self):
-        def callOnOnline(handle, sid, is_first):
+        def callOnOnline(handle, sid, is_first, qos):
             try:
-                self.onOnline(sid, bool(is_first))
+                self.onOnline(sid, bool(is_first), qos)
             except Exception as e:
                 print('Except in onOnline: ', e)
         return fdb_server_online_fn_t(callOnOnline)
 
     # private method
     def getOnOfflineFunc(self):
-        def callOnOffline(handle, sid, is_last):
+        def callOnOffline(handle, sid, is_last, qos):
             try:
-                self.onOffline(sid, bool(is_last))
+                self.onOffline(sid, bool(is_last), qos)
             except Exception as e:
                 print('Except in onOffline: ', e)
         return fdb_server_offline_fn_t(callOnOffline)
 
     # private method
     def getOnInvokeFunc(self):
-        def callOnInvoke(handle, sid, msg_code, msg_data, data_size, reply_handle):
+        def callOnInvoke(handle, msg, reply_handle):
             try:
-                self.onInvoke(sid,
-                              msg_code,
-                              fdbusCtypes2buffer(msg_data, data_size),
+                self.onInvoke(msg.contents.sid,
+                              msg.contents.msg_code,
+                              fdbusCtypes2buffer(msg.contents.msg_data, msg.contents.data_size),
                               FdbusReplyHandle(reply_handle))
             except Exception as e:
                 print('Except in onInvoke: ', e)
@@ -874,8 +885,8 @@ class FdbusServer(object):
     @sid(int) - session ID
     @is_first(bool) - True if this is the first connected client; otherwise False
     """
-    def onOnline(self, sid, is_first):
-        print('onOnline for server ', self.name, ', first: ', is_first)
+    def onOnline(self, sid, is_first, qos):
+        print('onOnline for server ', self.name, ', first: ', is_first, ', qos: ', qos)
     
     """
     Callback method and should be overrided
@@ -883,8 +894,8 @@ class FdbusServer(object):
     @sid(int) - session ID
     @is_last(bool) - True if this is the last connected client; otherwise False
     """
-    def onOffline(self, sid, is_last):
-        print('onOffline for server ', self.name, ', last: ', is_last)
+    def onOffline(self, sid, is_last, qos):
+        print('onOffline for server ', self.name, ', last: ', is_last, ', qos', qos)
 
     """
     Callback method and should be overrided
@@ -922,31 +933,23 @@ fdb_comp_connection_fn_t = ctypes.CFUNCTYPE(None,                               
                                             ctypes.c_byte,                      #is_online
                                             ctypes.c_byte,                      #first_or_last
                                             ctypes.c_void_p,                    #user_data
+                                            ctypes.c_int,                       #qos
                                           )
 fdb_comp_event_handle_fn_t = ctypes.CFUNCTYPE(None,                             #return
-                                              ctypes.c_int,                     #sid
-                                              ctypes.c_int,                     #msg_code
-                                              ctypes.POINTER(ctypes.c_byte),    #msg_data
-                                              ctypes.c_int,                     #data_size
-                                              ctypes.c_char_p,                  #topic
-                                              ctypes.c_void_p                   #user_data
+                                              ctypes.POINTER(ReturnMessage)     #message
                                               )
-fdb_comp_message_handle_fn_t = ctypes.CFUNCTYPE(None,                             #return
-                                                ctypes.c_int,                     #sid
-                                                ctypes.c_int,                     #msg_code
-                                                ctypes.POINTER(ctypes.c_byte),    #msg_data
-                                                ctypes.c_int,                     #data_size
-                                                ctypes.c_void_p,                  #reply_handle
-                                                ctypes.c_void_p                   #user_data
+fdb_comp_message_handle_fn_t = ctypes.CFUNCTYPE(None,                           #return
+                                                ctypes.POINTER(ReturnMessage),  #message
+                                                ctypes.c_void_p                 #reply_handle
                                                 )
 
 class ConnectionClosure(object):
-    def handleConnection(self, sid, is_online, first_or_last):
+    def handleConnection(self, sid, is_online, first_or_last, qos):
         pass
     def getConnectionCallback(self):
-        def _handleConnection(sid, is_online, first_or_last, user_data):
+        def _handleConnection(sid, is_online, first_or_last, user_data, qos):
             try:
-                self.handleConnection(sid, is_online, first_or_last);
+                self.handleConnection(sid, is_online, first_or_last, qos);
             except Exception as e:
                 print('Except in handleConnection: ', e)
 
@@ -957,9 +960,12 @@ class EventClosure(object):
     def handleEvent(self, sid, msg_code, msg_data, topic):
         pass
     def getEventCallback(self):
-        def _handleEvent(sid, evt_code, evt_data, data_size, topic, user_data):
+        def _handleEvent(msg):
             try:
-                self.handleEvent(sid, evt_code, fdbusCtypes2buffer(evt_data, data_size), topic);
+                self.handleEvent(msg.contents.sid,
+                                 msg.contents.msg_code,
+                                 fdbusCtypes2buffer(msg.contents.msg_data, msg.contents.data_size),
+                                 msg.contents.topic);
             except Exception as e:
                 print('Except in handleEvent: ', e)
 
@@ -970,11 +976,11 @@ class MessageClosure(object):
     def handleMessage(self, sid, msg_code, msg_data, reply_handle):
         pass
     def getMessageCallback(self):
-        def _handleMessage(sid, msg_code, msg_data, data_size, reply_handle, user_data):
+        def _handleMessage(msg, reply_handle):
             try:
-                self.handleMessage(sid,
-                                   msg_code,
-                                   fdbusCtypes2buffer(msg_data, data_size),
+                self.handleMessage(msg.contents.sid,
+                                   msg.contents.msg_code,
+                                   fdbusCtypes2buffer(msg.contents.msg_data, msg.contents.data_size),
                                    FdbusReplyHandle(reply_handle));
             except Exception as e:
                 print('Except in handleMessage: ', e)

@@ -33,8 +33,9 @@ def get_elapse_time():
     return et.SerializeToString()
 
 class MyConnectionHandle(fdbus.ConnectionClosure):
-    def handleConnection(self, sid, is_online, first_or_last):
-        print('Connection status is changed - sid: ', sid, ', online: ', is_online, ', f or l: ', first_or_last)
+    def handleConnection(self, sid, is_online, first_or_last, qos):
+        print('Connection status is changed - sid: ', sid, ', online: ', is_online,
+              ', f or l: ', first_or_last, ', qos: ', qos)
 
 class MyMessageHandle(fdbus.MessageClosure):
     def handleMessage(self, sid, msg_code, msg_data, reply_handle):

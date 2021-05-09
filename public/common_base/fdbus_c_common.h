@@ -40,6 +40,8 @@ typedef struct fdb_message_tag
     const char *topic;
     void *user_data;
     enum EFdbQOS qos;
+
+    void *_msg_buffer; // internal used only!!!
 }fdb_message_t;
 
 #ifdef __cplusplus

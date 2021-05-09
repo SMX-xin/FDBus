@@ -68,8 +68,7 @@ public class AFComponentClient
                                 System.out.println(e);
                             }
                         }
-                    },
-                    0);
+                    });
                 client.invokeAsync(NFdbExample.FdbMediaSvcMsgId.REQ_RAWDATA_VALUE, null, 
                     new FdbusAppListener.Action()
                     {
@@ -82,8 +81,7 @@ public class AFComponentClient
                             fmter.format(persons);
                             System.out.println(client.busName() + ": CP4 Reply is received - " + fmter.stream());
                         }
-                    },
-                    0);
+                    });
             }
             mSongId++;
         }
@@ -129,10 +127,12 @@ public class AFComponentClient
             FdbusClient client = component.queryService(arg, event_list,
                 new FdbusAppListener.Connection()
                 {
-                    public void onConnectionStatus(int sid, boolean is_online, boolean first_or_last)
+                    public void onConnectionStatus(int sid, boolean is_online, boolean first_or_last, int qos)
                     {
-                        System.out.println(arg + ": onConnectionStatus - session: " + sid + ", is_online: " + is_online
-                                            + ", first_or_last: " + first_or_last);
+                        System.out.println(arg + ": onConnectionStatus - session: " + sid +
+                                            ", is_online: " + is_online +
+                                            ", first_or_last: " + first_or_last +
+                                            ", qos: " + qos);
                     }
                 });
             comp_client.mClientList.add(client);

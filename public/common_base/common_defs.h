@@ -142,34 +142,34 @@ enum EFdbusCredType
 // node, UDS is used without regard to QOS specified.
 enum EFdbQOS
 {
+    // local connection like UDS; reliable; secure
+    // but cannot go across system boundary
+    FDB_QOS_LOCAL = 0,
+
     // reliable connection like TCP, UDS; insecure
-    FDB_QOS_RELIABLE,
+    FDB_QOS_RELIABLE = 1,
 
     // unreliable connection like UDP; insecure
-    FDB_QOS_BEST_EFFORTS,
+    FDB_QOS_BEST_EFFORTS = 2,
 
     // reliable connection like TCP, UDS;
     // security (authentication, crypto...) is enabled
-    FDB_QOS_SECURE_RELIABLE,
+    FDB_QOS_SECURE_RELIABLE= 3,
 
     // unreliable connection like UDP;
     // security (authentication, crypto...) is enabled
     // (Not supported yet)
-    FDB_QOS_SECURE_BEST_EFFORTS,
+    FDB_QOS_SECURE_BEST_EFFORTS = 4,
 
     // reliable connection like TCP, UDS;
     // try security (authentication, crypto...) first;
     // if not available, fallback to insecure
-    FDB_QOS_TRY_SECURE_RELIABLE,
+    FDB_QOS_TRY_SECURE_RELIABLE = 5,
 
     // unreliable connection like UDP;
     // try security (authentication, crypto...) first;
     // if not available, fallback to insecure
-    FDB_QOS_TRY_SECURE_BEST_EFFORTS,
-
-    // local connection like UDS; reliable; secure
-    // but cannot go across system boundary
-    FDB_QOS_LOCAL,
+    FDB_QOS_TRY_SECURE_BEST_EFFORTS = 6,
 
     FDB_QOS_INVALID,
 

@@ -33,20 +33,25 @@ public class FdbusClient
                                             byte[] pb_data,
                                             String log_msg,
                                             Object user_data,
-                                            int timeout);
+                                            int timeout,
+                                            int qos);
     private native FdbusMessage fdb_invoke_sync(long native_handle,
                                                 int msg_code,
                                                 byte[] pb_data,
                                                 String log_msg,
-                                                int timeout);
+                                                int timeout,
+                                                int qos);
     private native boolean fdb_send(long native_handle,
                                     int msg_code,
                                     byte[] pb_data,
-                                    String log_msg);
+                                    String log_msg,
+                                    int qos);
     private native boolean fdb_subscribe(long native_handle, 
-                                         ArrayList<SubscribeItem> sub_list);
+                                         ArrayList<SubscribeItem> sub_list,
+                                         int qos);
     private native boolean fdb_unsubscribe(long native_handle,
-                                           ArrayList<SubscribeItem> sub_list);
+                                           ArrayList<SubscribeItem> sub_list,
+                                           int qos);
     
     private native String fdb_endpoint_name(long native_handle);
     private native String fdb_bus_name(long native_handle);
@@ -57,17 +62,20 @@ public class FdbusClient
                                        String topic,
                                        byte[] event_data,
                                        String log_msg,
-                                       boolean force_update);
+                                       boolean force_update,
+                                       int qos);
     
     private native boolean fdb_get_event_async(long native_handle,
                                                int event,
                                                String topic,
                                                Object user_data,
-                                               int timeout);
+                                               int timeout,
+                                               int qos);
     private native FdbusMessage fdb_get_event_sync(long native_handle,
                                                    int event,
                                                    String topic,
-                                                   int timeout);
+                                                   int timeout,
+                                                   int qos);
 	
     private long mNativeHandle;
     private FdbusClientListener mFdbusListener;
@@ -174,7 +182,7 @@ public class FdbusClient
      * The method return immediately without blocking. reply from server is
      *    received from onReply()
      */
-    public boolean invokeAsync(int msg_code, Object msg, Object user_data, int timeout)
+    public boolean invokeAsync(int msg_code, Object msg, Object user_data, int timeout, int qos)
     {
         FdbusMsgBuilder builder = Fdbus.encodeMessage(msg, logEnabled(Fdbus.FDB_MT_REQUEST));
         if (builder == null)
@@ -187,7 +195,13 @@ public class FdbusClient
                                 builder.toBuffer(),
                                 builder.toString(),
                                 user_data,
-                                timeout);
+                                timeout,
+                                qos);
+    }
+
+    public boolean invokeAsync(int msg_code, Object msg, Object user_data)
+    {
+        return invokeAsync(msg_code, msg, user_data, 0, Fdbus.FDB_QOS_TRY_SECURE_RELIABLE);
     }
 
     /*
@@ -197,7 +211,7 @@ public class FdbusClient
      * @timeout - how long onReply() should be called (0 - forever)
      * The method blocks until server replies or timer expires.
      */
-    public FdbusMessage invokeSync(int msg_code, Object msg, int timeout)
+    public FdbusMessage invokeSync(int msg_code, Object msg, int timeout, int qos)
     {
         FdbusMsgBuilder builder = Fdbus.encodeMessage(msg, logEnabled(Fdbus.FDB_MT_REQUEST));
         if (builder == null)
@@ -209,7 +223,13 @@ public class FdbusClient
                                msg_code,
                                builder.toBuffer(),
                                builder.toString(),
-                               timeout);
+                               timeout,
+                               qos);
+    }
+
+    public FdbusMessage invokeSync(int msg_code, Object msg)
+    {
+        return invokeSync(msg_code, msg, 0, Fdbus.FDB_QOS_TRY_SECURE_RELIABLE);
     }
 
     /*
@@ -219,7 +239,7 @@ public class FdbusClient
      * The method sends message to server and return immediately without reply
      *      from server
      */
-    public boolean send(int msg_code, Object msg)
+    public boolean send(int msg_code, Object msg, int qos)
     {
         FdbusMsgBuilder builder = Fdbus.encodeMessage(msg, logEnabled(Fdbus.FDB_MT_REQUEST));
         if (builder == null)
@@ -230,7 +250,13 @@ public class FdbusClient
         return fdb_send(mNativeHandle,
                         msg_code,
                         builder.toBuffer(),
-                        builder.toString());
+                        builder.toString(),
+                        qos);
+    }
+
+    public boolean send(int msg_code, Object msg)
+    {
+        return send(msg_code, msg, Fdbus.FDB_QOS_TRY_SECURE_RELIABLE);
     }
 
     /*
@@ -239,18 +265,28 @@ public class FdbusClient
      * The method is typically called at onOnline() to subscribe a list of
      *     events when a server is connected
      */
+    public boolean subscribe(ArrayList<SubscribeItem> sub_list, int qos)
+    {
+        return fdb_subscribe(mNativeHandle, sub_list, qos);
+    }
+
     public boolean subscribe(ArrayList<SubscribeItem> sub_list)
     {
-        return fdb_subscribe(mNativeHandle, sub_list);
+        return subscribe(sub_list, Fdbus.FDB_QOS_TRY_SECURE_RELIABLE);
     }
 
     /*
      * unsubscribe a list of events from server
      * @sub_list - list of events to be unsubscribed
      */
+    public boolean unsubscribe(ArrayList<SubscribeItem> sub_list, int qos)
+    {
+        return fdb_unsubscribe(mNativeHandle, sub_list, qos);
+    }
+
     public boolean unsubscribe(ArrayList<SubscribeItem> sub_list)
     {
-        return fdb_unsubscribe(mNativeHandle, sub_list);
+        return unsubscribe(sub_list, Fdbus.FDB_QOS_TRY_SECURE_RELIABLE);
     }
 
     /*
@@ -276,7 +312,7 @@ public class FdbusClient
         return fdb_log_enabled(mNativeHandle, msg_type);
     }
 
-    public boolean publish(int event, String topic, Object msg, boolean always_update)
+    public boolean publish(int event, String topic, Object msg, boolean always_update, int qos)
     {
         FdbusMsgBuilder builder = Fdbus.encodeMessage(msg, logEnabled(Fdbus.FDB_MT_REQUEST));
         if (builder == null)
@@ -288,37 +324,53 @@ public class FdbusClient
                            topic,
                            builder.toBuffer(),
                            builder.toString(),
-                           always_update);
+                           always_update,
+                           qos);
     }
 
-    public boolean getAsync(int event, String topic, Object user_data, int timeout)
+    public boolean publish(int event, String topic, Object msg)
     {
-        return fdb_get_event_async(mNativeHandle, event, topic, user_data, timeout);
+        return publish(event, topic, msg, false, Fdbus.FDB_QOS_TRY_SECURE_RELIABLE);
     }
 
-    public FdbusMessage getSync(int event, String topic, int timeout)
+    public boolean getAsync(int event, String topic, Object user_data, int timeout, int qos)
     {
-        return fdb_get_event_sync(mNativeHandle, event, topic, timeout);
+        return fdb_get_event_async(mNativeHandle, event, topic, user_data, timeout, qos);
     }
 
-    private void callbackOnline(int sid)
+    public boolean getAsync(int event, String topic, Object user_data)
+    {
+        return getAsync(event, topic, user_data, 0, Fdbus.FDB_QOS_TRY_SECURE_RELIABLE);
+    }
+
+    public FdbusMessage getSync(int event, String topic, int timeout, int qos)
+    {
+        return fdb_get_event_sync(mNativeHandle, event, topic, timeout, qos);
+    }
+
+    public FdbusMessage getSync(int event, String topic)
+    {
+        return getSync(event, topic, 0, Fdbus.FDB_QOS_TRY_SECURE_RELIABLE);
+    }
+
+    private void callbackOnline(int sid, int qos)
     {
         if (mFdbusListener != null)
         {
             try {
-                mFdbusListener.onOnline(sid);
+                mFdbusListener.onOnline(sid, qos);
             } catch (Exception e) {
                 System.out.println(e);
             }
         }
     }
     
-    private void callbackOffline(int sid)
+    private void callbackOffline(int sid, int qos)
     {
         if (mFdbusListener != null)
         {
             try {
-                mFdbusListener.onOffline(sid);
+                mFdbusListener.onOffline(sid, qos);
             } catch (Exception e) {
                 System.out.println(e);
             }

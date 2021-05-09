@@ -149,10 +149,12 @@ public class AFComponentServer
                     }));
             FdbusServer server = component.offerService(arg, message_list,
                 new FdbusAppListener.Connection(){
-                    public void onConnectionStatus(int sid, boolean is_online, boolean first_or_last)
+                    public void onConnectionStatus(int sid, boolean is_online, boolean first_or_last, int qos)
                     {
-                        System.out.println(arg + "onConnectionStatus - session: " + sid + ", is_online: " + is_online
-                                            + ", first_or_last: " + first_or_last);
+                        System.out.println(arg + "onConnectionStatus - session: " + sid +
+                                           ", is_online: " + is_online +
+                                           ", first_or_last: " + first_or_last +
+                                           ", qos: " + qos);
                     }
                 });
             comp_server.mServerList.add(server);

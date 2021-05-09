@@ -24,10 +24,10 @@ extern "C"
 #endif
 
 struct fdb_server_tag;
-typedef void (*fdb_server_online_fn_t)(struct fdb_server_tag *self,
-                                       FdbSessionId_t sid, fdb_bool_t is_first);
-typedef void (*fdb_server_offline_fn_t)(struct fdb_server_tag *self,
-                                        FdbSessionId_t sid, fdb_bool_t is_last);
+typedef void (*fdb_server_online_fn_t)(struct fdb_server_tag *self, FdbSessionId_t sid,
+                                        fdb_bool_t is_first, enum EFdbQOS qos);
+typedef void (*fdb_server_offline_fn_t)(struct fdb_server_tag *self, FdbSessionId_t sid,
+                                        fdb_bool_t is_last, enum EFdbQOS qos);
 typedef void (*fdb_server_invoke_fn_t)(struct fdb_server_tag *self,
                                        fdb_message_t *req_msg,
                                        void *reply_handle);

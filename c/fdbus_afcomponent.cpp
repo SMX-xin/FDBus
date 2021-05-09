@@ -99,7 +99,7 @@ fdb_client_t *fdb_afcomponent_query_service(void *component_handle,
         client = component->queryService(bus_name, evt_tbl, [connection_fn, client_user_data]
             (CFdbBaseObject *obj, const CFdbOnlineInfo &info, bool is_online)
             {
-                connection_fn(info.mSid, is_online, info.mFirstOrLast, client_user_data);
+                connection_fn(info.mSid, is_online, info.mFirstOrLast, client_user_data, info.mQOS);
             });
     }
     else
@@ -157,7 +157,7 @@ fdb_server_t *fdb_afcomponent_offer_service(void *component_handle,
         server = component->offerService(bus_name, msg_tbl, [connection_fn, server_user_data]
             (CFdbBaseObject *obj, const CFdbOnlineInfo &info, bool is_online)
             {
-                connection_fn(info.mSid, is_online, info.mFirstOrLast, server_user_data);
+                connection_fn(info.mSid, is_online, info.mFirstOrLast, server_user_data, info.mQOS);
             });
     }
     else

@@ -78,7 +78,8 @@ void CJniServer::onOnline(const CFdbOnlineInfo &info)
     JNIEnv *env = CGlobalParam::obtainJniEnv();
     if (env)
     {
-        env->CallVoidMethod(mJavaServer, CFdbusServerParam::mOnOnline, info.mSid, info.mFirstOrLast);
+        env->CallVoidMethod(mJavaServer, CFdbusServerParam::mOnOnline, info.mSid,
+                            info.mFirstOrLast, (jint)info.mQOS);
     }
     CGlobalParam::releaseJniEnv(env);
 }
@@ -93,7 +94,8 @@ void CJniServer::onOffline(const CFdbOnlineInfo &info)
     JNIEnv *env = CGlobalParam::obtainJniEnv();
     if (env)
     {
-        env->CallVoidMethod(mJavaServer, CFdbusServerParam::mOnOffline, info.mSid, info.mFirstOrLast);
+        env->CallVoidMethod(mJavaServer, CFdbusServerParam::mOnOffline, info.mSid,
+                            info.mFirstOrLast, (jint)info.mQOS);
     }
     CGlobalParam::releaseJniEnv(env);
 }
@@ -270,10 +272,15 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusServer_fdb_1broadcast
                            jint msg_code,
                            jstring filter,
                            jbyteArray pb_data,
-                           jstring log_data)
+                           jstring log_data,
+                           jint qos)
 {
     auto server = (CJniServer *)handle;
     if (!server)
+    {
+        return false;
+    }
+    if (qos >= (jint)FDB_QOS_INVALID)
     {
         return false;
     }
@@ -298,7 +305,7 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusServer_fdb_1broadcast
         len_arr = env->GetArrayLength(pb_data);
     }
 
-    bool ret = server->broadcast(msg_code, c_array, len_arr, c_filter, FDB_QOS_RELIABLE, c_log_data);
+    bool ret = server->broadcast(msg_code, c_array, len_arr, c_filter, (EFdbQOS)qos, c_log_data);
 
     if (c_log_data)
     {
@@ -426,7 +433,7 @@ static const JNINativeMethod gFdbusServerMethods[] = {
              (char *)"(J)Z",
              (void*) Java_ipc_fdbus_FdbusServer_fdb_1unbind},
     {(char *)"fdb_broadcast",
-             (char *)"(JILjava/lang/String;[BLjava/lang/String;)Z",
+             (char *)"(JILjava/lang/String;[BLjava/lang/String;I)Z",
              (void*) Java_ipc_fdbus_FdbusServer_fdb_1broadcast},
     {(char *)"fdb_endpoint_name",
              (char *)"(J)Ljava/lang/String;",

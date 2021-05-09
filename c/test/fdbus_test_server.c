@@ -20,14 +20,14 @@
 #include <common_base/fdbus_clib.h>
 #include "fdbus_test_msg_ids.h"
 
-static void on_online(fdb_server_t *self, FdbSessionId_t sid, fdb_bool_t is_first)
+static void on_online(fdb_server_t *self, FdbSessionId_t sid, fdb_bool_t is_first, enum EFdbQOS qos)
 {
-    FDB_LOG_D("on online: %d, first: %s\n", sid, is_first ? "true" : "false");
+    FDB_LOG_D("on online: %d, first: %s, qos: %d\n", sid, is_first ? "true" : "false", qos);
 }
 
-static void on_offline(fdb_server_t *self, FdbSessionId_t sid, fdb_bool_t is_last)
+static void on_offline(fdb_server_t *self, FdbSessionId_t sid, fdb_bool_t is_last, enum EFdbQOS qos)
 {
-    FDB_LOG_D("on offline: %d, last: %s\n", sid, is_last ? "true" : "false");
+    FDB_LOG_D("on offline: %d, last: %s, qos: %d\n", sid, is_last ? "true" : "false", qos);
 }
 
 static void on_invoke(struct fdb_server_tag *self, fdb_message_t *msg, void *reply_handle)

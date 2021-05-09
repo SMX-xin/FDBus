@@ -20,7 +20,7 @@ public interface FdbusAppListener
 {
     public interface Connection
     {
-        public void onConnectionStatus(int sid, boolean is_online, boolean is_first);
+        public void onConnectionStatus(int sid, boolean is_online, boolean is_first, int qos);
     }
     public interface Action
     {
