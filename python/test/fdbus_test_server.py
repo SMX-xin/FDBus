@@ -38,11 +38,9 @@ class MyTestServer(fdbus.FdbusServer):
         
     def onOnline(self, sid, is_first, qos):
         print('MyTestServer: onOnline, sid: ', sid, ', first: ', is_first, ', qos: ', qos)
-        super(MyTestServer, self).onOnline(sid, is_first)
 
     def onOffline(self, sid, is_last, qos):
         print('MyTestServer: onOffline, sid: ', sid, ', last: ', is_last, ', qos: ', qos)
-        super(MyTestServer, self).onOffline(sid, is_last)
 
     def onInvoke(self, sid, msg_code, msg_data, reply_handle):
         if msg_code == ex.REQ_METADATA:

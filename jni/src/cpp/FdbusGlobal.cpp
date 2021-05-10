@@ -236,7 +236,7 @@ void CGlobalParam::callAction(jobject callback, CBaseJob::Ptr &msg_ref, ECallbak
                               msg->session(),
                               msg->code(),
                               createRawPayloadBuffer(env, msg),
-                              msg_handle);
+                              (int64_t)msg_handle);
         if (!jmsg)
         {
             delete msg_handle;

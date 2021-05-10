@@ -119,7 +119,7 @@ void CJniServer::onInvoke(CBaseJob::Ptr &msg_ref)
                                 msg->session(),
                                 msg->code(),
                                 CGlobalParam::createRawPayloadBuffer(env, msg),
-                                msg_handle
+                                (int64_t)msg_handle
                                 );
         }
     }
@@ -193,7 +193,7 @@ void CJniServer::onSubscribe(CBaseJob::Ptr &msg_ref)
         env->CallVoidMethod(mJavaServer,
                             CFdbusServerParam::mOnSubscribe,
                             msg->session(),
-                            msg_handle,
+                            (int64_t)msg_handle,
                             obj_arr_list
                             );
     }

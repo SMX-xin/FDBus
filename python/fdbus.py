@@ -547,7 +547,7 @@ class FdbusClient(object):
         fdb_clib.fdb_client_subscribe.argtypes = [ctypes.c_void_p,
                                                   ctypes.POINTER(SubscribeItem),
                                                   ctypes.c_int,
-                                                  ctypes.c_int,]
+                                                  ctypes.c_int]
         fdb_clib.fdb_client_subscribe(self.native, subscribe_items, len(subscribe_items), qos)
         
     """
@@ -835,7 +835,12 @@ class FdbusServer(object):
     @topic(str) - topic of the event
     @log_data(str) - extra information that will be printed in logsvc
     """
-    def broadcast(self, event_code, event_data = None, topic = None, log_data = None):
+    def broadcast(self,
+                  event_code,
+                  event_data = None,
+                  topic = None,
+                  qos = FDB_QOS_TRY_SECURE_RELIABLE,
+                  log_data = None):
         global fdb_clib
         if event_data is None:
             data_size = 0
@@ -852,6 +857,7 @@ class FdbusServer(object):
                                        castToChar(topic),
                                        event_data,
                                        data_size,
+                                       qos,
                                        log_data)
 
     def enable_event_cache(self, enable):
