@@ -267,12 +267,9 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
                                 udp_success = true;
                             }
                         }
-                        LOG_I("CIntraNameProxy: Server: %s, address %s is connected.\n",
-                                svc_name, it->tcp_ipc_url().c_str());
                     }
                     else
                     {
-                        LOG_E("CIntraNameProxy: Fail to connect to %s!\n", it->tcp_ipc_url().c_str());
                         tcp_failure = true;
                     }
                 }

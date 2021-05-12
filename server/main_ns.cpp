@@ -27,7 +27,6 @@ int main(int argc, char **argv)
     char *interface_ips = 0;
     char *interface_names = 0;
     int32_t help = 0;
-    int32_t ret = 0;
     char *watchdog_params = 0;
     const struct fdb_option core_options[] = {
         { FDB_OPTION_STRING, "url", 'u', &tcp_addr },
@@ -91,19 +90,9 @@ int main(int argc, char **argv)
     if (!ns->online(tcp_addr, host_name, interface_ips_array, num_interface_ips,
                     interface_names_array, num_interface_names))
     {
-        ret = -1;
-        goto _quit;
+        return -1;
     }
 
     FDB_CONTEXT->start(FDB_WORKER_EXE_IN_PLACE);
-_quit:
-    if (tcp_addr)
-    {
-        free(tcp_addr);
-    }
-    if (host_name)
-    {
-        free(host_name);
-    }
-    return ret;
+    return 0;
 }

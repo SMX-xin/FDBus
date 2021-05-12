@@ -370,9 +370,9 @@ void CHostProxy::onHostOnlineNotify(CBaseJob::Ptr &msg_ref)
             continue;
         }
 
-        if (!host_ip.empty() && (ns_ip == host_ip))
-        {
-            // don't connect to self.
+        if ((ns_ip == host_ip) || (addr.host_name() == mHostName) ||
+                (ns_ip == FDB_LOCAL_HOST) || (ns_ip == FDB_IP_ALL_INTERFACE))
+        {   // don't connect to self.
             continue;
         }
 
