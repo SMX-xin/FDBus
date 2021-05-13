@@ -33,6 +33,8 @@
 
 #define FDB_BASE_WORKER_FLAG_SHIFT    1
 
+#define FDB_WAIT_SELF_READY           2
+
 class CBaseThread
 {
 public:

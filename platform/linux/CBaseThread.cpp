@@ -167,6 +167,13 @@ void *CBaseThread::threadFunc(void *d)
 {
     CBaseThread *self = static_cast<CBaseThread *>(d);
 
+    while (!self->isSelf())
+    {   // Thread might be started before mThread is updated at start().
+	// In this case isSelf() might return with false even in self
+	// thread. Wait until isSelf() become valid.
+        sysdep_sleep(FDB_WAIT_SELF_READY);
+    }
+
     self->run();
     return 0;
 }

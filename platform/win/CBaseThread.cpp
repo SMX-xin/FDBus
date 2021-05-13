@@ -159,6 +159,13 @@ unsigned int __stdcall CBaseThread::threadFunc
 {
     CBaseThread *self = static_cast<CBaseThread *>(d);
 
+    while (!self->isSelf())
+    {   // Thread might be started before mThreadId is updated at start().
+	// In this case isSelf() might return with false even in self
+	// thread. Wait until isSelf() become valid.
+        sysdep_sleep(FDB_WAIT_SELF_READY);
+    }
+
     self->run();
     self->mThreadId = self->mInvalidTid;
     return 0;
