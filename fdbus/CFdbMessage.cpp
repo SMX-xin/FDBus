@@ -257,7 +257,6 @@ void CFdbMessage::setToken(CFdbBaseObject *obj)
 
 void CFdbMessage::run(CBaseWorker *worker, Ptr &ref)
 {
-    auto post_func = mCallable.mPostFunc;
     if (mCallable.mFunc)
     {
         try // catch exception to avoid missing post processing
@@ -268,11 +267,11 @@ void CFdbMessage::run(CBaseWorker *worker, Ptr &ref)
         {
         }
     }
-    if (post_func)
+    if (mCallable.mPostFunc)
     {
         try
         {
-            post_func(ref);
+            mCallable.mPostFunc(ref);
         }
         catch (...)
         {

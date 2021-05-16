@@ -41,7 +41,7 @@ Dependence
 
 Download
 ===========
-https://github.com/jeremyczhen/fdbus.git
+https://gitee.com/jeremyczhen/fdbus.git
 
 Documentation & Blog
 =====================
@@ -50,7 +50,7 @@ https://blog.csdn.net/jeremy_cz/article/details/89060291
 How to build
 ================
 It is recommended to build with buildCentral.
-For more details please find help for `FDK <https://github.com/jeremyczhen/manifest>`_
+For more details please find help for `FDK <https://gitee.com/jeremyczhen/manifest>`_
 
 cmake options
 =============
