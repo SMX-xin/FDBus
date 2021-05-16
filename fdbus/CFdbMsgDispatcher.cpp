@@ -39,11 +39,30 @@ bool CFdbMsgDispatcher::processMessage(CBaseJob::Ptr &msg_ref, CFdbBaseObject *o
 {
     CFdbMessage *msg = castToMessage<CFdbMessage *>(msg_ref);
     tRegistryTbl::iterator it = mRegistryTbl.find(msg->code());
-    if (it == mRegistryTbl.end())
+    if ((it == mRegistryTbl.end()) || !it->second.mCallback)
     {
         return false;
     }
-    fdbMigrateCallback(msg_ref, msg, it->second.mCallback, it->second.mWorker, obj);
+    auto worker = it->second.mWorker;
+    if (!worker || worker->isSelf())
+    {
+        try // catch exception to avoid missing post processing
+        {
+            it->second.mCallback(msg_ref, obj);
+        }
+        catch (...)
+        {
+            LOG_E("CFdbMsgDispatcher: except is caught at processMessage!\n");
+        }
+    }
+    else
+    {
+        CFdbMessage::tCallableFn inner = std::bind(it->second.mCallback, std::placeholders::_1, obj);
+        CFdbMessage::tCallableFn outer = std::bind(&CFdbMessage::callbackWithAutoReply, msg,
+                                                   std::placeholders::_1, inner);
+        msg->setCallable(outer);
+        worker->sendAsync(msg_ref);
+    }
     return true;
 }
 
@@ -180,6 +199,10 @@ bool CFdbEventDispatcher::CEvtHandleTbl::add(FdbMsgCode_t code, tDispatcherCallb
 void fdbMigrateCallback(CBaseJob::Ptr &msg_ref, CFdbMessage *msg, tDispatcherCallbackFn &fn,
                                CBaseWorker *worker, CFdbBaseObject *obj)
 {
+    if (!fn)
+    {
+        return;
+    }
     if (!worker || worker->isSelf())
     {
         if (fn)
@@ -190,14 +213,8 @@ void fdbMigrateCallback(CBaseJob::Ptr &msg_ref, CFdbMessage *msg, tDispatcherCal
             }
             catch (...)
             {
+                LOG_E("fdbMigrateCallback: except is caught!\n");
             }
-        }
-        try // catch exception to avoid missing post processing
-        {
-            msg->callPostProcessing(msg_ref);
-        }
-        catch (...)
-        {
         }
     }
     else

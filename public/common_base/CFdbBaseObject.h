@@ -103,6 +103,7 @@ public:
 #define FDB_OBJ_ENABLE_WATCHDOG         (1 << 5)
 #define FDB_OBJ_AUTO_REMOVE             (1 << 6)
 #define FDB_OBJ_ONLINE_SEPARATE_CHANNEL (1 << 7)
+#define FDB_OBJ_IS_APP_FRAMEWORK        (1 << 8)
 
     typedef uint32_t tRegEntryId;
     typedef std::function<void(CFdbBaseObject *obj, const CFdbOnlineInfo &info, bool is_online)> tConnCallbackFn;
@@ -823,6 +824,22 @@ public:
     bool onlineSeparateChannel() const
     {
         return !!(mFlag & FDB_OBJ_ONLINE_SEPARATE_CHANNEL);
+    }
+
+    void enableAppFramework(bool enable)
+    {
+        if (enable)
+        {
+            mFlag |= FDB_OBJ_IS_APP_FRAMEWORK;
+        }
+        else
+        {
+            mFlag &= ~FDB_OBJ_IS_APP_FRAMEWORK;
+        }
+    }
+    bool appFrameworkEnabled() const
+    {
+        return !!(mFlag & FDB_OBJ_IS_APP_FRAMEWORK);
     }
 
     void initEventCache(FdbMsgCode_t event

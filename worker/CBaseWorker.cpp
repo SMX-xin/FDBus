@@ -39,6 +39,11 @@ CBaseJob::~CBaseJob()
 
 void CBaseJob::terminate(Ptr &ref)
 {
+    if (!ref)
+    {
+        return;
+    }
+
     if (mSyncReq)
     {
         mSyncLock.lock();
@@ -461,7 +466,7 @@ CBaseWorker::CJobQueue::CJobQueue(uint32_t max_size)
 {
 }
 
-bool CBaseWorker::CJobQueue::enqueue(CBaseJob::Ptr &job)
+bool CBaseWorker::CJobQueue::enqueue(CBaseJob::Ptr &job, bool swap)
 {
     bool ret = false;
     
@@ -470,7 +475,18 @@ bool CBaseWorker::CJobQueue::enqueue(CBaseJob::Ptr &job)
         mEventLoop->lock();
         if (!mMaxSize || (mJobQueue.size() < mMaxSize))
         {
-            mJobQueue.push_back(job);
+            if (swap)
+            {   // thereby once out of the scope, reference count
+                // of the job keep 1, but the contents in 'job' is
+                // no longer available
+                CBaseJob::Ptr j;
+                job.swap(j);
+                mJobQueue.push_back(j);
+            }
+            else
+            {
+                mJobQueue.push_back(job);
+            }
             ret = true;
         }
         mEventLoop->unlock();
@@ -692,7 +708,7 @@ void CBaseWorker::processJobQueue()
     processUrgentJobs();
 }
 
-bool CBaseWorker::send(CBaseJob::Ptr &job, bool urgent)
+bool CBaseWorker::send(CBaseJob::Ptr &job, bool urgent, bool swap)
 {
     bool ret;
     
@@ -703,11 +719,11 @@ bool CBaseWorker::send(CBaseJob::Ptr &job, bool urgent)
 
     if (urgent)
     {
-        ret = mUrgentJobQueue.enqueue(job);
+        ret = mUrgentJobQueue.enqueue(job, swap);
     }
     else
     {
-        ret = mNormalJobQueue.enqueue(job);
+        ret = mNormalJobQueue.enqueue(job, swap);
     }
 
     return ret;
@@ -728,6 +744,23 @@ bool CBaseWorker::sendAsyncEndeavor(CBaseJob::Ptr &job, bool urgent)
         return true;
     }
     return sendAsync(job, urgent);
+}
+
+bool CBaseWorker::sendAsyncSwap(CBaseJob::Ptr &job, bool urgent)
+{
+    return send(job, urgent, true);
+}
+
+bool CBaseWorker::sendAsyncSwapEndeavor(CBaseJob::Ptr &job, bool urgent)
+{
+    if (isSelf())
+    {
+        // This is a shortcut and break the queue order. DO NOT invoke synchronously
+        // in the same worker the job is intended to run!!!
+        job->run(this, job);
+        return true;
+    }
+    return send(job, urgent, true);
 }
 
 bool CBaseWorker::sendAsync(CBaseJob *job, bool urgent)

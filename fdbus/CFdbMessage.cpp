@@ -267,16 +267,6 @@ void CFdbMessage::run(CBaseWorker *worker, Ptr &ref)
         {
         }
     }
-    if (mCallable.mPostFunc)
-    {
-        try
-        {
-            mCallable.mPostFunc(ref);
-        }
-        catch (...)
-        {
-        }
-    }
 }
 
 void CFdbMessage::dispatchMsg(Ptr &ref)
@@ -1298,5 +1288,23 @@ bool CFdbMessage::kickDog(CBaseJob::Ptr &msg_ref, CBaseWorker *worker, tCallable
     msg->setCallable(fn);
     // watchdog message is urgent!
     return worker->sendAsync(msg_ref, true);
+}
+
+void CFdbMessage::callbackWithAutoReply(CBaseJob::Ptr &msg_ref, tCallableFn &func)
+{
+    if (func)
+    {
+        try // catch exception to avoid missing post processing
+        {
+            if (msg_ref)
+            {
+                func(msg_ref);
+            }
+        }
+        catch (...)
+        {
+        }
+    }
+    autoReply(msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
 }
 

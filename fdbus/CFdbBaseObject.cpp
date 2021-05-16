@@ -387,7 +387,7 @@ void CFdbBaseObject::migrateToWorker(CBaseJob::Ptr &msg_ref, tRemoteCallback cal
         {
             auto msg = castToMessage<CBaseMessage *>(msg_ref);
             msg->setCallable(std::bind(callback, this, _1));
-            if (!worker->sendAsync(msg_ref))
+            if (!worker->sendAsyncSwap(msg_ref))
             {
             }
         }
@@ -400,6 +400,7 @@ void CFdbBaseObject::migrateToWorker(CBaseJob::Ptr &msg_ref, tRemoteCallback cal
         }
         catch (...)
         {
+            LOG_E("CFdbBaseObject: except is caught at migrateToWorker for service %s!\n", mName.c_str());
         }
     }
 }
@@ -453,6 +454,7 @@ void CFdbBaseObject::callSubscribe(CBaseJob::Ptr &msg_ref)
     }
     catch (...)
     {
+        LOG_E("CFdbBaseObject: except is caught at callSubscribe for service %s!\n", mName.c_str());
     }
     CFdbMessage::autoReply(msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK,
                             "Automatically reply to subscribe request.");
@@ -471,6 +473,7 @@ void CFdbBaseObject::callInvoke(CBaseJob::Ptr &msg_ref)
     }
     catch (...)
     {
+        LOG_E("CFdbBaseObject: except is caught at callInvoke for service %s!\n", mName.c_str());
     }
     CFdbMessage::autoReply(msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
 }
@@ -490,6 +493,7 @@ void CFdbBaseObject::callOnline(const CFdbOnlineInfo &info, bool online)
     }
     catch (...)
     {
+        LOG_E("CFdbBaseObject: except is caught at callOnline for service %s!\n", mName.c_str());
     }
 }
 
@@ -646,6 +650,7 @@ void CFdbBaseObject::doSubscribe(CBaseJob::Ptr &msg_ref)
         }
         catch (...)
         {
+            LOG_E("CFdbBaseObject: except is caught at doSubscribe for service %s!\n", mName.c_str());
         }
 
         CFdbMessage::autoReply(msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to subscribe request.");
@@ -657,7 +662,14 @@ void CFdbBaseObject::doSubscribe(CBaseJob::Ptr &msg_ref)
 
 void CFdbBaseObject::doBroadcast(CBaseJob::Ptr &msg_ref)
 {
-    migrateToWorker(msg_ref, &CFdbBaseObject::callBroadcast);
+    if (mFlag & FDB_OBJ_IS_APP_FRAMEWORK)
+    {
+        callBroadcast(msg_ref);
+    }
+    else
+    {
+        migrateToWorker(msg_ref, &CFdbBaseObject::callBroadcast);
+    }
 }
 
 void CFdbBaseObject::doGetEvent(CBaseJob::Ptr &msg_ref)
@@ -684,7 +696,14 @@ void CFdbBaseObject::doGetEvent(CBaseJob::Ptr &msg_ref)
 
 void CFdbBaseObject::doInvoke(CBaseJob::Ptr &msg_ref)
 {
-    migrateToWorker(msg_ref, &CFdbBaseObject::callInvoke);
+    if (mFlag & FDB_OBJ_IS_APP_FRAMEWORK)
+    {
+        callInvoke(msg_ref);
+    }
+    else
+    {
+        migrateToWorker(msg_ref, &CFdbBaseObject::callInvoke);
+    }
 }
 
 void CFdbBaseObject::doReply(CBaseJob::Ptr &msg_ref)
@@ -712,6 +731,7 @@ void CFdbBaseObject::doPublish(CBaseJob::Ptr &msg_ref)
         }
         catch (...)
         {
+            LOG_E("CFdbBaseObject: except is caught at doPublish for service %s!\n", mName.c_str());
         }
     }
     // check if auto-reply is required
@@ -1611,6 +1631,7 @@ void CFdbBaseObject::migrateToWorker(const CFdbOnlineInfo &info, bool online,
         }
         catch (...)
         {
+            LOG_E("CFdbBaseObject: except is caught at migrateToWorker for service %s!\n", mName.c_str());
         }
     }
     else
@@ -1772,13 +1793,6 @@ void CFdbBaseObject::onOffline(const CFdbOnlineInfo &info)
 
 void CFdbBaseObject::onInvoke(CBaseJob::Ptr &msg_ref)
 {
-    auto *msg = castToMessage<CBaseMessage *>(msg_ref);
-    msg->setPostProcessing([](CBaseJob::Ptr &msg_ref)
-        {
-            auto *msg = castToMessage<CBaseMessage *>(msg_ref);
-            msg->setPostProcessing(0);
-            msg->doAutoReply(msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
-        });
     mMsgDispather.processMessage(msg_ref, this);
 }
 

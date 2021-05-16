@@ -90,6 +90,19 @@ public:
     bool sendAsyncEndeavor(CBaseJob::Ptr &job, bool urgent = false);
 
     /*
+     * send job to worker asynchronously; the job will be destroyed by the
+     * worker automatically. The 'job' will be cleared and reference count
+     * will be transferred transferred to job queue.
+     *
+     * @iparam job: the job to sent
+     * @iparam urgent: true - job is inserted at the tail of urgent queue;
+     *                 false - job is inserted at tail of normal queue
+     *         note that urgent queue has higher priority over normal queue
+     * @return true - success; false - fail
+     */
+    bool sendAsyncSwap(CBaseJob::Ptr &job, bool urgent = false);
+    bool sendAsyncSwapEndeavor(CBaseJob::Ptr &job, bool urgent);
+    /*
      * send job to worker synchronously; the caller will be blocked
      * until the runnable is processed by the worker; the job will be deleted
      * by the worker automatically; To prevent this, call
@@ -206,7 +219,7 @@ private:
     {
     public:
         CJobQueue(uint32_t max_size = 0);
-        bool enqueue(CBaseJob::Ptr &job);
+        bool enqueue(CBaseJob::Ptr &job, bool swap = false);
         void dumpJobs(tJobContainer &job_queue);
         void discardJobs();
         void pickupJobs();
@@ -231,7 +244,7 @@ private:
         friend class CBaseWorker;
     };
     
-    bool send(CBaseJob::Ptr &job, bool urgent);
+    bool send(CBaseJob::Ptr &job, bool urgent, bool swap = false);
     void run();
     void processJobQueue();
     void processUrgentJobs(tJobContainer &jobs);

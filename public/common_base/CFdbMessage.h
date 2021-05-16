@@ -226,15 +226,10 @@ public:
     struct Callable
     {
         tCallableFn mFunc;
-        tCallableFn mPostFunc;
     };
     void setCallable(tCallableFn fn)
     {
         mCallable.mFunc = fn;
-    }
-    void setPostProcessing(tCallableFn fn)
-    {
-        mCallable.mPostFunc = fn;
     }
 
     CFdbMessage(FdbMsgCode_t code = FDB_INVALID_ID, EFdbQOS qos = FDB_QOS_DEFAULT);
@@ -555,14 +550,6 @@ public:
     }
     static void autoReply(CBaseJob::Ptr &msg_ref, int32_t error_code, const char *description = 0);
     void doAutoReply(CBaseJob::Ptr &msg_ref, int32_t error_code, const char *description);
-    void callPostProcessing(Ptr &msg_ref)
-    {
-        if (mCallable.mPostFunc)
-        {
-            mCallable.mPostFunc(msg_ref);
-        }
-    }
-
     CFdbBaseContext *context() const
     {
         return mContext;
@@ -766,6 +753,7 @@ private:
     {
         mStringData = sender_name ? "" : sender_name;
     }
+    void callbackWithAutoReply(CBaseJob::Ptr &msg_ref, tCallableFn &func);
 
     EFdbMessageType mType;
     FdbMsgCode_t mCode;
@@ -802,6 +790,7 @@ private:
     friend class CLogClient;
     friend class CEventSubscribeHandle;
     friend class CFdbLogCache;
+    friend class CFdbMsgDispatcher;
 };
 
 typedef CFdbMessage CBaseMessage;
