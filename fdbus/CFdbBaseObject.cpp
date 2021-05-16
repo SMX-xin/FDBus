@@ -1775,7 +1775,9 @@ void CFdbBaseObject::onInvoke(CBaseJob::Ptr &msg_ref)
     auto *msg = castToMessage<CBaseMessage *>(msg_ref);
     msg->setPostProcessing([](CBaseJob::Ptr &msg_ref)
         {
-            CFdbMessage::autoReply(msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
+            auto *msg = castToMessage<CBaseMessage *>(msg_ref);
+            msg->setPostProcessing(0);
+            msg->doAutoReply(msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
         });
     mMsgDispather.processMessage(msg_ref, this);
 }
