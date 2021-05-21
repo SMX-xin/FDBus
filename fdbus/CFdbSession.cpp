@@ -691,3 +691,22 @@ EFdbQOS CFdbSession::qos()
     }
 }
 
+void CFdbSession::scanLifeTime()
+{
+    auto &container = mPendingMsgTable.getContainer();
+    for (auto it = container.begin(); it != container.end();)
+    {
+        auto &msg_ref = it->second;
+        auto the_it = it;
+        ++it;
+        auto msg = castToMessage<CFdbMessage *>(msg_ref);
+        msg->incLifeTime();
+        if (msg->lifeTime() > FDB_MAX_MSG_LIFETIME)
+        {
+            terminateMessage(msg_ref, NFdbBase::FDB_ST_TIMEOUT,
+                             "Message is destroyed since no reply from remote.");
+            mPendingMsgTable.deleteEntry(the_it);
+        }
+    }
+}
+

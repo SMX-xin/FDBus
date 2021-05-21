@@ -50,9 +50,13 @@ public:
     void unlock();
 
 protected:
+    std::mutex mMutex;
     int32_t getMostRecentTime();
     void processTimers();
-    std::mutex mMutex;
+    bool hasRunningTimer() const
+    {
+        return !mTimerWorkingList.empty();
+    }
     
 #define LOOP_DEFAULT_INTERVAL       20
 private:

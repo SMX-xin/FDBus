@@ -23,13 +23,18 @@
 CFdbBaseContext::CFdbBaseContext(const char *worker_name)
     : CBaseWorker(worker_name)
     , mCtxId(FDB_INVALID_ID)
+    , mHoseKeepingTimer(this)
 {
-
 }
 
-bool CFdbBaseContext::start(uint32_t flag)
+bool CFdbBaseContext::start(int32_t flag, int32_t housekeeping_interval)
 {
-    return CBaseWorker::start(FDB_WORKER_ENABLE_FD_LOOP | flag);
+    auto ret = CBaseWorker::start(FDB_WORKER_ENABLE_FD_LOOP | flag);
+    if (ret)
+    {
+        enableHosekeeping(housekeeping_interval);
+    }
+    return ret;
 }
 
 bool CFdbBaseContext::tearup()
@@ -134,5 +139,30 @@ bool CFdbBaseContext::serverAlreadyRegistered(CBaseEndpoint *endpoint)
     }
 
     return false;
+}
+
+void CFdbBaseContext::regularHouseKeeping(CMethodLoopTimer<CFdbBaseContext> *timer)
+{
+    auto &container = mEndpointContainer.getContainer();
+    for (auto it = container.begin(); it != container.end(); ++it)
+    {
+        it->second->regularHouseKeeping();
+    }
+}
+
+void CFdbBaseContext::enableHosekeeping(int32_t housekeeping_interval)
+{
+    if (housekeeping_interval < 0)
+    {
+        mHoseKeepingTimer.disable();
+        return;
+    }
+
+    if (!housekeeping_interval)
+    {
+        housekeeping_interval = FDB_HOUSEKEEPING_INTRVAL;
+    }
+    mHoseKeepingTimer.attach(this);
+    mHoseKeepingTimer.enable(housekeeping_interval);
 }
 

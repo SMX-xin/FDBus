@@ -1084,3 +1084,18 @@ bool CBaseEndpoint::checkOnlineChannel(EFdbSecureType type, const CFdbOnlineInfo
     return allowed;
 }
 
+void CBaseEndpoint::regularHouseKeeping()
+{
+    auto &containers = getContainer();
+    for (auto socket_it = containers.begin(); socket_it != containers.end(); ++socket_it)
+    {
+        auto container = socket_it->second;
+        auto tbl = container->mConnectedSessionTable;
+        for (auto session_it = tbl.begin(); session_it != tbl.end(); ++session_it)
+        {
+            auto session = *session_it;
+            session->scanLifeTime();
+        }
+    }
+}
+

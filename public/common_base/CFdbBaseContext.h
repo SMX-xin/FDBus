@@ -21,6 +21,7 @@
 #include "common_defs.h"
 #include "CEntityContainer.h"
 #include "CBaseWorker.h"
+#include "CMethodLoopTimer.h"
 
 class CBaseEndpoint;
 
@@ -31,7 +32,7 @@ public:
 
     CFdbBaseContext(const char *worker_name = "FDBusContext");
     virtual ~CFdbBaseContext();
-    bool start(uint32_t flag = FDB_WORKER_ENABLE_FD_LOOP);
+    bool start(int32_t flag = 0, int32_t housekeeping_interval = -1);
     bool init(uint32_t flag = FDB_WORKER_DEFAULT);
 
     CBaseEndpoint *getEndpoint(FdbEndpointId_t server_id);
@@ -52,6 +53,8 @@ public:
         mCtxId = id;
     }
 
+    void enableHosekeeping(int32_t housekeeping_interval = 0);
+
 protected:
     FdbContextId_t mCtxId;
     bool tearup();
@@ -59,6 +62,17 @@ protected:
 
 private:
     tEndpointContainer mEndpointContainer;
+    void regularHouseKeeping(CMethodLoopTimer<CFdbBaseContext> *timer);
+    class CHouseKeepingTimer : public CMethodLoopTimer<CFdbBaseContext>
+    {
+    public:
+        CHouseKeepingTimer(CFdbBaseContext *endpoint)
+            : CMethodLoopTimer<CFdbBaseContext>(FDB_HOUSEKEEPING_INTRVAL, true,
+                                            endpoint, &CFdbBaseContext::regularHouseKeeping)
+        {
+        }
+    };
+    CHouseKeepingTimer mHoseKeepingTimer;
 };
 
 #endif

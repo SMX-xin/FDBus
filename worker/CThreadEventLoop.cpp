@@ -65,6 +65,10 @@ void CThreadEventLoop::dispatch()
             else
             {
                 mWorker->processJobQueue(); // mutex will be unlocked
+                if (hasRunningTimer())
+                {
+                    processTimers(); // timer should be processed unlocked
+                }
             }
         }
     }

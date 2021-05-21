@@ -493,6 +493,7 @@ int main(int argc, char **argv)
 
     FDB_CONTEXT->enableLogger(false);
     /* start fdbus context thread */
+    //FDB_CONTEXT->start(0, 1000);
     FDB_CONTEXT->start();
 
     fdb_worker_A = new CBaseWorker();

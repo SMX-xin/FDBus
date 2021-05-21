@@ -293,6 +293,7 @@ public:
     static EFdbSecureType QosToSecureType(EFdbQOS qos);
 
     bool checkOnlineChannel(EFdbSecureType type, const CFdbOnlineInfo &channel_info);
+    void regularHouseKeeping();
 
 protected:
     std::string mNsName;

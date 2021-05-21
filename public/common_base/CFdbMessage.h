@@ -21,7 +21,6 @@
 #include <functional>
 #include "common_defs.h"
 #include "CBaseJob.h"
-#include "CBaseLoopTimer.h"
 
 namespace NFdbBase
 {
@@ -562,6 +561,14 @@ public:
     {
         return mStringData;
     }
+    const int32_t lifeTime() const
+    {
+        return mLifeTime;
+    }
+    void incLifeTime()
+    {
+        mLifeTime++;
+    }
 protected:
     virtual bool allocCopyRawBuffer(const void *src, int32_t payload_size);
     virtual void freeRawBuffer();
@@ -776,6 +783,7 @@ private:
     Callable mCallable;
     EFdbQOS mQOS;
     CFdbBaseContext *mContext;
+    int32_t mLifeTime;
 
     friend class CBaseSession;
     friend class CFdbSession;

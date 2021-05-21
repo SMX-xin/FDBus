@@ -353,6 +353,10 @@ void CFdEventLoop::dispatch()
     else if (ret > 0) // watch ready
     {
         processWatches();
+        if (hasRunningTimer())
+        {
+            processTimers();
+        }
     }
     else
     {

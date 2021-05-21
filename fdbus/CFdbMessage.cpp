@@ -24,6 +24,7 @@
 #include <common_base/CFdbBaseObject.h>
 #include <utils/Log.h>
 #include <utils/CFdbIfMessageHeader.h>
+#include <common_base/CBaseLoopTimer.h>
 
 using namespace std::placeholders;
 
@@ -66,6 +67,7 @@ CFdbMessage::CFdbMessage(FdbMsgCode_t code, EFdbQOS qos)
     , mTimeStamp(0)
     , mQOS(qos)
     , mContext(0)
+    , mLifeTime(0)
 {
 }
 
@@ -78,12 +80,14 @@ CFdbMessage::CFdbMessage(FdbMsgCode_t code, CFdbBaseObject *obj, FdbSessionId_t 
     , mOffset(0)
     , mEpid(FDB_INVALID_ID)
     , mSid(FDB_INVALID_ID)
+    , mOid(FDB_INVALID_ID)
     , mBuffer(0)
     , mFlag(0)
     , mTimer(0)
     , mTimeStamp(0)
     , mQOS(qos)
     , mContext(0)
+    , mLifeTime(0)
 {
     setDestination(obj, dest_sid);
     if (qos == FDB_QOS_BEST_EFFORTS)
@@ -112,6 +116,7 @@ CFdbMessage::CFdbMessage(FdbMsgCode_t code, CFdbMessage *msg, const char *filter
     , mTimeStamp(0)
     , mQOS(msg->mQOS)
     , mContext(msg->mContext)
+    , mLifeTime(0)
 {
     if (filter)
     {
@@ -144,6 +149,7 @@ CFdbMessage::CFdbMessage(NFdbBase::CFdbMessageHeader &head
     , mTimeStamp(0)
     , mQOS(head.qos())
     , mContext(0)
+    , mLifeTime(0)
 {
     if (head.has_broadcast_filter())
     {
@@ -169,12 +175,14 @@ CFdbMessage::CFdbMessage(FdbMsgCode_t code
     , mOffset(0)
     , mEpid(FDB_INVALID_ID)
     , mSid(FDB_INVALID_ID)
+    , mOid(FDB_INVALID_ID)
     , mBuffer(0)
     , mFlag(MSG_FLAG_NOREPLY_EXPECTED)
     , mTimer(0)
     , mTimeStamp(0)
     , mQOS(qos)
     , mContext(0)
+    , mLifeTime(0)
 {
     setDestination(obj, dest_sid);
     if (qos == FDB_QOS_BEST_EFFORTS)
@@ -198,22 +206,24 @@ CFdbMessage::CFdbMessage(FdbMsgCode_t code
 }
 
 CFdbMessage::CFdbMessage(const CFdbMessage *msg)
+    : mType(msg->mType)
+    , mCode(msg->mCode)
+    , mSn(msg->mSn)
+    , mPayloadSize(msg->mPayloadSize)
+    , mHeadSize(mMaxHeadSize)
+    , mOffset(0)
+    , mEpid(msg->mEpid)
+    , mSid(msg->mSid)
+    , mOid(msg->mOid)
+    , mBuffer(0)
+    , mFlag(msg->mFlag)
+    , mTimer(0)
+    , mTimeStamp(0)
+    , mQOS(msg->mQOS)
+    , mContext(msg->mContext)
+    , mLifeTime(0)
+
 {
-    mType = msg->mType;
-    mCode = msg->mCode;
-    mSn = msg->mSn;
-    mPayloadSize = msg->mPayloadSize;
-    mHeadSize = mMaxHeadSize;
-    mOffset = 0;
-    mBuffer = 0;
-    mEpid = msg->mEpid;
-    mSid = msg->mSid;
-    mOid = msg->mOid;
-    mFlag = msg->mFlag;
-    mTimer = 0;
-    mTimeStamp = 0;
-    mQOS = msg->mQOS;
-    mContext = msg->mContext;
     allocCopyRawBuffer(msg->getPayloadBuffer(), mPayloadSize);
 }
 

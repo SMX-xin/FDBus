@@ -201,6 +201,9 @@ enum EFdbQOS
 #define FDB_ADDRESS_BIND_RETRY_NR    3
 #define FDB_ADDRESS_BIND_RETRY_INTERVAL 50
 
+#define FDB_HOUSEKEEPING_INTRVAL    3000
+#define FDB_MAX_MSG_LIFETIME        5
+
 /* For C that doesn't define 'boolean' type */
 #define fdb_false 0
 #define fdb_true (!fdb_false)

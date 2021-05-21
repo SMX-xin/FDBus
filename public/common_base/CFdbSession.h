@@ -85,6 +85,7 @@ public:
     bool connected(const CFdbSocketAddr &addr);
     bool bound(const CFdbSocketAddr &addr);
     EFdbQOS qos();
+    void scanLifeTime();
 protected:
     void onError();
     void onHup();
