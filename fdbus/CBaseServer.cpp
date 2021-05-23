@@ -345,6 +345,8 @@ void CBaseServer::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
                         msg_tcp_rx_statics.mReply = session_tcp_rx_statics.mReply;
                         msg_tcp_rx_statics.mBroadcast = session_tcp_rx_statics.mBroadcast;
                         msg_tcp_rx_statics.mPublish = session_tcp_rx_statics.mPublish;
+
+                        cinfo->qos(session->qos());
                     }
                 }
             }

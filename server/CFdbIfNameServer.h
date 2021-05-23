@@ -778,6 +778,15 @@ public:
     {
         return mTcpRxStatistics;
     }
+    EFdbQOS qos() const
+    {
+        return mQOS;
+    }
+    void qos(EFdbQOS qos)
+    {
+        mQOS = qos;
+    }
+
     void serialize(CFdbSimpleSerializer &serializer) const
     {
         serializer << mPeerName
@@ -788,11 +797,13 @@ public:
                    << mPid
                    << mTcpTxStatistics
                    << mTcpRxStatistics
+                   << (uint8_t)mQOS
                    ;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
         int8_t dog_status;
+        uint8_t qos;
         deserializer >> mPeerName
                      >> mPeerAddress
                      >> mSecurityLevel
@@ -801,8 +812,10 @@ public:
                      >> mPid
                      >> mTcpTxStatistics
                      >> mTcpRxStatistics
+                     >> qos
                      ;
         mDogStatus = (FdbMsgDogStatus)dog_status;
+        mQOS = (EFdbQOS)qos;
     }
 private:
     std::string mPeerName;
@@ -813,6 +826,7 @@ private:
     uint32_t mPid;
     FdbMsgStatisticsData mTcpTxStatistics;
     FdbMsgStatisticsData mTcpRxStatistics;
+    EFdbQOS mQOS;
 };
 
 class FdbMsgClientTable : public IFdbParcelable
