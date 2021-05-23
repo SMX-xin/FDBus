@@ -144,6 +144,16 @@ private:
                                     << ", dog: " << dog_status
                                     << std::endl;
             }
+            printf("    tx request: %-10d; tx reply: %-10d; tx broadcast: %-10d; tx publish: %-10d\n",
+                    client_info.tcp_tx_statistics().mRequest,
+                    client_info.tcp_tx_statistics().mReply,
+                    client_info.tcp_tx_statistics().mBroadcast,
+                    client_info.tcp_tx_statistics().mPublish);
+            printf("    rx request: %-10d; rx reply: %-10d; rx broadcast: %-10d; rx publish: %-10d\n",
+                    client_info.tcp_rx_statistics().mRequest,
+                    client_info.tcp_rx_statistics().mReply,
+                    client_info.tcp_rx_statistics().mBroadcast,
+                    client_info.tcp_rx_statistics().mPublish);
         }
     }
 

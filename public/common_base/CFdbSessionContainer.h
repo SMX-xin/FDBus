@@ -56,6 +56,10 @@ public:
     }
 
     bool bindUDPSocket(const char *ip_address = 0, int32_t udp_port = FDB_INET_PORT_INVALID);
+    CFdbUDPSession *getUDPSession()
+    {
+        return mUDPSession;
+    }
     bool sendUDPMessage(CFdbMessage *msg);
     bool getUDPSocketInfo(CFdbSocketInfo &info);
 

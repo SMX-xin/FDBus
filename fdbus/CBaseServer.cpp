@@ -325,12 +325,26 @@ void CBaseServer::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
                         cinfo->set_security_level(session->securityLevel());
 
                         int32_t peer_udp_port;
-                        session->container()->getUDPDestAddr(peer_udp_port);
+                        container->getUDPDestAddr(peer_udp_port);
                         cinfo->set_udp_port(peer_udp_port);
                         int32_t dog_status = mWatchdog ?
                                     mWatchdog->queryDog(session) : NFdbBase::FDB_DOG_ST_NON_EXIST;
                         cinfo->set_dog_status((NFdbBase::FdbMsgDogStatus)dog_status);
                         cinfo->set_pid(session->pid());
+
+                        auto &session_tcp_tx_statics = session->getStatistics().mTx;
+                        auto &msg_tcp_tx_statics = cinfo->tcp_tx_statistics();
+                        msg_tcp_tx_statics.mRequest = session_tcp_tx_statics.mRequest;
+                        msg_tcp_tx_statics.mReply = session_tcp_tx_statics.mReply;
+                        msg_tcp_tx_statics.mBroadcast = session_tcp_tx_statics.mBroadcast;
+                        msg_tcp_tx_statics.mPublish = session_tcp_tx_statics.mPublish;
+
+                        auto &session_tcp_rx_statics = session->getStatistics().mRx;
+                        auto &msg_tcp_rx_statics = cinfo->tcp_rx_statistics();
+                        msg_tcp_rx_statics.mRequest = session_tcp_rx_statics.mRequest;
+                        msg_tcp_rx_statics.mReply = session_tcp_rx_statics.mReply;
+                        msg_tcp_rx_statics.mBroadcast = session_tcp_rx_statics.mBroadcast;
+                        msg_tcp_rx_statics.mPublish = session_tcp_rx_statics.mPublish;
                     }
                 }
             }

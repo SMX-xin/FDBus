@@ -115,9 +115,9 @@ bool CBaseLoopTimer::enable(int32_t interval)
     }
     else
     {
-        LOG_E("CBaseWorker: Timer is not attached with a worker!\n");
         return false;
     }
+
     return true;
 }
 
@@ -139,9 +139,9 @@ bool CBaseLoopTimer::disable()
     }
     else
     {
-        LOG_E("CBaseWorker: Timer is not attached with a worker!\n");
         return false;
     }
+
     return true;
 }
 
@@ -163,9 +163,9 @@ bool CBaseLoopTimer::enableRepeat(int32_t interval, int32_t init_value)
     }
     else
     {
-        LOG_E("CBaseWorker: Timer is not attached with a worker!\n");
         return false;
     }
+
     return true;
 }
 
@@ -187,9 +187,9 @@ bool CBaseLoopTimer::enableOneShot(int32_t interval)
     }
     else
     {
-        LOG_E("CBaseWorker: Timer is not attached with a worker!\n");
         return false;
     }
+
     return true;
 }
 
@@ -306,9 +306,9 @@ bool CBaseFdWatch::enable()
     }
     else
     {
-        LOG_E("CBaseWorker: Watch is not attached with a worker!\n");
         return false;
     }
+
     return true;
 }
 
@@ -327,9 +327,9 @@ bool CBaseFdWatch::disable()
     }
     else
     {
-        LOG_E("CBaseWorker: Watch is not attached with a worker!\n");
         return false;
     }
+
     return true;
 }
 
@@ -453,9 +453,9 @@ bool CBaseFdWatch::flags(int32_t flgs)
     }
     else
     {
-        LOG_E("CBaseWorker: Watch is not attached with a worker!\n");
         return false;
     }
+
     return true;
 }
 

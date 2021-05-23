@@ -288,7 +288,18 @@ public:
     {
         return mKeepAliveRetries;
     }
-    bool createSSL(const char *public_key, const char *private_key, const char *root_ca = 0);
+    bool createSSL(const char *public_key,
+                   const char *private_key,
+                   const char *root_ca,
+                   uint32_t verify_type);
+    bool createSSL(const char *public_key,
+                   const char *private_key,
+                   const char *root_ca);
+    bool createSSL(const char *public_key,
+                   const char *private_key);
+    bool createSSL(const char *root_ca,
+                   uint32_t verify_type);
+    bool createSSL(const char *root_ca);
 
     static EFdbSecureType QosToSecureType(EFdbQOS qos);
 

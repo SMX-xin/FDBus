@@ -369,6 +369,7 @@ private:
             {
                 if (msg->isStatus())
                 {
+                    break;
                     /* Unable to get intended reply from server... Check what happen. */
                     if (msg->isError())
                     {

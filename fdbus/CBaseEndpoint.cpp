@@ -986,7 +986,10 @@ void CBaseEndpoint::deleteSession(CFdbSessionContainer *container)
 }
 
 #ifdef CONFIG_SSL
-bool CBaseEndpoint::createSSL(const char *public_key, const char *private_key, const char *root_ca)
+bool CBaseEndpoint::createSSL(const char *public_key,
+                              const char *private_key,
+                              const char *root_ca,
+                              uint32_t verify_type)
 {
     SSL_CTX *ctx;
     if (role() == FDB_OBJECT_ROLE_CLIENT)
@@ -1003,10 +1006,10 @@ bool CBaseEndpoint::createSSL(const char *public_key, const char *private_key, c
         ERR_print_errors_fp(stdout);
         return false;
     }
-    //SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER|SSL_VERIFY_FAIL_IF_NO_PEER_CERT, NULL);
     if (root_ca)
     {
-        if (SSL_CTX_load_verify_locations(ctx, root_ca, NULL) <= 0)
+        SSL_CTX_set_verify(ctx, verify_type, 0);
+        if (SSL_CTX_load_verify_locations(ctx, root_ca, 0) <= 0)
         {
             ERR_print_errors_fp(stdout);
             SSL_CTX_free(ctx);
@@ -1047,10 +1050,60 @@ bool CBaseEndpoint::createSSL(const char *public_key, const char *private_key, c
     mSSLContext = (void *)ctx;
     return true;
 }
+
+bool CBaseEndpoint::createSSL(const char *public_key,
+                              const char *private_key,
+                              const char *root_ca)
+{
+    return createSSL(public_key, private_key, root_ca, SSL_VERIFY_PEER|SSL_VERIFY_FAIL_IF_NO_PEER_CERT);
+}
+
+bool CBaseEndpoint::createSSL(const char *public_key,
+                              const char *private_key)
+{
+    return createSSL(public_key, private_key, 0, SSL_VERIFY_PEER|SSL_VERIFY_FAIL_IF_NO_PEER_CERT);
+}
+
+bool CBaseEndpoint::createSSL(const char *root_ca,
+                              uint32_t verify_type)
+{
+    return createSSL(0, 0, root_ca, verify_type);
+}
+
+bool CBaseEndpoint::createSSL(const char *root_ca)
+{
+    return createSSL(0, 0, root_ca, SSL_VERIFY_PEER|SSL_VERIFY_FAIL_IF_NO_PEER_CERT);
+}
 #else
-bool CBaseEndpoint::createSSL(const char *public_key, const char *private_key, const char *root_ca)
+bool CBaseEndpoint::createSSL(const char *public_key,
+                              const char *private_key,
+                              const char *root_ca,
+                              uint32_t verify_type)
 {
     return false;
+}
+bool CBaseEndpoint::createSSL(const char *public_key,
+                              const char *private_key,
+                              const char *root_ca)
+{
+    return false;
+}
+
+bool CBaseEndpoint::createSSL(const char *public_key,
+                              const char *private_key)
+{
+    return false;
+}
+
+bool CBaseEndpoint::createSSL(const char *root_ca,
+                              uint32_t verify_type)
+{
+  return false;
+}
+
+bool CBaseEndpoint::createSSL(const char *root_ca)
+{
+  return false;
 }
 #endif
 

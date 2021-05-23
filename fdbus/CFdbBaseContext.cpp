@@ -45,6 +45,7 @@ bool CFdbBaseContext::tearup()
 
 void CFdbBaseContext::teardown()
 {
+    mHoseKeepingTimer.attach(0);
     FDB_CONTEXT->unregisterContext(this);
 }
 

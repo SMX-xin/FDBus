@@ -23,25 +23,6 @@
 class CFdEventLoop;
 class CSysFdWatch
 {
-private:
-    struct COutputDataChunk
-    {
-        uint8_t *mBuffer;
-        int32_t mSize;
-        int32_t mConsumed;
-        uint8_t *mLogBuffer;
-        int32_t mLogSize;
-        COutputDataChunk()
-            : mBuffer(0)
-            , mSize(0)
-            , mConsumed(0)
-            , mLogBuffer(0)
-            , mLogSize(0)
-        {}
-        COutputDataChunk(const uint8_t *msg_buffer, int32_t msg_size, int32_t consumed,
-                         uint8_t *log_buffer, int32_t log_size);
-        ~COutputDataChunk();
-    };
 public:
     /*
      * Create FD watch
@@ -130,7 +111,29 @@ protected:
         ~CInputDataChunk();
         void checkBufferSize();
     };
+
+    struct COutputDataChunk
+    {
+        uint8_t *mBuffer;
+        int32_t mSize;
+        int32_t mConsumed;
+        uint8_t *mLogBuffer;
+        int32_t mLogSize;
+        COutputDataChunk()
+            : mBuffer(0)
+            , mSize(0)
+            , mConsumed(0)
+            , mLogBuffer(0)
+            , mLogSize(0)
+        {}
+        COutputDataChunk(const uint8_t *msg_buffer, int32_t msg_size, int32_t consumed,
+                         uint8_t *log_buffer, int32_t log_size);
+        ~COutputDataChunk();
+    };
+    typedef std::list<COutputDataChunk *> tOutputChunkList;
+
     CInputDataChunk mInputChunk;
+    tOutputChunkList mOutputChunkList;
     /*-----------------------------------------------------------------------------
      * The virtual function should be implemented by subclass
      *---------------------------------------------------------------------------*/
@@ -200,7 +203,6 @@ protected:
     void updateFlags(uint32_t mask, uint32_t value);
 
 private:
-    typedef std::list<COutputDataChunk *> tOutputChunkList;
     void eventloop(CFdEventLoop *loop)
     {
         mEventLoop = loop;
@@ -221,7 +223,6 @@ private:
     bool mEnable;
     bool mFatalError;
     CFdEventLoop *mEventLoop;
-    tOutputChunkList mOutputChunkList;
     int32_t mInputRecursiveDepth;
     
     friend class CFdEventLoop;

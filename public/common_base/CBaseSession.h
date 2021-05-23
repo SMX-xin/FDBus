@@ -28,6 +28,25 @@ class CFdbMessage;
 class CBaseSession : public CBaseFdWatch
 {
 public:
+    struct CStatisticsData
+    {
+        uint32_t mRequest;
+        uint32_t mReply;
+        uint32_t mBroadcast;
+        uint32_t mPublish;
+        CStatisticsData()
+            : mRequest(0)
+            , mReply(0)
+            , mBroadcast(0)
+            , mPublish(0)
+        {
+        }
+    };
+    struct CStatistics
+    {
+        CStatisticsData mTx;
+        CStatisticsData mRx;
+    };
     CBaseSession(CFdbSessionContainer *container, CSocketImp *socket);
     CFdbSessionContainer *container()
     {
@@ -63,12 +82,18 @@ public:
     virtual EFdbQOS qos() {return FDB_QOS_INVALID;}
 
     bool isSecure() const;
+
+    const CStatistics &getStatistics() const
+    {
+        return mStatistics;
+    }
 protected:
     CFdbSessionContainer *mContainer;
     CSocketImp *mSocket;
     uint8_t *mPayloadBuffer;
     CFdbMsgPrefix mMsgPrefix;
     std::string mSenderName;
+    CStatistics mStatistics;
 
     void onInput();
     void onInputReady();
@@ -82,6 +107,8 @@ protected:
     virtual void doBroadcast(NFdbBase::CFdbMessageHeader &head) {}
     virtual void doSubscribeReq(NFdbBase::CFdbMessageHeader &head, bool subscribe) {}
     virtual void doUpdate(NFdbBase::CFdbMessageHeader &head) {}
+
+    void doStatistics(FdbMsgCode_t code, CStatisticsData &stat_data);
 
 private:
     void parsePrefix(const uint8_t *data);

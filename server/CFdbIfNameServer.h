@@ -681,6 +681,37 @@ private:
     CFdbParcelableArray<FdbMsgServiceInfo> mServiceTbl;
 };
 
+class FdbMsgStatisticsData : public IFdbParcelable
+{
+public:
+    FdbMsgStatisticsData()
+        : mRequest(0)
+        , mReply(0)
+        , mBroadcast(0)
+        , mPublish(0)
+    {}
+    void serialize(CFdbSimpleSerializer &serializer) const
+    {
+        serializer << mRequest
+                   << mReply
+                   << mBroadcast
+                   << mPublish
+                   ;
+    }
+    void deserialize(CFdbSimpleDeserializer &deserializer)
+    {
+        deserializer >> mRequest
+                     >> mReply
+                     >> mBroadcast
+                     >> mPublish
+                     ;
+    }
+    uint32_t mRequest;
+    uint32_t mReply;
+    uint32_t mBroadcast;
+    uint32_t mPublish;
+};
+
 enum FdbMsgDogStatus
 {
     FDB_DOG_ST_DIE = -1,
@@ -739,6 +770,14 @@ public:
     {
         mPid = pid;
     }
+    FdbMsgStatisticsData &tcp_tx_statistics()
+    {
+        return mTcpTxStatistics;
+    }
+    FdbMsgStatisticsData &tcp_rx_statistics()
+    {
+        return mTcpRxStatistics;
+    }
     void serialize(CFdbSimpleSerializer &serializer) const
     {
         serializer << mPeerName
@@ -746,7 +785,10 @@ public:
                    << mSecurityLevel
                    << mUDPPort
                    << (int8_t)mDogStatus
-                   << mPid;
+                   << mPid
+                   << mTcpTxStatistics
+                   << mTcpRxStatistics
+                   ;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
@@ -756,7 +798,10 @@ public:
                      >> mSecurityLevel
                      >> mUDPPort
                      >> dog_status
-                     >> mPid;
+                     >> mPid
+                     >> mTcpTxStatistics
+                     >> mTcpRxStatistics
+                     ;
         mDogStatus = (FdbMsgDogStatus)dog_status;
     }
 private:
@@ -766,6 +811,8 @@ private:
     int32_t mUDPPort;
     FdbMsgDogStatus mDogStatus;
     uint32_t mPid;
+    FdbMsgStatisticsData mTcpTxStatistics;
+    FdbMsgStatisticsData mTcpRxStatistics;
 };
 
 class FdbMsgClientTable : public IFdbParcelable

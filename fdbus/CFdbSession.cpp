@@ -130,6 +130,7 @@ bool CFdbSession::sendMessage(CFdbMessage *msg)
         return mContainer->sendUDPMessage(msg);
     }
 
+    doStatistics(msg->type(), mStatistics.mTx);
     if ((msg->qos() == FDB_QOS_SECURE_RELIABLE) && (qos() == FDB_QOS_RELIABLE))
     {   // secure message should not be sent via insecure channel!
         return false;
@@ -693,6 +694,7 @@ EFdbQOS CFdbSession::qos()
 
 void CFdbSession::scanLifeTime()
 {
+    int32_t force_terminated = 0;
     auto &container = mPendingMsgTable.getContainer();
     for (auto it = container.begin(); it != container.end();)
     {
@@ -706,7 +708,19 @@ void CFdbSession::scanLifeTime()
             terminateMessage(msg_ref, NFdbBase::FDB_ST_TIMEOUT,
                              "Message is destroyed since no reply from remote.");
             mPendingMsgTable.deleteEntry(the_it);
+            force_terminated++;
         }
+    }
+    if (force_terminated)
+    {
+        LOG_E("CFdbSession: Reply is cancelled for %s due to no response from server!\n",
+                mContainer->owner()->name().c_str());
+    }
+    auto queued_output_msg = mOutputChunkList.size();
+    if (queued_output_msg > 1000)
+    {
+        LOG_E("CFdbSession: Very high pressure for transmission in %s. Queued size: %u\n",
+                mContainer->owner()->name().c_str(), (uint32_t)queued_output_msg);
     }
 }
 

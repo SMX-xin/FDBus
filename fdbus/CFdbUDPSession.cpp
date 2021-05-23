@@ -46,6 +46,7 @@ bool CFdbUDPSession::sendMessage(CFdbMessage *msg)
     {
         return false;
     }
+    doStatistics(msg->type(), mStatistics.mTx);
     if (mSocket->send(msg->getRawBuffer(), msg->getRawDataSize()))
     {
         if (msg->isLogEnabled())

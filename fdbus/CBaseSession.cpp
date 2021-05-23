@@ -155,6 +155,7 @@ void CBaseSession::processPayload()
         return;
     }
 
+    doStatistics(head.type(), mStatistics.mRx);
     switch (head.type())
     {
         case FDB_MT_REQUEST:
@@ -209,5 +210,29 @@ int32_t CBaseSession::readStream(uint8_t *data, int32_t size)
 bool CBaseSession::isSecure() const
 {
     return mContainer->isSecure();
+}
+
+void CBaseSession::doStatistics(FdbMsgCode_t code, CStatisticsData &stat_data)
+{
+    switch (code)
+    {
+        case FDB_MT_REQUEST:
+        case FDB_MT_STATUS:
+        case FDB_MT_GET_EVENT:
+            stat_data.mRequest++;
+        break;
+        case FDB_MT_REPLY:
+        case FDB_MT_RETURN_EVENT:
+            stat_data.mReply++;
+        break;
+        case FDB_MT_BROADCAST:
+            stat_data.mBroadcast++;
+        break;
+        case FDB_MT_PUBLISH:
+            stat_data.mPublish++;
+        break;
+        default:
+        break;
+    }
 }
 
