@@ -89,6 +89,9 @@ struct CFdbLogParams
     int32_t fdb_max_log_file_size;
     bool fdb_max_log_file_size_configured;
 
+    int32_t fdb_static_content;
+    bool fdb_static_content_configured;
+
     // for logclt
     int32_t fdb_disable_std_output;
 

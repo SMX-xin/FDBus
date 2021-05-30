@@ -201,7 +201,7 @@ bool CTCPTransportSocket::createSSL(void *ctx, bool server)
             }
             retries--;
             status = check_ssl_status(ssl, ret);
-            if ((status == SSL_ST_COMPLETE) || (retries <= 0))
+            if ((status == SSL_ST_COMPLETE) || (status == SSL_ST_ERROR) || (retries <= 0))
             {
                 break;
             }
@@ -336,10 +336,26 @@ CSocketImp *CLinuxClientSocket::connect(const CSocketParams &params)
             }
             else
             {
-                CBaseSocketFactory::buildUrl(conn_info.mSelfAddress.mUrl,
-                                             conn_info.mSelfAddress.mAddr.c_str(),
-                                             conn_info.mSelfAddress.mPort,
-                                             ret->createSSL(params.mSSLContext, false));
+                bool secure = false;
+                if (params.mSSLContext)
+                {
+                    if (!ret->createSSL(params.mSSLContext, false))
+                    {
+                        delete ret;
+                        ret = 0;
+                    }
+                    else
+                    {
+                        secure = true;
+                    }
+                }
+                if (ret)
+                {
+                    CBaseSocketFactory::buildUrl(conn_info.mSelfAddress.mUrl,
+                                                 conn_info.mSelfAddress.mAddr.c_str(),
+                                                 conn_info.mSelfAddress.mPort,
+                                                 secure);
+                }
             }
         }
     }
@@ -423,10 +439,26 @@ CSocketImp *CLinuxServerSocket::accept(const CSocketParams &params)
             }
             else
             {
-                CBaseSocketFactory::buildUrl(conn_info.mSelfAddress.mUrl,
-                                             conn_info.mSelfAddress.mAddr.c_str(),
-                                             conn_info.mSelfAddress.mPort,
-                                             ret->createSSL(params.mSSLContext, true));
+                bool secure = false;
+                if (params.mSSLContext)
+                {
+                    if (!ret->createSSL(params.mSSLContext, true))
+                    {
+                        delete ret;
+                        ret = 0;
+                    }
+                    else
+                    {
+                        secure = true;
+                    }
+                }
+                if (ret)
+                {
+                    CBaseSocketFactory::buildUrl(conn_info.mSelfAddress.mUrl,
+                                                 conn_info.mSelfAddress.mAddr.c_str(),
+                                                 conn_info.mSelfAddress.mPort,
+                                                 secure);
+                }
             }
         }
     }

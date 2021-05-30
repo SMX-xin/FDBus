@@ -42,13 +42,13 @@ protected:
             case NFdbBase::NTF_FDBUS_LOG:
             {
                 CFdbSimpleDeserializer deserializer(msg->getPayloadBuffer(), msg->getPayloadSize());
-                mLogPrinter.outputFdbLog(deserializer, msg, std::cout);
+                mLogPrinter.outputFdbLog(deserializer, msg, std::cout, gFdbLogConfig.fdb_static_content);
             }
             break;
             case NFdbBase::NTF_TRACE_LOG:
             {
                 CFdbSimpleDeserializer deserializer(msg->getPayloadBuffer(), msg->getPayloadSize());
-                mLogPrinter.outputTraceLog(deserializer, msg, std::cout);
+                mLogPrinter.outputTraceLog(deserializer, msg, std::cout, gFdbLogConfig.fdb_static_content);
             }
             break;
             default:

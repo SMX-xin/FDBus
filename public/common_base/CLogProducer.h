@@ -150,6 +150,14 @@ public:
     {
         mReverseBusName = reverse;
     }
+    bool static_content() const
+    {
+        return mStaticContent;
+    }
+    void set_static_content(bool st)
+    {
+        mStaticContent = st;
+    }
 
     void serialize(CFdbSimpleSerializer &serializer) const
     {
@@ -163,7 +171,8 @@ public:
                    << mEndpointWhiteList
                    << mBusnameWhiteList
                    << mReverseEndpointName
-                   << mReverseBusName;
+                   << mReverseBusName
+                   << mStaticContent;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
@@ -177,7 +186,8 @@ public:
                      >> mEndpointWhiteList
                      >> mBusnameWhiteList
                      >> mReverseEndpointName
-                     >> mReverseBusName;
+                     >> mReverseBusName
+                     >> mStaticContent;
     }
 private:
     bool mGlobalEnable;
@@ -191,6 +201,7 @@ private:
     CFdbParcelableArray<std::string> mBusnameWhiteList;
     bool mReverseEndpointName;
     bool mReverseBusName;
+    bool mStaticContent;
 };
 
 class FdbTraceConfig : public IFdbParcelable
@@ -361,8 +372,8 @@ public:
     CLogProducer(int32_t log_cache_size);
     ~CLogProducer();
     void logFDBus(CFdbMessage *msg, const char *receiver_name, CBaseEndpoint *endpoint,
-                    CFdbRawMsgBuilder &builder);
-    void logFDBus(CFdbMessage *msg, const char *receiver_name, CBaseEndpoint *endpoint);
+                  EFdbQOS session_qos, CFdbRawMsgBuilder &builder);
+    void logFDBus(CFdbMessage *msg, const char *receiver_name, CBaseEndpoint *endpoint, EFdbQOS session_qos);
     bool checkLogTraceEnabled(EFdbLogLevel log_level, const char *tag);
     void logTrace(EFdbLogLevel log_level, const char *tag, const char *info);
     static void printTrace(EFdbLogLevel log_level, const char *tag, const char *info);
@@ -384,6 +395,10 @@ public:
     void appendLineEnd(bool append)
     {
         mAppendLineEnd = append;
+    }
+    void staticContent(bool st)
+    {
+        mStaticContent = st;
     }
 protected:
     void onBroadcast(CBaseJob::Ptr &msg_ref);
@@ -423,6 +438,7 @@ private:
     static const char *mBreakMark;
 
     static bool mAppendLineEnd;
+    static bool mStaticContent;
 
     bool checkLogEnabledByMessageType(EFdbMessageType type);
     bool checkHostEnabled(const CFdbParcelableArray<std::string> &host_tbl);

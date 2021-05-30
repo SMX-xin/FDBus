@@ -148,7 +148,7 @@ bool CFdbSession::sendMessage(CFdbMessage *msg)
         if (logger && msg->isLogEnabled())
         {
             CFdbRawMsgBuilder builder;
-            logger->logFDBus(msg, mSenderName.c_str(), mContainer->owner(), builder);
+            logger->logFDBus(msg, mSenderName.c_str(), mContainer->owner(), qos(), builder);
             int32_t log_size = builder.bufferSize();
             uint8_t *log_buffer = 0;
             if (log_size)
@@ -172,7 +172,7 @@ bool CFdbSession::sendMessage(CFdbMessage *msg)
                 auto logger = FDB_CONTEXT->getLogger();
                 if (logger)
                 {
-                    logger->logFDBus(msg, mSenderName.c_str(), mContainer->owner());
+                    logger->logFDBus(msg, mSenderName.c_str(), mContainer->owner(), qos());
                 }
             }
         }

@@ -54,7 +54,7 @@ bool CFdbUDPSession::sendMessage(CFdbMessage *msg)
             auto logger = FDB_CONTEXT->getLogger();
             if (logger)
             {
-                logger->logFDBus(msg, 0, mContainer->owner());
+                logger->logFDBus(msg, 0, mContainer->owner(), qos());
             }
         }
         return true;

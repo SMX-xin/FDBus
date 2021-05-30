@@ -34,6 +34,7 @@
 using namespace std::placeholders;
 
 bool CLogProducer::mAppendLineEnd = false;
+bool CLogProducer::mStaticContent = false;
 
 const char *CLogProducer::mLogHead =
     "+==============================================================================+\n"
@@ -82,7 +83,7 @@ void CLogProducer::sendCheckpoint(const char *check_point)
     CBaseMessage msg(0, this);
     msg.enableLog(true);
     msg.setLogData(check_point);
-    logFDBus(&msg, 0, this);
+    logFDBus(&msg, 0, this, FDB_LOG_QOS);
 }
 
 void CLogProducer::onOnline(const CFdbOnlineInfo &info)
@@ -298,7 +299,7 @@ bool CLogProducer::checkLogEnabled(EFdbMessageType type,
 }
 
 void CLogProducer::logFDBus(CFdbMessage *msg, const char *receiver_name, CBaseEndpoint *endpoint,
-                            CFdbRawMsgBuilder &builder)
+                            EFdbQOS session_qos, CFdbRawMsgBuilder &builder)
 {
     if (!msg->isLogEnabled())
     {
@@ -329,9 +330,11 @@ void CLogProducer::logFDBus(CFdbMessage *msg, const char *receiver_name, CBaseEn
                          << msg->getPayloadSize()
                          << msg->sn()
                          << msg->objectId()
+                         << (int8_t)session_qos
                          ;
 
     uint8_t option = mAppendLineEnd ? FDB_LOG_APPEND_LINE_END : 0;
+    option |= mStaticContent ? FDB_LOG_STATIC_CONTENT : 0;
     if (!msg->mStringData.empty())
     {
         option |= FDB_LOG_IS_STRING;
@@ -350,10 +353,11 @@ void CLogProducer::logFDBus(CFdbMessage *msg, const char *receiver_name, CBaseEn
     }
 }
 
-void CLogProducer::logFDBus(CFdbMessage *msg, const char *receiver_name, CBaseEndpoint *endpoint)
+void CLogProducer::logFDBus(CFdbMessage *msg, const char *receiver_name,
+                            CBaseEndpoint *endpoint, EFdbQOS session_qos)
 {
     CFdbRawMsgBuilder builder;
-    logFDBus(msg, receiver_name, endpoint, builder);
+    logFDBus(msg, receiver_name, endpoint, session_qos, builder);
     sendLog(NFdbBase::REQ_FDBUS_LOG, builder);
 }
 
@@ -390,6 +394,7 @@ void CLogProducer::logTrace(EFdbLogLevel log_level, const char *tag, const char 
     date_buf[63] = '\0';
     std::string date_str = date_buf;
     uint8_t option = mAppendLineEnd ? FDB_LOG_APPEND_LINE_END : 0;
+    option |= mStaticContent ? FDB_LOG_STATIC_CONTENT : 0;
     CFdbRawMsgBuilder builder;
     builder.serializer() << (uint32_t)mPid
                          << tag
@@ -415,6 +420,7 @@ void CLogProducer::printTrace(EFdbLogLevel log_level, const char *tag, const cha
     trace_info.mTimeStamp = date_buf;
     trace_info.mLogLevel = log_level;
     trace_info.mOptions = mAppendLineEnd ? FDB_LOG_APPEND_LINE_END : 0;
+    trace_info.mOptions |= mStaticContent ? FDB_LOG_STATIC_CONTENT : 0;
     trace_info.mData = info ? info : "\n";
     CLogPrinter::outputTraceLog(trace_info, std::cout);
 }
@@ -536,6 +542,15 @@ void fdbLogAppendLineEnd(fdb_bool_t append)
     if (logger)
     {
         logger->appendLineEnd(!!append);
+    }
+}
+
+void fdbLogStaticContent(fdb_bool_t enable)
+{
+    CLogProducer *logger = FDB_CONTEXT->getLogger();
+    if (logger)
+    {
+        logger->staticContent(!!enable);
     }
 }
 

@@ -71,6 +71,7 @@ void fdb_print_configuration()
     std::cout << "debug trace Log:      " << (gFdbLogConfig.fdb_disable_global_trace ? "disabled" : "enabled") << std::endl;
     std::cout << "exclusive endpoints:  " << (gFdbLogConfig.fdb_reverse_endpoint_name ? "true" : "false") << std::endl;
     std::cout << "exclusive bus names:  " << (gFdbLogConfig.fdb_reverse_bus_name ? "true" : "false") << std::endl;
+    std::cout << "static content:       " << (gFdbLogConfig.fdb_static_content ? "true" : "false") << std::endl;
     std::cout << "exclusive tags:       " << (gFdbLogConfig.fdb_reverse_tag ? "true" : "false") << std::endl;
     std::cout << "log cache size:       " << gFdbLogConfig.fdb_cache_size << "kB" << std::endl;
     std::cout << "log file path:        " << gFdbLogConfig.fdb_log_path << std::endl;
@@ -138,6 +139,7 @@ void fdb_fill_logger_config(NFdbBase::FdbMsgLogConfig &config, bool global_enabl
     fdb_populate_white_list_cmd(config.busname_white_list(), gFdbLogConfig.fdb_log_busname_white_list);
     config.set_reverse_endpoint_name(gFdbLogConfig.fdb_reverse_endpoint_name);
     config.set_reverse_bus_name(gFdbLogConfig.fdb_reverse_bus_name);
+    config.set_static_content(gFdbLogConfig.fdb_static_content);
 }
 
 void fdb_fill_trace_config(NFdbBase::FdbTraceConfig &config, bool global_enabled)
@@ -166,6 +168,7 @@ void fdb_dump_logger_config(NFdbBase::FdbMsgLogConfig &config)
     fdb_dump_white_list_cmd(config.busname_white_list(), gFdbLogConfig.fdb_log_busname_white_list);
     gFdbLogConfig.fdb_reverse_endpoint_name = config.reverse_endpoint_name();
     gFdbLogConfig.fdb_reverse_bus_name = config.reverse_bus_name();
+    gFdbLogConfig.fdb_static_content = config.static_content();
 }
 
 void fdb_dump_trace_config(NFdbBase::FdbTraceConfig &config)
@@ -241,6 +244,11 @@ bool fdb_update_logger_config(NFdbBase::FdbMsgLogConfig &config, bool global_ena
     if (gFdbLogConfig.fdb_reverse_bus_name_configured)
     {
         config.set_reverse_bus_name(gFdbLogConfig.fdb_reverse_bus_name);
+        updated = true;
+    }
+    if (gFdbLogConfig.fdb_static_content_configured)
+    {
+        config.set_static_content(gFdbLogConfig.fdb_static_content);
         updated = true;
     }
     return updated;
@@ -398,6 +406,7 @@ bool initLogConfig(int argc, char **argv, bool is_viewer)
     fdb_init_conifg(fdb_cache_size, -1);
     fdb_init_conifg(fdb_reverse_endpoint_name, false);
     fdb_init_conifg(fdb_reverse_bus_name, false);
+    fdb_init_conifg(fdb_static_content, false);
     fdb_init_conifg(fdb_reverse_tag, false);
     fdb_init_conifg(fdb_log_path, "");
     fdb_init_conifg(fdb_max_log_storage_size, -1);
@@ -438,6 +447,7 @@ bool initLogConfig(int argc, char **argv, bool is_viewer)
         { FDB_OPTION_STRING, "reverse_selection", 'r', &reverse_selections },
         { FDB_OPTION_INTEGER, "initial_cache_size", 'g', &gFdbLogConfig.fdb_cache_size },
         { FDB_OPTION_STRING, "log_storage", 'j', &log_storage_param},
+        { FDB_OPTION_BOOLEAN, "static_content", 'a', &gFdbLogConfig.fdb_static_content },
 
         // for logsvc
         { FDB_OPTION_BOOLEAN, "output", 'o', &gFdbLogConfig.fdb_disable_std_output },

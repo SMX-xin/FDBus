@@ -28,6 +28,7 @@ extern "C"
  * fdb_false: do not append line-end; assuming line-end is already appended
  */
 void fdbLogAppendLineEnd(fdb_bool_t append);
+void fdbLogStaticContent(fdb_bool_t enable);
 
 void fdb_print_debug(const char *tag, ...);
 void fdb_print_info(const char *tag, ...);

@@ -639,8 +639,9 @@ protected:
 int main(int argc, char **argv)
 {
     //shared_ptr_test();
-     FDB_CONTEXT->start();
-     main_worker.start();
+    FDB_CONTEXT->start();
+    fdbLogStaticContent(true);
+    main_worker.start();
     mediaplayer_worker.start();
 
      auto worker_ptr = &main_worker;
@@ -648,10 +649,16 @@ int main(int argc, char **argv)
 
     const char *servers = 0;
     const char *clients = 0;
+    const char *public_key = 0;
+    const char *private_key = 0;
+    const char *root_ca = 0;
     int32_t help = 0;
     const struct fdb_option core_options[] = {
         { FDB_OPTION_STRING, "servers", 's', &servers },
         { FDB_OPTION_STRING, "clients", 'c', &clients },
+        { FDB_OPTION_STRING, "public_key", 'p', &public_key },
+        { FDB_OPTION_STRING, "private_key", 'v', &private_key },
+        { FDB_OPTION_STRING, "root_ca", 'r', &root_ca },
         { FDB_OPTION_BOOLEAN, "help", 'h', &help }
     };
     if (help)
@@ -687,7 +694,7 @@ int main(int argc, char **argv)
             server_contexts.push_back(context);
             context->start();
             auto server = new CMyServer<CBaseServer>(server_name.c_str(), worker_ptr, context);
-            //server->createSSL("cacert.pem", "privkey.pem");
+            server->createSSL(public_key, private_key, root_ca);
             servers.push_back(server);
             server->enableUDP(true);
             server->bind(url.c_str());
@@ -706,7 +713,7 @@ int main(int argc, char **argv)
             client_contexts.push_back(context);
             context->start();
             auto client = new CMyClient<CBaseClient>(server_name.c_str(), worker_ptr, context);
-            //client->createSSL(0, 0);
+            client->createSSL(public_key, private_key, root_ca);
             clients.push_back(client);
             client->enableUDP(true);
             client->enableReconnect(true);

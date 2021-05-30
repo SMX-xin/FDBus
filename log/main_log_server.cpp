@@ -54,7 +54,7 @@ protected:
                 {
                     CFdbSimpleDeserializer deserializer(msg->getPayloadBuffer(), msg->getPayloadSize());
                     std::ostringstream ostream;
-                    mLogPrinter.outputFdbLog(deserializer, msg, ostream);
+                    mLogPrinter.outputFdbLog(deserializer, msg, ostream, gFdbLogConfig.fdb_static_content);
 
                     if (!gFdbLogConfig.fdb_disable_std_output)
                     {
@@ -102,7 +102,7 @@ protected:
                 {
                     CFdbSimpleDeserializer deserializer(msg->getPayloadBuffer(), msg->getPayloadSize());
                     std::ostringstream ostream;
-                    mLogPrinter.outputTraceLog(deserializer, msg, ostream);
+                    mLogPrinter.outputTraceLog(deserializer, msg, ostream, gFdbLogConfig.fdb_static_content);
 
                     if (!gFdbLogConfig.fdb_disable_std_output)
                     {

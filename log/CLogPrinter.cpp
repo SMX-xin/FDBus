@@ -28,17 +28,36 @@ CLogPrinter::CLogPrinter()
 
 void CLogPrinter::outputFdbLog(LogInfo &log_info, std::ostream &output)
 {
-    output << "F+" << log_info.mPid << "@" << log_info.mHostName << "+"
-           << log_info.mSender << "->" << log_info.mReceiver << "+"
-           << log_info.mBusName << "+"
-           << log_info.mObjId << "+"
-           << CFdbMessage::getMsgTypeName((EFdbMessageType)log_info.mMsgType) << "+"
-           << log_info.mMsgCode << "+"
-           << log_info.mTopic << "+"
-           << (fdbValidFdbId(log_info.mMsgSn) ? log_info.mMsgSn : 0) << "+"
-           << log_info.mPayloadSize << "+"
-           << log_info.mTimeStamp << "+ {"
-           << std::endl;
+    if (log_info.mOptions & FDB_LOG_STATIC_CONTENT)
+    {
+        output << "F+" << 0 << "@" << log_info.mHostName << "+"
+               << log_info.mSender << "->" << log_info.mReceiver << "+"
+               << log_info.mBusName << "+"
+               << log_info.mObjId << "+"
+               << CFdbMessage::getMsgTypeName((EFdbMessageType)log_info.mMsgType) << "+"
+               << log_info.mMsgCode << "+"
+               << log_info.mTopic << "+"
+               << 0 << "+"
+               << log_info.mPayloadSize << "+Q"
+               << (unsigned short)log_info.mQOS << "+"
+               << 0 << "+ {"
+               << std::endl;
+    }
+    else
+    {
+        output << "F+" << log_info.mPid << "@" << log_info.mHostName << "+"
+               << log_info.mSender << "->" << log_info.mReceiver << "+"
+               << log_info.mBusName << "+"
+               << log_info.mObjId << "+"
+               << CFdbMessage::getMsgTypeName((EFdbMessageType)log_info.mMsgType) << "+"
+               << log_info.mMsgCode << "+"
+               << log_info.mTopic << "+"
+               << (fdbValidFdbId(log_info.mMsgSn) ? log_info.mMsgSn : 0) << "+"
+               << log_info.mPayloadSize << "+Q"
+               << (unsigned short)log_info.mQOS << "+"
+               << log_info.mTimeStamp << "+ {"
+               << std::endl;
+    }
 
     if (log_info.mOptions & FDB_LOG_IS_STRING)
     {
@@ -57,7 +76,10 @@ void CLogPrinter::outputFdbLog(LogInfo &log_info, std::ostream &output)
     }
 }
 
-void CLogPrinter::outputFdbLog(CFdbSimpleDeserializer &deserializer, CFdbMessage *log_msg, std::ostream &output)
+void CLogPrinter::outputFdbLog(CFdbSimpleDeserializer &deserializer,
+                               CFdbMessage *log_msg,
+                               std::ostream &output,
+                               bool force_static_content)
 {
     LogInfo info;
     deserializer >> info.mPid
@@ -72,6 +94,7 @@ void CLogPrinter::outputFdbLog(CFdbSimpleDeserializer &deserializer, CFdbMessage
                  >> info.mPayloadSize
                  >> info.mMsgSn
                  >> info.mObjId
+                 >> info.mQOS
                  >> info.mOptions;
     if (info.mOptions & FDB_LOG_IS_STRING)
     {
@@ -85,6 +108,12 @@ void CLogPrinter::outputFdbLog(CFdbSimpleDeserializer &deserializer, CFdbMessage
         deserializer >> info.mDataSize;
         info.mData = 0;
     }
+
+    if (force_static_content)
+    {
+        info.mOptions |= FDB_LOG_STATIC_CONTENT;
+    }
+
     outputFdbLog(info, output);
 
 }
@@ -100,17 +129,33 @@ void CLogPrinter::outputTraceLog(TraceInfo &trace_info, std::ostream &output)
         "D+F+",
         "D+S+"
     };
-    output << level_name[trace_info.mLogLevel]
-           << trace_info.mTag << "+" << trace_info.mPid << "@" << trace_info.mHostName << "+"
-           << trace_info.mTimeStamp << "+ "
-           << trace_info.mData;
+
+    if (trace_info.mOptions & FDB_LOG_STATIC_CONTENT)
+    {
+        output << level_name[trace_info.mLogLevel]
+               << trace_info.mTag << "+"
+               << 0 << "@" << trace_info.mHostName << "+"
+               << 0 << "+ "
+               << trace_info.mData;
+    }
+    else
+    {
+        output << level_name[trace_info.mLogLevel]
+               << trace_info.mTag << "+"
+               << trace_info.mPid << "@" << trace_info.mHostName << "+"
+               << trace_info.mTimeStamp << "+ "
+               << trace_info.mData;
+    }
     if (trace_info.mOptions & FDB_LOG_APPEND_LINE_END)
     {
         output << std::endl;
     }
 }
 
-void CLogPrinter::outputTraceLog(CFdbSimpleDeserializer &deserializer, CFdbMessage *trace_msg, std::ostream &output)
+void CLogPrinter::outputTraceLog(CFdbSimpleDeserializer &deserializer,
+                                 CFdbMessage *trace_msg,
+                                 std::ostream &output,
+                                 bool force_static_content)
 {
     TraceInfo info;
     deserializer >> info.mPid
@@ -122,6 +167,10 @@ void CLogPrinter::outputTraceLog(CFdbSimpleDeserializer &deserializer, CFdbMessa
     if (info.mLogLevel >= FDB_LL_MAX)
     {
         return;
+    }
+    if (force_static_content)
+    {
+        info.mOptions |= FDB_LOG_STATIC_CONTENT;
     }
 
     fdb_string_len_t str_len = 0;
