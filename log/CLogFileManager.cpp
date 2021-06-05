@@ -30,10 +30,15 @@
 #include "CLogFileManager.h"
 #include <common_base/CBaseSysDep.h>
 
+#ifdef CONFIG_ZIP
+#include <zip/zip.h>
+#endif
+
 #define FDB_LOG_FILE_INDEX_SIZE 8
 
-#define _fdb_filename_format(_size) "%0" #_size "d-%s-%s.txt"
-#define fdb_filename_format(_size) _fdb_filename_format(_size)
+#define _fdb_filename_format(_size, _suffix) "%0" #_size "d-%s-%s." _suffix
+#define fdb_filename_format_txt(_size) _fdb_filename_format(_size, "txt")
+#define fdb_filename_format_zip(_size) _fdb_filename_format(_size, "zip")
 
 #ifdef __WIN32__
 #define FDB_PATH_SEPARATOR "\\"
@@ -46,41 +51,90 @@ const char *CLogFileManager::mDefaultBaseName = "fdbus";
 CLogFileManager::CLogFileManager(const char *log_path,
                                  const char *base_name,
                                  int64_t max_total_size,
-                                 int64_t max_file_size)
+                                 int64_t max_file_size,
+                                 bool do_compress)
     : mLogPath(log_path ? log_path : "")
     , mBaseName(base_name ? base_name : mDefaultBaseName)
-    , mMaxStorageSize(max_total_size ? max_total_size : mDefaultMaxStorageSize)
-    , mMaxFileSize(max_file_size ? max_file_size : mDefaultMaxFileSize)
     , mCurrentStorageSize(0)
-    , mCurrentFp(0)
     , mFileId(-1)
     , mEnableBuffer(false)
     , mBuffer(0)
     , mBufferSize(0)
+    , mCurrentFp(0)
+    , mZip(0)
+    , mCompress(do_compress)
+    , mStop(true)
 {
-    if (!mLogPath.empty() && (mMaxStorageSize > mMaxFileSize))
+    if (setStorageSize(max_total_size ? max_total_size : mDefaultMaxStorageSize,
+                       max_file_size ? max_file_size : mDefaultMaxFileSize))
     {
-        scanDir();
+        if (!mLogPath.empty())
+        {
+            scanDir();
+            mStop = false;
+        }
     }
 }
 
 CLogFileManager::~CLogFileManager()
 {
+    sync(-1);
+}
+
+void CLogFileManager::sync(int64_t file_size)
+{
     if (mCurrentFp)
     {
+        if (!file_size)
+        {
+            file_size = (int64_t)ftell(mCurrentFp);
+        }
+
         fclose(mCurrentFp);
+        mCurrentFp = 0;
+
+        if (file_size > 0)
+        {
+            mFilePool.push_back(CFileInfo(mCurrentFileName.c_str(), file_size));
+            mCurrentStorageSize += file_size;
+        }
     }
+#ifdef CONFIG_ZIP
+    else if (mZip)
+    {
+        zip_entry_close((zip_t *)mZip);
+        if (file_size >= 0)
+        {   // update file size with compressed archive size
+            file_size = (int64_t)zip_archive_size((zip_t *)mZip);
+        }
+        zip_close((zip_t *)mZip);
+        mZip = 0;
+
+        if (file_size > 0)
+        {
+            mFilePool.push_back(CFileInfo(mCurrentFileName.c_str(), file_size));
+            mCurrentStorageSize += file_size;
+        }
+    }
+#endif
+}
+
+void CLogFileManager::stop()
+{
+    sync(0);
+    mStop = true;
+}
+
+void CLogFileManager::start()
+{
+    mStop = false;
 }
 
 bool CLogFileManager::setWorkingPath(const char *path)
 {
-    if (path && (path[0] != '\0') && (mMaxStorageSize > mMaxFileSize) && mLogPath.compare(path))
+    if (path && (path[0] != '\0') && mLogPath.compare(path))
     {
-        if (mCurrentFp)
-        {
-            fclose(mCurrentFp);
-            mCurrentFp = 0;
-        }
+        sync();
         mCurrentStorageSize = 0;
         mFilePool.clear();
         mLogPath = path;
@@ -91,13 +145,15 @@ bool CLogFileManager::setWorkingPath(const char *path)
 
 bool CLogFileManager::setStorageSize(int64_t max_storage_size, int64_t max_file_size)
 {
-    if (max_file_size <= max_storage_size)
+    // compressed file size is estimated to be 1/16 of uncompressed file size
+    int64_t file_size = mCompress ? max_file_size / 16 : max_file_size;
+    if (max_storage_size <= file_size)
     {
-        mMaxStorageSize = max_storage_size;
-        mMaxFileSize = max_file_size;
-        return true;
+        return false;
     }
-    return false;
+    mMaxStorageSize = max_storage_size - file_size;
+    mMaxFileSize = max_file_size;
+    return true;
 }
 
 bool CLogFileManager::scanDir()
@@ -254,50 +310,65 @@ void CLogFileManager::nextFileName()
     char date_buf[64];
     sysdep_gettimestamp(date_buf, sizeof(date_buf), 0, 1);
     date_buf[63] = '\0';
-    snprintf(name_buf, sizeof(name_buf), fdb_filename_format(FDB_LOG_FILE_INDEX_SIZE),
+    snprintf(name_buf, sizeof(name_buf),
+             mCompress ? fdb_filename_format_zip(FDB_LOG_FILE_INDEX_SIZE) :
+                         fdb_filename_format_txt(FDB_LOG_FILE_INDEX_SIZE),
              mFileId++, mBaseName.c_str(), date_buf);
     mCurrentFileName = name_buf;
 }
 
+void CLogFileManager::removeOldestLog()
+{
+    while (mCurrentStorageSize > mMaxStorageSize)
+    {
+        if (mFilePool.empty())
+        {
+            mCurrentStorageSize = 0;
+            break;
+        }
+
+        auto &file_info = mFilePool.front();
+        mCurrentStorageSize -= file_info.mFileSize;
+        std::string abs_path;
+        getAbsPath(abs_path, file_info.mFileName.c_str());
+        std::remove(abs_path.c_str());
+        mFilePool.pop_front();
+
+        if (mCurrentStorageSize < 0)
+        {
+            mCurrentStorageSize = 0;
+            break;
+            // TODO: check if mFilePool is empty
+        }
+    }
+}
+
 void CLogFileManager::checkFileSize()
+{
+    if (mCompress)
+    {
+        checkFileSizeComp();
+    }
+    else
+    {
+        checkFileSizeUncomp();
+    }
+}
+
+void CLogFileManager::checkFileSizeUncomp()
 {
     if (mCurrentFp)
     {
         int64_t file_size = (int64_t)ftell(mCurrentFp);
         if (file_size >= mMaxFileSize)
         {
-            fclose(mCurrentFp);
-            mCurrentFp = 0;
-            mFilePool.push_back(CFileInfo(mCurrentFileName.c_str(), file_size));
-            mCurrentStorageSize += file_size;
+            sync(file_size);
         }
     }
 
     if (!mCurrentFp)
     {
-        while ((mCurrentStorageSize + mMaxFileSize) > mMaxStorageSize)
-        {
-            if (mFilePool.empty())
-            {
-                mCurrentStorageSize = 0;
-                break;
-            }
-
-            auto &file_info = mFilePool.front();
-            mCurrentStorageSize -= file_info.mFileSize;
-            std::string abs_path;
-            getAbsPath(abs_path, file_info.mFileName.c_str());
-            std::remove(abs_path.c_str());
-            mFilePool.pop_front();
-
-            if (mCurrentStorageSize < 0)
-            {
-                mCurrentStorageSize = 0;
-                break;
-                // TODO: check if mFilePool is empty
-            }
-        }
-        
+        removeOldestLog();
         while (!mCurrentFp)
         {
             nextFileName();
@@ -323,19 +394,66 @@ void CLogFileManager::checkFileSize()
     }
 }
 
+#ifdef CONFIG_ZIP
+void CLogFileManager::checkFileSizeComp()
+{
+    if (mZip)
+    {
+        int64_t file_size = (int64_t)zip_entry_size((zip_t *)mZip);
+        if (file_size >= mMaxFileSize)
+        {
+            sync(file_size);
+        }
+    }
+
+    if (!mZip)
+    {
+        removeOldestLog();
+        while (!mZip)
+        {
+            nextFileName();
+            std::string current_file;
+            getAbsPath(current_file);
+
+            mZip = (void *)zip_open(current_file.c_str(), ZIP_DEFAULT_COMPRESSION_LEVEL, 'w');
+            if (mZip)
+            {
+                std::string entry_name = mCurrentFileName + ".txt";
+                zip_entry_open((zip_t *)mZip, entry_name.c_str());
+            }
+        }
+
+        if (mZip)
+        {
+            // Don't support set_buffer()
+        }
+    }
+}
+#else
+void CLogFileManager::checkFileSizeComp()
+{
+}
+#endif
+
 bool CLogFileManager::store(const std::string &ostring)
 {
-    if ((mFileId < 0) || mLogPath.empty() || ostring.empty())
+    if (mStop || mLogPath.empty() || ostring.empty())
     {
         return false;
     }
     checkFileSize();
+    auto size = ostring.size();
     if (mCurrentFp)
     {
-        auto size = ostring.size();
         auto n = fwrite(ostring.c_str(), 1, size, mCurrentFp);
         return size == n;
     }
+#ifdef CONFIG_ZIP
+    else if (mZip)
+    {
+        return !zip_entry_write((zip_t *)mZip, ostring.c_str(), size);
+    }
+#endif
     return false;
 }
 

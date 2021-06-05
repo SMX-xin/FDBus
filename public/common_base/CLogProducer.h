@@ -39,6 +39,7 @@ enum FdbMessageLoggerCode
     REQ_GET_TRACE_CONFIG        = 5,
 
     REQ_LOG_START               = 10,
+    REQ_LOG_SYNC                = 11,
 
     NTF_LOGGER_CONFIG           = 6,
     NTF_TRACE_CONFIG            = 7,

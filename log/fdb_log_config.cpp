@@ -328,6 +328,8 @@ void printHelp(bool is_viewer)
         std::cout << "           Configure log server or" << std::endl;
         std::cout << "       logviewer -i" << std::endl;
         std::cout << "           Retrieve config info from log server or" << std::endl;
+        std::cout << "       logviewer -k" << std::endl;
+        std::cout << "           sync file cache in log server or" << std::endl;
         std::cout << "       logviewer" << std::endl;
         std::cout << "           Start log client." << std::endl;
     }
@@ -344,6 +346,7 @@ void printHelp(bool is_viewer)
     if (!is_viewer)
     {
         std::cout << "    -o: disable terminal output" << std::endl;
+        std::cout << "    -C: compress logs to zip file" << std::endl;
     }
     std::cout << "    -c: specify size of raw data to be clipped for fdbus logging" << std::endl;
     std::cout << "    -e: specify a list of endpoints separated by ',' as white list for fdbus logging" << std::endl;
@@ -415,6 +418,7 @@ bool initLogConfig(int argc, char **argv, bool is_viewer)
 
     // for logsvc
     gFdbLogConfig.fdb_disable_std_output = 0;
+    gFdbLogConfig.fdb_log_compress = 0;
 
     // for logviewer
     gFdbLogConfig.fdb_config_mode = CFG_MODE_NONE;
@@ -451,11 +455,13 @@ bool initLogConfig(int argc, char **argv, bool is_viewer)
 
         // for logsvc
         { FDB_OPTION_BOOLEAN, "output", 'o', &gFdbLogConfig.fdb_disable_std_output },
+        { FDB_OPTION_BOOLEAN, "output", 'C', &gFdbLogConfig.fdb_log_compress },
 
         // for logviewer
         { FDB_OPTION_BOOLEAN, "inc_cfg_mode", 'x', &increment_config_mode },
         { FDB_OPTION_BOOLEAN, "abs_cfg_mode", 'a', &absolute_config_mode },
         { FDB_OPTION_BOOLEAN, "info_mode", 'i', &gFdbLogConfig.fdb_info_mode },
+        { FDB_OPTION_BOOLEAN, "sync", 'k', &gFdbLogConfig.fdb_sync },
 
         { FDB_OPTION_BOOLEAN, "help", 'h', &help }
     };

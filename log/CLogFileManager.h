@@ -31,7 +31,8 @@ public:
     CLogFileManager(const char *log_path,
                     const char *base_name = mDefaultBaseName,
                     int64_t max_total_size = mDefaultMaxStorageSize,
-                    int64_t max_file_size = mDefaultMaxFileSize);
+                    int64_t max_file_size = mDefaultMaxFileSize,
+                    bool do_compress = false);
     virtual ~CLogFileManager();
 
     //bool store(uint8_t *log_data, int32_t size);
@@ -49,6 +50,14 @@ public:
     bool setWorkingPath(const char *path);
     bool setStorageSize(int64_t max_storage_size = mDefaultMaxStorageSize,
                         int64_t max_file_size = mDefaultMaxFileSize);
+    // file size:
+    //  > 0 or == 0: sync content to disk; close file; add file to cache list
+    //      if > 0: using the given size as file size;
+    //      if == 0: retrieve file size internally.
+    //  > 0: sync content to disk; close file; do not add file to cache list
+    void sync(int64_t file_size = 0);
+    void stop();
+    void start();
 private:
     struct CFileInfo
     {
@@ -69,11 +78,14 @@ private:
     int64_t mMaxStorageSize;
     int64_t mMaxFileSize;
     int64_t mCurrentStorageSize;
-    FILE *mCurrentFp;
     int32_t mFileId;
     bool mEnableBuffer;
     char *mBuffer;
     uint32_t mBufferSize;
+    FILE *mCurrentFp;
+    void *mZip;
+    bool mCompress;
+    bool mStop;
 
     void checkFileSize();
     bool getLatestFile(std::string &latest_file);
@@ -83,6 +95,9 @@ private:
     void getAbsPath(std::string &abs_path, const char *relative_name = 0);
     void nextFileName();
     static bool compareAsc(const CFileInfo &info1, const CFileInfo &info2);
+    void removeOldestLog();
+    void checkFileSizeUncomp();
+    void checkFileSizeComp();
 
     bool scanDir();
 };

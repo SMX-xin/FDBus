@@ -92,12 +92,14 @@ struct CFdbLogParams
     int32_t fdb_static_content;
     bool fdb_static_content_configured;
 
-    // for logclt
+    // for logsvc
     int32_t fdb_disable_std_output;
+    int32_t fdb_log_compress;
 
     // for logviewer
     EFdbCfgMode fdb_config_mode;
     int32_t fdb_info_mode;
+    int32_t fdb_sync;
 };
 
 bool initLogConfig(int argc, char **argv, bool is_viewer);

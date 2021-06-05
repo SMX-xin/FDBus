@@ -58,7 +58,16 @@ protected:
     
     void onOnline(const CFdbOnlineInfo &info)
     {
-        if (gFdbLogConfig.fdb_config_mode == CFG_MODE_ABSOLUTE)
+        if (gFdbLogConfig.fdb_sync)
+        {
+            invoke(NFdbBase::REQ_LOG_SYNC);
+        }
+        if (gFdbLogConfig.fdb_info_mode)
+        {
+            invoke(NFdbBase::REQ_GET_LOGGER_CONFIG);
+            invoke(NFdbBase::REQ_GET_TRACE_CONFIG);
+        }
+        else if (gFdbLogConfig.fdb_config_mode == CFG_MODE_ABSOLUTE)
         {
             NFdbBase::FdbMsgLogConfig msg_cfg;
             fdb_fill_logger_config(msg_cfg, !gFdbLogConfig.fdb_disable_global_logger);
@@ -74,7 +83,7 @@ protected:
             invoke(NFdbBase::REQ_SET_TRACE_CONFIG, builder);
             }
         }
-        else if ((gFdbLogConfig.fdb_config_mode == CFG_MODE_INCREMENTAL) || gFdbLogConfig.fdb_info_mode)
+        else if ((gFdbLogConfig.fdb_config_mode == CFG_MODE_INCREMENTAL))
         {
             invoke(NFdbBase::REQ_GET_LOGGER_CONFIG);
             invoke(NFdbBase::REQ_GET_TRACE_CONFIG);
@@ -165,6 +174,9 @@ protected:
                 mTraceCfgReplied = true;
                 Exit();
             }
+            break;
+            case NFdbBase::REQ_LOG_SYNC:
+                exit(0);
             break;
             default:
             break;

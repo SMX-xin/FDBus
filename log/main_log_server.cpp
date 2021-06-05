@@ -37,7 +37,8 @@ public:
         , mLogCache(gFdbLogConfig.fdb_cache_size * 1024)
         , mFileManager(gFdbLogConfig.fdb_log_path.c_str(), 0,
                        gFdbLogConfig.fdb_max_log_storage_size * 1024,
-                       gFdbLogConfig.fdb_max_log_file_size * 1024)
+                       gFdbLogConfig.fdb_max_log_file_size * 1024,
+                       gFdbLogConfig.fdb_log_compress)
     {
         mEnableGlogalLogger = checkLogEnabled(gFdbLogConfig.fdb_disable_global_logger, false);
         mEnableGlobalTrace = checkLogEnabled(gFdbLogConfig.fdb_disable_global_trace, false);
@@ -174,6 +175,12 @@ protected:
                 }
                 mLogCache.dump(this, session, cache_size);
             }
+            case NFdbBase::REQ_LOG_SYNC:
+            {
+                mFileManager.sync();
+                msg->reply(msg_ref);
+            }
+            break;
             default:
             break;
         }
