@@ -887,6 +887,11 @@ public:
                       , int32_t size = 0
                       , int32_t timeout = 0
                       , EFdbQOS qos = FDB_QOS_DEFAULT);
+    bool invokeSideband(FdbSessionId_t receiver
+                       , CFdbMessage *msg
+                       , const void *buffer = 0
+                       , int32_t size = 0
+                       , int32_t timeout = 0);
 
     virtual void prepareDestroy();
 

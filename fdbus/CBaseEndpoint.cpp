@@ -21,11 +21,22 @@
 #include <utils/CFdbIfMessageHeader.h>
 #include <common_base/CApiSecurityConfig.h>
 #include "CIntraNameProxy.h"
+#include "CFdbWatchdog.h"
 #include <utils/Log.h>
 #ifdef CONFIG_SSL
 #include <openssl/ssl.h>
 #include <openssl/err.h>
 #endif
+
+class CQueryPeerSessionMsg : public CFdbMessage
+{
+public:
+    CQueryPeerSessionMsg(FdbMsgCode_t code, CBaseJob::Ptr &req, EFdbQOS qos)
+        : CFdbMessage(code, qos)
+        , mReq(req)
+    {}
+    CBaseJob::Ptr mReq;
+};
 
 CBaseEndpoint::CBaseEndpoint(const char *name, CBaseWorker *worker, CFdbBaseContext *context,
                              EFdbEndpointRole role)
@@ -806,12 +817,135 @@ void CBaseEndpoint::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
             }
         }
         break;
+        case FDB_SIDEBAND_QUERY_SESSION_INFO:
+        {
+            NFdbBase::FdbMsgClientTable clt_tbl;
+            clt_tbl.set_endpoint_name(name().c_str());
+            clt_tbl.set_server_name(nsName().c_str());
+            auto &containers = getContainer();
+            for (auto socket_it = containers.begin(); socket_it != containers.end(); ++socket_it)
+            {
+                auto container = socket_it->second;
+                if (!container->mConnectedSessionTable.empty())
+                {
+                    // get a snapshot of the table to avoid modification of the table in callback
+                    auto tbl = container->mConnectedSessionTable;
+                    for (auto session_it = tbl.begin(); session_it != tbl.end(); ++session_it)
+                    {
+                        auto session = *session_it;
+                        CFdbSessionInfo sinfo;
+                        session->getSessionInfo(sinfo);
+                        auto cinfo = clt_tbl.add_client_tbl();
+                        cinfo->set_peer_name(session->senderName().c_str());
+                        std::string addr;
+                        if (sinfo.mContainerSocket.mAddress->mType == FDB_SOCKET_IPC)
+                        {
+                            addr = sinfo.mContainerSocket.mAddress->mAddr.c_str();
+                        }
+                        else
+                        {
+                            addr = sinfo.mConn->mPeerIp + ":" +
+                                   std::to_string(sinfo.mConn->mPeerPort);
+                        }
+                        cinfo->set_peer_address(addr.c_str());
+                        cinfo->set_security_level(session->securityLevel());
+
+                        int32_t peer_udp_port;
+                        container->getUDPDestAddr(peer_udp_port);
+                        cinfo->set_udp_port(peer_udp_port);
+                        int32_t dog_status = mWatchdog ?
+                                    mWatchdog->queryDog(session) : NFdbBase::FDB_DOG_ST_NON_EXIST;
+                        cinfo->set_dog_status((NFdbBase::FdbMsgDogStatus)dog_status);
+                        cinfo->set_pid(session->pid());
+                        cinfo->set_sid(session->sid());
+
+                        auto &session_tcp_tx_statics = session->getStatistics().mTx;
+                        auto &msg_tcp_tx_statics = cinfo->tcp_tx_statistics();
+                        msg_tcp_tx_statics.mSyncRequest     = session_tcp_tx_statics.mSyncRequest;
+                        msg_tcp_tx_statics.mSyncReply       = session_tcp_tx_statics.mSyncReply;
+                        msg_tcp_tx_statics.mAsyncRequest    = session_tcp_tx_statics.mAsyncRequest;
+                        msg_tcp_tx_statics.mAsyncReply      = session_tcp_tx_statics.mAsyncReply;
+                        msg_tcp_tx_statics.mBroadcast       = session_tcp_tx_statics.mBroadcast;
+                        msg_tcp_tx_statics.mPublish         = session_tcp_tx_statics.mPublish;
+                        msg_tcp_tx_statics.mSend            = session_tcp_tx_statics.mSend;
+                        msg_tcp_tx_statics.mGetEvent        = session_tcp_tx_statics.mGetEvent;
+                        msg_tcp_tx_statics.mReturnEvent     = session_tcp_tx_statics.mReturnEvent;
+                        msg_tcp_tx_statics.mSyncStatus      = session_tcp_tx_statics.mSyncStatus;
+                        msg_tcp_tx_statics.mAsyncStatus     = session_tcp_tx_statics.mAsyncStatus;
+
+                        auto &session_tcp_rx_statics = session->getStatistics().mRx;
+                        auto &msg_tcp_rx_statics = cinfo->tcp_rx_statistics();
+                        msg_tcp_rx_statics.mSyncRequest     = session_tcp_rx_statics.mSyncRequest;
+                        msg_tcp_rx_statics.mSyncReply       = session_tcp_rx_statics.mSyncReply;
+                        msg_tcp_rx_statics.mAsyncRequest    = session_tcp_rx_statics.mAsyncRequest;
+                        msg_tcp_rx_statics.mAsyncReply      = session_tcp_rx_statics.mAsyncReply;
+                        msg_tcp_rx_statics.mBroadcast       = session_tcp_rx_statics.mBroadcast;
+                        msg_tcp_rx_statics.mPublish         = session_tcp_rx_statics.mPublish;
+                        msg_tcp_rx_statics.mSend            = session_tcp_rx_statics.mSend;
+                        msg_tcp_rx_statics.mGetEvent        = session_tcp_rx_statics.mGetEvent;
+                        msg_tcp_rx_statics.mReturnEvent     = session_tcp_rx_statics.mReturnEvent;
+                        msg_tcp_rx_statics.mSyncStatus      = session_tcp_rx_statics.mSyncStatus;
+                        msg_tcp_rx_statics.mAsyncStatus     = session_tcp_rx_statics.mAsyncStatus;
+
+                        cinfo->set_qos(session->qos());
+                    }
+                }
+            }
+            CFdbParcelableBuilder builder(clt_tbl);
+            msg->replySideband(msg_ref, builder);
+        }
+        break;
+        case FDB_SIDEBAND_QUERY_PEER_SESSION_INFO:
+        {
+            NFdbBase::FdbMsgQueryPeerInfo query;
+            CFdbParcelableParser parser(query);
+            if (!msg->deserialize(parser))
+            {
+                return;
+            }
+            auto session = getSession(query.sid());
+            if (session)
+            {
+                invokeSideband(query.sid(), new CQueryPeerSessionMsg(FDB_SIDEBAND_QUERY_SESSION_INFO,
+                                                                     msg_ref, session->qos()));
+            }
+            else
+            {
+                msg->statusf(msg_ref, NFdbBase::FDB_ST_NON_EXIST, "Session %d doesn't exist!", query.sid());
+            }
+        }
+        break;
         default:
             CFdbBaseObject::onSidebandInvoke(msg_ref);
         break;
     }
 }
 
+void CBaseEndpoint::onSidebandReply(CBaseJob::Ptr &msg_ref)
+{
+    auto msg = castToMessage<CQueryPeerSessionMsg *>(msg_ref);
+    if (msg->isStatus())
+    {
+        int32_t id;
+        std::string reason;
+        msg->decodeStatus(id, reason);
+        auto reply_msg = castToMessage<CFdbMessage *>(msg->mReq);
+        reply_msg->status(msg->mReq, id, reason.c_str());
+        return;
+    }
+    switch (msg->code())
+    {
+        case FDB_SIDEBAND_QUERY_SESSION_INFO:
+        {
+            auto reply_msg = castToMessage<CFdbMessage *>(msg->mReq);
+            reply_msg->reply(msg->mReq, msg->getPayloadBuffer(), msg->getPayloadSize());
+        }
+        break;
+        default:
+            CFdbBaseObject::onSidebandReply(msg_ref);
+        break;
+    }
+}
 
 void CBaseEndpoint::updateSessionInfo(CFdbSession *session)
 {

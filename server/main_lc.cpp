@@ -27,6 +27,7 @@
 
 typedef std::set<std::string> FdbClientList_t;
 static const char *fdb_endpoint_name = "org.fdbus.connection-fetcher";
+static FdbSessionId_t fdb_query_sid = FDB_INVALID_ID;
 
 class CConnectionFetcher : public CBaseClient
 {
@@ -48,20 +49,17 @@ protected:
         auto msg = castToMessage<CFdbMessage *>(msg_ref);
         if (msg->isStatus())
         {
-            if (msg->isError())
-            {
-                int32_t id;
-                std::string reason;
-                msg->decodeStatus(id, reason);
-                LOG_I("CConnectionFetcher: status is received: msg code: %d, id: %d, reason: %s\n", msg->code(), id, reason.c_str());
-                quit();
-            }
-            return;
+            int32_t id;
+            std::string reason;
+            msg->decodeStatus(id, reason);
+            LOG_I("CConnectionFetcher: status is received: msg code: %d, id: %d, reason: %s\n", msg->code(), id, reason.c_str());
+            quit();
         }
         
         switch (msg->code())
         {
-            case FDB_SIDEBAND_QUERY_CLIENT:
+            case FDB_SIDEBAND_QUERY_PEER_SESSION_INFO:
+            case FDB_SIDEBAND_QUERY_SESSION_INFO:
             {
                 NFdbBase::FdbMsgClientTable client_tbl;
                 CFdbParcelableParser parser(client_tbl);
@@ -85,13 +83,24 @@ protected:
             }
             break;
             default:
+                CBaseEndpoint::onSidebandReply(msg_ref);
             break;
         }
     }
 
     void onOnline(const CFdbOnlineInfo &info)
     {
-        invokeSideband(FDB_SIDEBAND_QUERY_CLIENT, 0, 0, 0, info.mQOS);
+        if (fdbValidFdbId(fdb_query_sid))
+        {
+            NFdbBase::FdbMsgQueryPeerInfo query;
+            query.set_sid(fdb_query_sid);
+            CFdbParcelableBuilder builder(query);
+            invokeSideband(FDB_SIDEBAND_QUERY_PEER_SESSION_INFO, builder, 0, info.mQOS);
+        }
+        else
+        {
+            invokeSideband(FDB_SIDEBAND_QUERY_SESSION_INFO, 0, 0, 0, info.mQOS);
+        }
     }
 
 private:
@@ -130,6 +139,7 @@ private:
                 std::cout << "    " << "" << client_info.peer_name()
                                     << " - address: " << client_info.peer_address()
                                     << "; pid: " << client_info.pid()
+                                    << "; sid: " << client_info.sid()
                                     << "; security: " << client_info.security_level()
                                     << "; UDP: " << client_info.udp_port()
                                     << "; QOS: " << client_info.qos()
@@ -141,21 +151,42 @@ private:
                 std::cout << "    " << "" << client_info.peer_name()
                                     << " - address: " << client_info.peer_address()
                                     << "; pid: " << client_info.pid()
+                                    << "; sid: " << client_info.sid()
                                     << "; security: " << client_info.security_level()
                                     << "; QOS: " << client_info.qos()
                                     << "; dog: " << dog_status
                                     << std::endl;
             }
-            printf("        tx request: %-10d; tx reply: %-10d; tx broadcast: %-10d; tx publish: %-10d\n",
-                    client_info.tcp_tx_statistics().mRequest,
-                    client_info.tcp_tx_statistics().mReply,
+            printf("           |%-10s|%-10s|%-10s|%-10s|%-10s|%-10s|%-10s|%-10s|%-10s|%-10s|%-10s\n",
+                   "sync req",      "sync rep",     "async req",    "async rep",
+                   "broadcast",     "publish",      "send",         "get evt",
+                   "ret evt",     "sync stat",  "async stat");
+            printf("       tx: |%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d\n",
+                    client_info.tcp_tx_statistics().mSyncRequest,
+                    client_info.tcp_tx_statistics().mSyncReply,
+                    client_info.tcp_tx_statistics().mAsyncRequest,
+                    client_info.tcp_tx_statistics().mAsyncReply,
                     client_info.tcp_tx_statistics().mBroadcast,
-                    client_info.tcp_tx_statistics().mPublish);
-            printf("        rx request: %-10d; rx reply: %-10d; rx broadcast: %-10d; rx publish: %-10d\n",
-                    client_info.tcp_rx_statistics().mRequest,
-                    client_info.tcp_rx_statistics().mReply,
+                    client_info.tcp_tx_statistics().mPublish,
+                    client_info.tcp_tx_statistics().mSend,
+                    client_info.tcp_tx_statistics().mGetEvent,
+                    client_info.tcp_tx_statistics().mReturnEvent,
+                    client_info.tcp_tx_statistics().mSyncStatus,
+                    client_info.tcp_tx_statistics().mAsyncStatus
+                    );
+            printf("       rx: |%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d\n",
+                    client_info.tcp_rx_statistics().mSyncRequest,
+                    client_info.tcp_rx_statistics().mSyncReply,
+                    client_info.tcp_rx_statistics().mAsyncRequest,
+                    client_info.tcp_rx_statistics().mAsyncReply,
                     client_info.tcp_rx_statistics().mBroadcast,
-                    client_info.tcp_rx_statistics().mPublish);
+                    client_info.tcp_rx_statistics().mPublish,
+                    client_info.tcp_rx_statistics().mSend,
+                    client_info.tcp_rx_statistics().mGetEvent,
+                    client_info.tcp_rx_statistics().mReturnEvent,
+                    client_info.tcp_rx_statistics().mSyncStatus,
+                    client_info.tcp_rx_statistics().mAsyncStatus
+                    );
         }
     }
 
@@ -165,10 +196,11 @@ private:
 int main(int argc, char **argv)
 {
     int32_t help = 0;
+    int32_t sid = FDB_INVALID_ID;
 	const struct fdb_option core_options[] = {
+        { FDB_OPTION_INTEGER, "sid", 's', &sid },
         { FDB_OPTION_BOOLEAN, "help", 'h', &help }
     };
-
     fdb_parse_options(core_options, ARRAY_LENGTH(core_options), &argc, argv);
     if (help || (argc <= 1))
     {
@@ -181,6 +213,7 @@ int main(int argc, char **argv)
         std::cout << "    List connected client of specified services" << std::endl;
         return 0;
     }
+    fdb_query_sid = (FdbSessionId_t)sid;
     
     FdbClientList_t client_tbl;
     for (int32_t i = 1; i < argc; ++i)

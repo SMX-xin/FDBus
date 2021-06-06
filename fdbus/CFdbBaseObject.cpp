@@ -1337,6 +1337,21 @@ bool CFdbBaseObject::invokeSideband(FdbMsgCode_t code
     return msg->invokeSideband(timeout);
 }
 
+bool CFdbBaseObject::invokeSideband(FdbSessionId_t receiver
+                                  , CFdbMessage *msg
+                                  , const void *buffer
+                                  , int32_t size
+                                  , int32_t timeout)
+{
+    msg->setDestination(this, receiver);
+    if (!msg->serialize(buffer, size, this))
+    {
+        delete msg;
+        return false;
+    }
+    return msg->invokeSideband(timeout);
+}
+
 bool CFdbBaseObject::sendSidebandNoQueue(CFdbSession *session, CFdbMessage &msg, bool expect_reply)
 {
     msg.expectReply(expect_reply);

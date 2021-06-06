@@ -130,7 +130,7 @@ bool CFdbSession::sendMessage(CFdbMessage *msg)
         return mContainer->sendUDPMessage(msg);
     }
 
-    doStatistics(msg->type(), mStatistics.mTx);
+    doStatistics(msg->type(), msg->flag(), mStatistics.mTx);
     if ((msg->qos() == FDB_QOS_SECURE_RELIABLE) && (qos() == FDB_QOS_RELIABLE))
     {   // secure message should not be sent via insecure channel!
         return false;
@@ -363,35 +363,21 @@ void CFdbSession::doResponse(NFdbBase::CFdbMessageHeader &head)
             mPayloadBuffer = 0;
             if (!msg->sync())
             {
-                switch (head.type())
+                switch (msg->mType)
                 {
-                    case FDB_MT_REPLY:
+                    case FDB_MT_REQUEST:
                         object->doReply(msg_ref);
                     break;
-                    case FDB_MT_SIDEBAND_REPLY:
+                    case FDB_MT_SIDEBAND_REQUEST:
                         object->onSidebandReply(msg_ref);
                     break;
-                    case FDB_MT_STATUS:
-                        switch (msg->mType)
-                        {
-                            case FDB_MT_REQUEST:
-                                object->doReply(msg_ref);
-                            break;
-                            case FDB_MT_SIDEBAND_REQUEST:
-                                object->onSidebandReply(msg_ref);
-                            break;
-                            case FDB_MT_GET_EVENT:
-                                object->doReturnEvent(msg_ref);
-                            break;
-                            case FDB_MT_STATUS:
-                                object->doStatus(msg_ref);
-                            break;
-                            default:
-                            break;
-                        }
-                    break;
-                    case FDB_MT_RETURN_EVENT:
+                    case FDB_MT_GET_EVENT:
                         object->doReturnEvent(msg_ref);
+                    break;
+                    case FDB_MT_STATUS:
+                        object->doStatus(msg_ref);
+                    break;
+                    case FDB_MT_SUBSCRIBE_REQ:
                     break;
                     default:
                     break;

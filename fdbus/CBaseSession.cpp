@@ -155,7 +155,7 @@ void CBaseSession::processPayload()
         return;
     }
 
-    doStatistics(head.type(), mStatistics.mRx);
+    doStatistics(head.type(), head.flag(), mStatistics.mRx);
     switch (head.type())
     {
         case FDB_MT_REQUEST:
@@ -212,18 +212,52 @@ bool CBaseSession::isSecure() const
     return mContainer->isSecure();
 }
 
-void CBaseSession::doStatistics(FdbMsgCode_t code, CStatisticsData &stat_data)
+void CBaseSession::doStatistics(EFdbMessageType type, uint32_t flag, CStatisticsData &stat_data)
 {
-    switch (code)
+    switch (type)
     {
         case FDB_MT_REQUEST:
+            if (flag & MSG_FLAG_NOREPLY_EXPECTED)
+            {
+                stat_data.mSend++;
+            }
+            else
+            {
+                if (flag & MSG_FLAG_SYNC_REPLY)
+                {
+                    stat_data.mSyncRequest++;
+                }
+                else
+                {
+                    stat_data.mAsyncRequest++;
+                }
+            }
+        break;
         case FDB_MT_STATUS:
+            if (flag & MSG_FLAG_SYNC_REPLY)
+            {
+                stat_data.mSyncStatus++;
+            }
+            else
+            {
+                stat_data.mAsyncStatus++;
+            }
+        break;
         case FDB_MT_GET_EVENT:
-            stat_data.mRequest++;
+            stat_data.mGetEvent++;
         break;
         case FDB_MT_REPLY:
+            if (flag & MSG_FLAG_SYNC_REPLY)
+            {
+                stat_data.mSyncReply++;
+            }
+            else
+            {
+                stat_data.mAsyncReply++;
+            }
+        break;
         case FDB_MT_RETURN_EVENT:
-            stat_data.mReply++;
+            stat_data.mReturnEvent++;
         break;
         case FDB_MT_BROADCAST:
             stat_data.mBroadcast++;

@@ -685,31 +685,59 @@ class FdbMsgStatisticsData : public IFdbParcelable
 {
 public:
     FdbMsgStatisticsData()
-        : mRequest(0)
-        , mReply(0)
+        : mSyncRequest(0)
+        , mSyncReply(0)
+        , mAsyncRequest(0)
+        , mAsyncReply(0)
         , mBroadcast(0)
         , mPublish(0)
+        , mSend(0)
+        , mGetEvent(0)
+        , mReturnEvent(0)
+        , mSyncStatus(0)
+        , mAsyncStatus(0)
     {}
     void serialize(CFdbSimpleSerializer &serializer) const
     {
-        serializer << mRequest
-                   << mReply
+        serializer << mSyncRequest
+                   << mSyncReply
+                   << mAsyncRequest
+                   << mAsyncReply
                    << mBroadcast
                    << mPublish
+                   << mSend
+                   << mGetEvent
+                   << mReturnEvent
+                   << mSyncStatus
+                   << mAsyncStatus
                    ;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
-        deserializer >> mRequest
-                     >> mReply
+        deserializer >> mSyncRequest
+                     >> mSyncReply
+                     >> mAsyncRequest
+                     >> mAsyncReply
                      >> mBroadcast
                      >> mPublish
+                     >> mSend
+                     >> mGetEvent
+                     >> mReturnEvent
+                     >> mSyncStatus
+                     >> mAsyncStatus
                      ;
     }
-    uint32_t mRequest;
-    uint32_t mReply;
+    uint32_t mSyncRequest;
+    uint32_t mSyncReply;
+    uint32_t mAsyncRequest;
+    uint32_t mAsyncReply;
     uint32_t mBroadcast;
     uint32_t mPublish;
+    uint32_t mSend;
+    uint32_t mGetEvent;
+    uint32_t mReturnEvent;
+    uint32_t mSyncStatus;
+    uint32_t mAsyncStatus;
 };
 
 enum FdbMsgDogStatus
@@ -782,9 +810,17 @@ public:
     {
         return mQOS;
     }
-    void qos(EFdbQOS qos)
+    void set_qos(EFdbQOS qos)
     {
         mQOS = qos;
+    }
+    FdbSessionId_t sid() const
+    {
+        return mSid;
+    }
+    void set_sid(FdbSessionId_t id)
+    {
+        mSid = id;
     }
 
     void serialize(CFdbSimpleSerializer &serializer) const
@@ -798,12 +834,14 @@ public:
                    << mTcpTxStatistics
                    << mTcpRxStatistics
                    << (uint8_t)mQOS
+                   << (int32_t)mSid
                    ;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
         int8_t dog_status;
         uint8_t qos;
+        int32_t sid;
         deserializer >> mPeerName
                      >> mPeerAddress
                      >> mSecurityLevel
@@ -813,9 +851,11 @@ public:
                      >> mTcpTxStatistics
                      >> mTcpRxStatistics
                      >> qos
+                     >> sid;
                      ;
         mDogStatus = (FdbMsgDogStatus)dog_status;
         mQOS = (EFdbQOS)qos;
+        mSid = (FdbSessionId_t)sid;
     }
 private:
     std::string mPeerName;
@@ -827,6 +867,7 @@ private:
     FdbMsgStatisticsData mTcpTxStatistics;
     FdbMsgStatisticsData mTcpRxStatistics;
     EFdbQOS mQOS;
+    FdbSessionId_t mSid;
 };
 
 class FdbMsgClientTable : public IFdbParcelable
@@ -873,6 +914,31 @@ private:
     std::string mEndpointName;
     std::string mServerName;
     CFdbParcelableArray<FdbMsgClientInfo> mClientTbl;
+};
+
+class FdbMsgQueryPeerInfo : public IFdbParcelable
+{
+public:
+    FdbSessionId_t sid() const
+    {
+        return mSid;
+    }
+    void set_sid(FdbSessionId_t id)
+    {
+        mSid = id;
+    }
+    void serialize(CFdbSimpleSerializer &serializer) const
+    {
+        serializer << (int32_t)mSid;
+    }
+    void deserialize(CFdbSimpleDeserializer &deserializer)
+    {
+        int32_t sid;
+        deserializer >> sid;
+        mSid = (FdbSessionId_t)sid;
+    }
+private:
+    FdbSessionId_t mSid;
 };
 
 class FdbMsgEventCacheItem : public IFdbParcelable

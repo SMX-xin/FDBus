@@ -72,10 +72,11 @@ enum EFdbSidebandMessage
 {
     FDB_SIDEBAND_AUTH = 0,
     FDB_SIDEBAND_SESSION_INFO = 2,
-    FDB_SIDEBAND_QUERY_CLIENT = 3,
+    FDB_SIDEBAND_QUERY_SESSION_INFO = 3,
     FDB_SIDEBAND_QUERY_EVT_CACHE = 4,
     FDB_SIDEBAND_KICK_WATCHDOG = 5,
     FDB_SIDEBAND_FEED_WATCHDOG = 6,
+    FDB_SIDEBAND_QUERY_PEER_SESSION_INFO = 7,
     FDB_SIDEBAND_SYSTEM_MAX = 4095,
     FDB_SIDEBAND_USER_MIN = FDB_SIDEBAND_SYSTEM_MAX + 1
 };
@@ -509,6 +510,11 @@ public:
     EFdbMessageType type() const
     {
         return mType;
+    }
+
+    uint32_t flag() const
+    {
+        return mFlag;
     }
 
     static const char *getMsgTypeName(EFdbMessageType type);

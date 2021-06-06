@@ -322,6 +322,7 @@ protected:
     bool requestServiceAddress(const char *server_name = 0);
     bool releaseServiceAddress();
     void onSidebandInvoke(CBaseJob::Ptr &msg_ref);
+    void onSidebandReply(CBaseJob::Ptr &msg_ref);
 
     virtual bool onMessageAuthentication(CFdbMessage *msg, CFdbSession *session);
     virtual bool onEventAuthentication(CFdbMessage *msg, CFdbSession *session);

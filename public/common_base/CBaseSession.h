@@ -30,15 +30,29 @@ class CBaseSession : public CBaseFdWatch
 public:
     struct CStatisticsData
     {
-        uint32_t mRequest;
-        uint32_t mReply;
+        uint32_t mSyncRequest;
+        uint32_t mSyncReply;
+        uint32_t mAsyncRequest;
+        uint32_t mAsyncReply;
         uint32_t mBroadcast;
         uint32_t mPublish;
+        uint32_t mSend;
+        uint32_t mGetEvent;
+        uint32_t mReturnEvent;
+        uint32_t mSyncStatus;
+        uint32_t mAsyncStatus;
         CStatisticsData()
-            : mRequest(0)
-            , mReply(0)
+            : mSyncRequest(0)
+            , mSyncReply(0)
+            , mAsyncRequest(0)
+            , mAsyncReply(0)
             , mBroadcast(0)
             , mPublish(0)
+            , mSend(0)
+            , mGetEvent(0)
+            , mReturnEvent(0)
+            , mSyncStatus(0)
+            , mAsyncStatus(0)
         {
         }
     };
@@ -108,7 +122,7 @@ protected:
     virtual void doSubscribeReq(NFdbBase::CFdbMessageHeader &head, bool subscribe) {}
     virtual void doUpdate(NFdbBase::CFdbMessageHeader &head) {}
 
-    void doStatistics(FdbMsgCode_t code, CStatisticsData &stat_data);
+    void doStatistics(EFdbMessageType type, uint32_t flag, CStatisticsData &stat_data);
 
 private:
     void parsePrefix(const uint8_t *data);

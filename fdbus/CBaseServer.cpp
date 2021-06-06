@@ -21,7 +21,6 @@
 #include <utils/CFdbIfMessageHeader.h>
 #include <server/CFdbIfNameServer.h>
 #include <utils/Log.h>
-#include "CFdbWatchdog.h"
 
 CServerSocket::CServerSocket(CBaseServer *owner
                              , FdbSocketId_t skid
@@ -289,69 +288,6 @@ void CBaseServer::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
                             session->sid(), security_level);
                 }
             }
-        }
-        break;
-        case FDB_SIDEBAND_QUERY_CLIENT:
-        {
-            NFdbBase::FdbMsgClientTable clt_tbl;
-            clt_tbl.set_endpoint_name(name().c_str());
-            clt_tbl.set_server_name(nsName().c_str());
-            auto &containers = getContainer();
-            for (auto socket_it = containers.begin(); socket_it != containers.end(); ++socket_it)
-            {
-                auto container = socket_it->second;
-                if (!container->mConnectedSessionTable.empty())
-                {
-                    // get a snapshot of the table to avoid modification of the table in callback
-                    auto tbl = container->mConnectedSessionTable;
-                    for (auto session_it = tbl.begin(); session_it != tbl.end(); ++session_it)
-                    {
-                        auto session = *session_it;
-                        CFdbSessionInfo sinfo;
-                        session->getSessionInfo(sinfo);
-                        auto cinfo = clt_tbl.add_client_tbl();
-                        cinfo->set_peer_name(session->senderName().c_str());
-                        std::string addr;
-                        if (sinfo.mContainerSocket.mAddress->mType == FDB_SOCKET_IPC)
-                        {
-                            addr = sinfo.mContainerSocket.mAddress->mAddr.c_str();
-                        }
-                        else
-                        {
-                            addr = sinfo.mConn->mPeerIp + ":" +
-                                   std::to_string(sinfo.mConn->mPeerPort);
-                        }
-                        cinfo->set_peer_address(addr.c_str());
-                        cinfo->set_security_level(session->securityLevel());
-
-                        int32_t peer_udp_port;
-                        container->getUDPDestAddr(peer_udp_port);
-                        cinfo->set_udp_port(peer_udp_port);
-                        int32_t dog_status = mWatchdog ?
-                                    mWatchdog->queryDog(session) : NFdbBase::FDB_DOG_ST_NON_EXIST;
-                        cinfo->set_dog_status((NFdbBase::FdbMsgDogStatus)dog_status);
-                        cinfo->set_pid(session->pid());
-
-                        auto &session_tcp_tx_statics = session->getStatistics().mTx;
-                        auto &msg_tcp_tx_statics = cinfo->tcp_tx_statistics();
-                        msg_tcp_tx_statics.mRequest = session_tcp_tx_statics.mRequest;
-                        msg_tcp_tx_statics.mReply = session_tcp_tx_statics.mReply;
-                        msg_tcp_tx_statics.mBroadcast = session_tcp_tx_statics.mBroadcast;
-                        msg_tcp_tx_statics.mPublish = session_tcp_tx_statics.mPublish;
-
-                        auto &session_tcp_rx_statics = session->getStatistics().mRx;
-                        auto &msg_tcp_rx_statics = cinfo->tcp_rx_statistics();
-                        msg_tcp_rx_statics.mRequest = session_tcp_rx_statics.mRequest;
-                        msg_tcp_rx_statics.mReply = session_tcp_rx_statics.mReply;
-                        msg_tcp_rx_statics.mBroadcast = session_tcp_rx_statics.mBroadcast;
-                        msg_tcp_rx_statics.mPublish = session_tcp_rx_statics.mPublish;
-
-                        cinfo->qos(session->qos());
-                    }
-                }
-            }
-            CFdbParcelableBuilder builder(clt_tbl);
-            msg->replySideband(msg_ref, builder);
         }
         break;
         default:
