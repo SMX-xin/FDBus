@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <utils/Log.h>
 #include <algorithm>
 #include <iostream>  
 #include <stdlib.h>  
@@ -168,8 +169,7 @@ bool CLogFileManager::scanDir()
     std::string file_path = mLogPath + FDB_PATH_SEPARATOR "*.*";
     if ((lf = _findfirst(file_path.c_str(), &file)) == -1)
     {
-        std::cout << "CLogFileManager: Error! unable to access directory "
-                  << mLogPath.c_str() << std::endl;
+        LOG_E("CLogFileManager: unable to access directory %s\n",  mLogPath.c_str());
         return false;
     }
     while(_findnext(lf, &file) == 0)
@@ -184,14 +184,25 @@ bool CLogFileManager::scanDir()
 
     if ((dir = opendir(mLogPath.c_str())) == 0)
     {
-        std::cout << "CLogFileManager: Error! unable to access directory "
-                  << mLogPath.c_str() << std::endl;
+        LOG_E("CLogFileManager: unable to access directory %s\n", mLogPath.c_str());
         return false;
     }  
 
     while ((ptr = readdir(dir)) != 0)
     {
 #ifdef CONFIG_QNX_DIRENT
+        int dirflags = 0;
+        // Turn on stat info in the dirent.
+        if ((dirflags = dircntl(dir, D_GETFLAG)) == -1)
+        {
+            LOG_E("CLogFileManager: could not request stat information for dir %s.\n", mLogPath.c_str());
+            return false;
+        }
+        else if (dircntl(dir, D_SETFLAG, dirflags | D_FLAG_STAT) == -1)
+        {
+            LOG_E("CLogFileManager: Could not request stat information for dir %s\n", mLogPath.c_str());
+            return false;
+        }
         bool found = false;
         for(struct dirent_extra *extra = _DEXTRA_FIRST(ptr);
             _DEXTRA_VALID(extra, ptr);
@@ -201,6 +212,7 @@ bool CLogFileManager::scanDir()
             {
                 /* Data includes information as returned by stat() */
                 case _DTYPE_STAT:
+                case _DTYPE_LSTAT:
                 {
                     struct dirent_extra_stat *extra_stat = (struct dirent_extra_stat *)extra;
                     if (S_ISREG(extra_stat->d_stat.st_mode))
@@ -219,7 +231,7 @@ bool CLogFileManager::scanDir()
             }
         }
 #else
-        if(ptr->d_type == DT_REG)
+        if (ptr->d_type == DT_REG)
         {
             addFile(ptr->d_name);
         }
