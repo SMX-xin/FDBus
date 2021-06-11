@@ -18,7 +18,7 @@ option(fdbus_QNX_KEEPALIVE "QNX style keepalive for TCP" OFF)
 option(fdbus_QNX_DIRENT "QNX style directory entry" OFF)
 option(fdbus_SEC_USING_SSL "Using SSL for security" OFF)
 option(fdbus_FORCE_LOCALHOST "Force localhost for local communication" OFF)
-option(fdbus_USING_ZIP "using ZIP Lib to compress logs" ON)
+option(fdbus_USING_ZIP "using ZIP Lib to compress logs" OFF)
 
 if (MSVC)
     add_definitions("-D__WIN32__")

@@ -83,7 +83,7 @@ protected:
             invoke(NFdbBase::REQ_SET_TRACE_CONFIG, builder);
             }
         }
-        else if ((gFdbLogConfig.fdb_config_mode == CFG_MODE_INCREMENTAL))
+        else if (gFdbLogConfig.fdb_config_mode == CFG_MODE_INCREMENTAL)
         {
             invoke(NFdbBase::REQ_GET_LOGGER_CONFIG);
             invoke(NFdbBase::REQ_GET_TRACE_CONFIG);

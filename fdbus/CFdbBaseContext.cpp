@@ -27,9 +27,14 @@ CFdbBaseContext::CFdbBaseContext(const char *worker_name)
 {
 }
 
-bool CFdbBaseContext::start(int32_t flag, int32_t housekeeping_interval)
+bool CFdbBaseContext::start(uint32_t flag)
 {
-    auto ret = CBaseWorker::start(FDB_WORKER_ENABLE_FD_LOOP | flag);
+    return CBaseWorker::start(FDB_WORKER_ENABLE_FD_LOOP | flag);
+}
+
+bool CFdbBaseContext::startHouseKeeping(uint32_t flag, int32_t housekeeping_interval)
+{
+    auto ret = start(flag);
     if (ret)
     {
         enableHosekeeping(housekeeping_interval);

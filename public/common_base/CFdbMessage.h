@@ -567,7 +567,7 @@ public:
     {
         return mStringData;
     }
-    const int32_t lifeTime() const
+    int32_t lifeTime() const
     {
         return mLifeTime;
     }

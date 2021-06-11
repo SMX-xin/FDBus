@@ -35,12 +35,20 @@ public:
 
     int32_t build()
     {
+#ifdef CONFIG_PROTOBUF_4_0_X
         return (int32_t)mMessage.ByteSizeLong();
+#else
+        return (int32_t)mMessage.ByteSize();
+#endif
     }
 
     int32_t bufferSize()
     {
+#ifdef CONFIG_PROTOBUF_4_0_X
         return (int32_t)mMessage.ByteSizeLong();
+#else
+        return (int32_t)mMessage.ByteSize();
+#endif
     }
 
     const uint8_t *buffer()

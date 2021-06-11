@@ -32,6 +32,7 @@ else()
     set(RULE_DIR ${CMAKE_SOURCE_DIR})
     include(rule_base.cmake)
 endif()
+add_definitions("-DCONFIG_PROTOBUF_4_0_X")
 
 get_filename_component(PACKAGE_SOURCE_ROOT ${CMAKE_SOURCE_DIR} PATH)
 get_filename_component(PACKAGE_SOURCE_ROOT ${PACKAGE_SOURCE_ROOT} PATH)

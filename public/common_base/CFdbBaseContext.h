@@ -32,7 +32,8 @@ public:
 
     CFdbBaseContext(const char *worker_name = "FDBusContext");
     virtual ~CFdbBaseContext();
-    bool start(int32_t flag = 0, int32_t housekeeping_interval = -1);
+    bool start(uint32_t flag = 0);
+    bool startHouseKeeping(uint32_t flag = 0, int32_t housekeeping_interval = -1);
     bool init(uint32_t flag = FDB_WORKER_DEFAULT);
 
     CBaseEndpoint *getEndpoint(FdbEndpointId_t server_id);
