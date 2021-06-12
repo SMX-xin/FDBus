@@ -155,25 +155,25 @@ void CBaseSession::processPayload()
         return;
     }
 
-    doStatistics(head.type(), head.flag(), mStatistics.mRx);
-    switch (head.type())
+    auto type = head.type();
+    switch (type)
     {
         case FDB_MT_REQUEST:
         case FDB_MT_SIDEBAND_REQUEST:
         case FDB_MT_GET_EVENT:
         case FDB_MT_PUBLISH:
+            doStatistics(type, head.flag(), mStatistics.mRx);
             doRequest(head);
             break;
         case FDB_MT_RETURN_EVENT:
         case FDB_MT_REPLY:
         case FDB_MT_SIDEBAND_REPLY:
+        case FDB_MT_STATUS:
             doResponse(head);
             break;
         case FDB_MT_BROADCAST:
+            doStatistics(type, head.flag(), mStatistics.mRx);
             doBroadcast(head);
-            break;
-        case FDB_MT_STATUS:
-            doResponse(head);
             break;
         case FDB_MT_SUBSCRIBE_REQ:
             if (head.code() == FDB_CODE_SUBSCRIBE)

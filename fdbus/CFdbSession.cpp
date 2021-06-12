@@ -363,7 +363,9 @@ void CFdbSession::doResponse(NFdbBase::CFdbMessageHeader &head)
             mPayloadBuffer = 0;
             if (!msg->sync())
             {
-                switch (msg->mType)
+                auto type = msg->type();
+                doStatistics(type, head.flag(), mStatistics.mRx);
+                switch (type)
                 {
                     case FDB_MT_REQUEST:
                         object->doReply(msg_ref);
@@ -374,12 +376,16 @@ void CFdbSession::doResponse(NFdbBase::CFdbMessageHeader &head)
                     case FDB_MT_GET_EVENT:
                         object->doReturnEvent(msg_ref);
                     break;
-                    case FDB_MT_STATUS:
-                        object->doStatus(msg_ref);
-                    break;
-                    case FDB_MT_SUBSCRIBE_REQ:
-                    break;
                     default:
+                        if (head.type() == FDB_MT_STATUS)
+                        {
+                            object->doStatus(msg_ref);
+                        }
+                        else
+                        {
+                            LOG_E("CFdbSession: request type %d doesn't match response type %d!\n",
+                                  type, head.type());
+                        }
                     break;
                 }
             }
@@ -546,7 +552,22 @@ void CFdbSession::terminateMessage(CBaseJob::Ptr &job, int32_t status, const cha
         msg->setStatusMsg(status, reason);
         if (!msg->sync())
         {
-            mContainer->owner()->doReply(job);
+            auto object = mContainer->owner();
+            switch (msg->type())
+            {
+                case FDB_MT_REQUEST:
+                    object->doReply(job);
+                break;
+                case FDB_MT_SIDEBAND_REQUEST:
+                    object->onSidebandReply((job));
+                break;
+                case FDB_MT_GET_EVENT:
+                    object->doReturnEvent((job));
+                break;
+                default:
+                    object->doStatus((job));
+                break;
+            }
         }
         msg->terminate(job);
     }

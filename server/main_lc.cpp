@@ -111,8 +111,29 @@ private:
 
     void printClients(NFdbBase::FdbMsgClientTable &client_tbl)
     {
-        std::cout << "[" << client_tbl.server_name() << "]-"
-                     "[" << client_tbl.endpoint_name() << "]" << std::endl;
+        std::cout << "Server: " << client_tbl.server_name()
+                  << "; Endpoint: " << client_tbl.endpoint_name()
+                  << "; Context Job Queue: ";
+        if (client_tbl.has_context_job_queue_size())
+        {
+            std::cout << client_tbl.context_job_queue_size()
+                      << "; Worker Job Queue: ";
+        }
+        else
+        {
+            std::cout << "NA"
+                      << "; Worker Job Queue: ";
+        }
+        if (client_tbl.has_worker_job_queue_size())
+        {
+            std::cout << client_tbl.worker_job_queue_size();
+        }
+        else
+        {
+            std::cout << "NA";
+        }
+        std::cout << std::endl;
+
         auto &client_list = client_tbl.client_tbl();
         for (auto it = client_list.vpool().begin(); it != client_list.vpool().end(); ++it)
         {
@@ -157,11 +178,11 @@ private:
                                     << "; dog: " << dog_status
                                     << std::endl;
             }
-            printf("           |%-10s|%-10s|%-10s|%-10s|%-10s|%-10s|%-10s|%-10s|%-10s|%-10s|%-10s\n",
+            printf("           |%-10s|%-10s|%-10s|%-10s|%-10s|%-10s|%-10s|%-10s|%-10s|%-10s|%-10s|%-10s\n",
                    "sync req",      "sync rep",     "async req",    "async rep",
                    "broadcast",     "publish",      "send",         "get evt",
-                   "ret evt",     "sync stat",  "async stat");
-            printf("       tx: |%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d\n",
+                   "ret evt",     "sync stat",  "async stat", "Queue Size");
+            printf("       tx: |%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d\n",
                     client_info.tcp_tx_statistics().mSyncRequest,
                     client_info.tcp_tx_statistics().mSyncReply,
                     client_info.tcp_tx_statistics().mAsyncRequest,
@@ -172,9 +193,10 @@ private:
                     client_info.tcp_tx_statistics().mGetEvent,
                     client_info.tcp_tx_statistics().mReturnEvent,
                     client_info.tcp_tx_statistics().mSyncStatus,
-                    client_info.tcp_tx_statistics().mAsyncStatus
+                    client_info.tcp_tx_statistics().mAsyncStatus,
+                    client_info.tx_queue_size()
                     );
-            printf("       rx: |%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d\n",
+            printf("       rx: |%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d|%-10d\n",
                     client_info.tcp_rx_statistics().mSyncRequest,
                     client_info.tcp_rx_statistics().mSyncReply,
                     client_info.tcp_rx_statistics().mAsyncRequest,
@@ -185,7 +207,8 @@ private:
                     client_info.tcp_rx_statistics().mGetEvent,
                     client_info.tcp_rx_statistics().mReturnEvent,
                     client_info.tcp_rx_statistics().mSyncStatus,
-                    client_info.tcp_rx_statistics().mAsyncStatus
+                    client_info.tcp_rx_statistics().mAsyncStatus,
+                    0
                     );
         }
     }

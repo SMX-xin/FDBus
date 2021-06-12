@@ -822,6 +822,14 @@ void CBaseEndpoint::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
             NFdbBase::FdbMsgClientTable clt_tbl;
             clt_tbl.set_endpoint_name(name().c_str());
             clt_tbl.set_server_name(nsName().c_str());
+            if (mContext)
+            {
+                clt_tbl.set_context_job_queue_size(mContext->jobQueueSize(false) + mContext->jobQueueSize(true));
+            }
+            if (mWorker)
+            {
+                clt_tbl.set_worker_job_queue_size(mWorker->jobQueueSize(false) + mWorker->jobQueueSize(true));
+            }
             auto &containers = getContainer();
             for (auto socket_it = containers.begin(); socket_it != containers.end(); ++socket_it)
             {
@@ -888,6 +896,7 @@ void CBaseEndpoint::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
                         msg_tcp_rx_statics.mAsyncStatus     = session_tcp_rx_statics.mAsyncStatus;
 
                         cinfo->set_qos(session->qos());
+                        cinfo->set_tx_queue_size(session->getPendingChunkSize());
                     }
                 }
             }
@@ -907,7 +916,7 @@ void CBaseEndpoint::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
             if (session)
             {
                 invokeSideband(query.sid(), new CQueryPeerSessionMsg(FDB_SIDEBAND_QUERY_SESSION_INFO,
-                                                                     msg_ref, session->qos()));
+                                                                     msg_ref, session->qos()), 0, 0, 5000);
             }
             else
             {

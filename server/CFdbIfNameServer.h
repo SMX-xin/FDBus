@@ -822,6 +822,14 @@ public:
     {
         mSid = id;
     }
+    uint32_t tx_queue_size() const
+    {
+        return mTxQueueSize;
+    }
+    void set_tx_queue_size(uint32_t size)
+    {
+        mTxQueueSize = size;
+    }
 
     void serialize(CFdbSimpleSerializer &serializer) const
     {
@@ -835,6 +843,7 @@ public:
                    << mTcpRxStatistics
                    << (uint8_t)mQOS
                    << (int32_t)mSid
+                   << mTxQueueSize
                    ;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
@@ -851,7 +860,8 @@ public:
                      >> mTcpTxStatistics
                      >> mTcpRxStatistics
                      >> qos
-                     >> sid;
+                     >> sid
+                     >> mTxQueueSize
                      ;
         mDogStatus = (FdbMsgDogStatus)dog_status;
         mQOS = (EFdbQOS)qos;
@@ -868,11 +878,18 @@ private:
     FdbMsgStatisticsData mTcpRxStatistics;
     EFdbQOS mQOS;
     FdbSessionId_t mSid;
+    uint32_t mTxQueueSize;
 };
 
 class FdbMsgClientTable : public IFdbParcelable
 {
 public:
+    FdbMsgClientTable()
+        : mContextJobQueueSize(0)
+        , mWorkerJobQueueSize(0)
+        , mOption(0)
+    {
+    }
     const std::string &endpoint_name() const
     {
         return mEndpointName;
@@ -897,23 +914,72 @@ public:
     {
         return mClientTbl.Add();
     }
+    uint32_t context_job_queue_size() const
+    {
+        return mContextJobQueueSize;
+    }
+    void set_context_job_queue_size(uint32_t size)
+    {
+        mContextJobQueueSize = size;
+        mOption |= mMaskHasContext;
+    }
+    bool has_context_job_queue_size() const
+    {
+        return !!(mOption & mMaskHasContext);
+    }
+    uint32_t worker_job_queue_size() const
+    {
+        return mWorkerJobQueueSize;
+    }
+    void set_worker_job_queue_size(uint32_t size)
+    {
+        mWorkerJobQueueSize = size;
+        mOption |= mMaskHasWorker;
+    }
+    bool has_worker_job_queue_size() const
+    {
+        return !!(mOption & mMaskHasWorker);
+    }
 
     void serialize(CFdbSimpleSerializer &serializer) const
     {
         serializer << mEndpointName
                    << mServerName 
-                   << mClientTbl;
+                   << mClientTbl
+                   << mOption;
+        if (mOption & mMaskHasContext)
+        {
+            serializer << mContextJobQueueSize;
+        }
+        if (mOption & mMaskHasWorker)
+        {
+            serializer << mWorkerJobQueueSize;
+        }
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
         deserializer >> mEndpointName
                      >> mServerName 
-                     >> mClientTbl;
+                     >> mClientTbl
+                     >> mOption;
+        if (mOption & mMaskHasContext)
+        {
+            deserializer >> mContextJobQueueSize;
+        }
+        if (mOption & mMaskHasWorker)
+        {
+            deserializer >> mWorkerJobQueueSize;
+        }
     }
 private:
     std::string mEndpointName;
     std::string mServerName;
+    uint32_t mContextJobQueueSize;
+    uint32_t mWorkerJobQueueSize;
     CFdbParcelableArray<FdbMsgClientInfo> mClientTbl;
+    uint8_t mOption;
+        static const uint8_t mMaskHasContext = 1 << 0;
+        static const uint8_t mMaskHasWorker = 1 << 1;
 };
 
 class FdbMsgQueryPeerInfo : public IFdbParcelable
