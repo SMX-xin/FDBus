@@ -579,9 +579,11 @@ void TCPSocket::Open(const IPAddress& ip, Options *options, bool disableNaggle){
     int flags = fcntl(CastToSocket(this->socket), F_GETFD);
     fcntl(CastToSocket(this->socket), F_SETFD, flags | FD_CLOEXEC);
 
-#ifdef CONFIG_SOCKET_PEERCRED
     if (socket_type == SCKT_SOCKET_UNIX)
     {
+#ifdef CONFIG_QNX_PEERCRED
+        getpeereid(CastToSocket(socket), &uid, &gid);
+#else
         struct ucred ucred;
         socklen_t len = sizeof(struct ucred);
         if (getsockopt(CastToSocket(socket), SOL_SOCKET, SO_PEERCRED, &ucred, &len) != -1)
@@ -590,8 +592,8 @@ void TCPSocket::Open(const IPAddress& ip, Options *options, bool disableNaggle){
             gid = ucred.gid;
             uid = ucred.uid;
         }
-    }
 #endif
+    }
 #endif
 };
 
@@ -673,9 +675,11 @@ void TCPServerSocket::Accept(TCPSocket &sock, Options *options){
         fcntl(CastToSocket(sock.socket), F_SETFD, flags | FD_CLOEXEC);
     }
 
-#ifdef CONFIG_SOCKET_PEERCRED
     if (socket_type == SCKT_SOCKET_UNIX)
     {
+#ifdef CONFIG_QNX_PEERCRED
+        getpeereid(CastToSocket(socket), &sock.uid, &sock.gid);
+#else
         int optval = 1;
         setsockopt(CastToSocket(sock.socket), SOL_SOCKET, SO_PASSCRED, &optval, sizeof(optval));
 
@@ -687,8 +691,8 @@ void TCPServerSocket::Accept(TCPSocket &sock, Options *options){
             sock.gid = ucred.gid;
             sock.uid = ucred.uid;
         }
-    }
 #endif
+    }
 #endif
     sock.setNonBlock(options ? options->mNonBlock : true);
     

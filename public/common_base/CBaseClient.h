@@ -125,7 +125,14 @@ protected:
      * Check whether connection is allowed for the host.
      * Warning!!! It is running in the context of FDB_CONTEXT!!!
      */
-    virtual bool connectionEnabled(const NFdbBase::FdbMsgAddressList &addr_list)
+    struct CConnectionInfo
+    {
+        const std::string *mServiceName;
+        const std::string *mEndpointName;
+        const std::string *mHostName;
+        bool mIsLocal;
+    };
+    virtual bool connectionEnabled(const CConnectionInfo &conn_info)
     {
         return true;
     }

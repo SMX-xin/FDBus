@@ -94,6 +94,7 @@ private:
         CFdbToken::tTokenList mTokens;
         bool mAllowTcpSecure;
         bool mAllowTcpNormal;
+        std::string mEndpointName;
     };
     typedef std::map<std::string, CSvcRegistryEntry> tRegistryTbl;
     typedef std::map<std::string, CTCPAddressAllocator> tTCPAllocatorTbl;
@@ -159,6 +160,7 @@ private:
                             EFdbSocketType skt_type,
                             NFdbBase::FdbMsgAddressList *msg_addr_list);
     bool addServiceAddress(const std::string &svc_name,
+                            const char *endpoint_name,
                             FdbSessionId_t sid,
                             EFdbSocketType skt_type,
                             NFdbBase::FdbMsgAddressList *msg_addr_list,
@@ -166,7 +168,7 @@ private:
     void setHostInfo(CFdbSession *session, NFdbBase::FdbMsgServiceInfo *msg_svc_info, const char *svc_name);
     void broadServiceAddress(tRegistryTbl::iterator &reg_it, CFdbMessage *msg, FdbMsgCode_t msg_code);
     bool bindNsAddress(tAddressDescTbl &addr_tbl);
-    bool rebindToAddress(CFdbAddressDesc *addr_desc, const char *svc_name);
+    bool rebindToAddress(CFdbAddressDesc *addr_desc, const char *svc_name, const char *endpoint_name);
     void populateTokens(const CFdbToken::tTokenList &tokens,
                         NFdbBase::FdbMsgAddressList &list);
 

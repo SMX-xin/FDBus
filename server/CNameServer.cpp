@@ -151,6 +151,7 @@ void CNameServer::populateServerTable(CFdbSession *session, NFdbBase::FdbMsgServ
         auto msg_svc_info = svc_tbl.add_service_tbl();
         setHostInfo(session, msg_svc_info, 0);
         msg_svc_info->service_addr().set_service_name("");
+        msg_svc_info->service_addr().set_endpoint_name("");
         msg_svc_info->service_addr().set_host_name("");
         msg_svc_info->service_addr().set_is_local(is_local);
     }
@@ -163,6 +164,7 @@ void CNameServer::populateServerTable(CFdbSession *session, NFdbBase::FdbMsgServ
             // lssvc only need to get UDP port of servers
             populateAddrList(it->second.mAddrTbl, msg_svc_info->service_addr(), FDB_SOCKET_MAX);
             msg_svc_info->service_addr().set_service_name(it->first);
+            msg_svc_info->service_addr().set_endpoint_name(it->second.mEndpointName);
             msg_svc_info->service_addr().set_host_name(mHostProxy->hostName());
             msg_svc_info->service_addr().set_is_local(is_local);
         }
@@ -230,6 +232,7 @@ bool CNameServer::addServiceAddress(const std::string &svc_name,
     if (msg_addr_list)
     {
         msg_addr_list->set_service_name(svc_name);
+        msg_addr_list->set_endpoint_name(addr_tbl.mEndpointName);
         msg_addr_list->set_host_name((mHostProxy->hostName()));
         msg_addr_list->set_is_local(true);
     }
@@ -244,6 +247,7 @@ bool CNameServer::addServiceAddress(const std::string &svc_name,
 }
 
 bool CNameServer::addServiceAddress(const std::string &svc_name,
+                                    const char *endpoint_name,
                                     FdbSessionId_t sid,
                                     EFdbSocketType skt_type,
                                     NFdbBase::FdbMsgAddressList *msg_addr_list,
@@ -256,6 +260,10 @@ bool CNameServer::addServiceAddress(const std::string &svc_name,
         populateTokens(addr_tbl.mTokens, *msg_addr_list);
     }
     addr_tbl.mSid = sid;
+    if (endpoint_name)
+    {
+        addr_tbl.mEndpointName = endpoint_name;
+    }
     addr_tbl.mAllowTcpSecure = !!(flag & FDB_NS_ALLOW_TCP_SECURE);
     addr_tbl.mAllowTcpNormal = !!(flag & FDB_NS_ALLOW_TCP_NORMAL);
 
@@ -282,7 +290,8 @@ void CNameServer::onAllocServiceAddressReq(CBaseJob::Ptr &msg_ref)
     }
 
     NFdbBase::FdbMsgAddressList reply_addr_list;
-    if (!addServiceAddress(svc_name.name(), sid, getSocketType(sid), &reply_addr_list, svc_name.flag()))
+    if (!addServiceAddress(svc_name.name(), svc_name.endpoint_name().c_str(), sid,
+                           getSocketType(sid), &reply_addr_list, svc_name.flag()))
     {
         msg->status(msg_ref, NFdbBase::FDB_ST_NOT_AVAILABLE);
         return;
@@ -449,14 +458,17 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
     tAddressDescTbl new_addr_tbl;
     NFdbBase::FdbMsgAddressList broadcast_ipc_addr_list;
     broadcast_ipc_addr_list.set_service_name(svc_name);
+    broadcast_ipc_addr_list.set_endpoint_name(addr_tbl.mEndpointName);
     broadcast_ipc_addr_list.set_host_name(mHostProxy->hostName());
     
     NFdbBase::FdbMsgAddressList broadcast_tcp_addr_list;
     broadcast_tcp_addr_list.set_service_name(svc_name);
+    broadcast_tcp_addr_list.set_endpoint_name(addr_tbl.mEndpointName);
     broadcast_tcp_addr_list.set_host_name(mHostProxy->hostName());
 
     NFdbBase::FdbMsgAddressList broadcast_all_addr_list;
     broadcast_all_addr_list.set_service_name(svc_name);
+    broadcast_all_addr_list.set_endpoint_name(addr_tbl.mEndpointName);
     broadcast_all_addr_list.set_host_name(mHostProxy->hostName());
 
     bool is_host_server = svc_name == CNsConfig::getHostServerName();
@@ -516,7 +528,7 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
         {
             if (desc->mStatus != CFdbAddressDesc::ADDR_BOUND)
             {
-                if (!rebindToAddress(desc, svc_name.c_str()))
+                if (!rebindToAddress(desc, svc_name.c_str(), addr_tbl.mEndpointName.c_str()))
                 {
                     if (desc_it != addr_tbl.mAddrTbl.end())
                     {
@@ -601,7 +613,7 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
     }
     else
     {
-        LOG_I("CNameServer: Service %s is registered.\n", svc_name.c_str());
+        LOG_I("CNameServer: Service %s (%s) is registered.\n", svc_name.c_str(), addr_tbl.mEndpointName.c_str());
     }
     
     if (is_host_server)
@@ -681,7 +693,7 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
     }
 }
 
-bool CNameServer::rebindToAddress(CFdbAddressDesc *addr_desc, const char *svc_name)
+bool CNameServer::rebindToAddress(CFdbAddressDesc *addr_desc, const char *svc_name, const char *endpoint_name)
 {
     if (addr_desc->mRebindCount >= CNsConfig::getAddressBindRetryCnt())
     {
@@ -732,6 +744,7 @@ bool CNameServer::rebindToAddress(CFdbAddressDesc *addr_desc, const char *svc_na
             item->set_udp_port(udp_port);
         }
         addr_list.set_service_name(svc_name);
+        addr_list.set_endpoint_name(endpoint_name);
         addr_list.set_host_name((mHostProxy->hostName()));
         addr_list.set_is_local(true);
         CFdbParcelableBuilder builder(addr_list);
@@ -749,7 +762,8 @@ void CNameServer::notifyRemoteNameServerDrop(const char *host_name)
     NFdbBase::FdbMsgAddressList broadcast_addr_list;
     auto svc_name = CNsConfig::getNameServerName();
 
-    broadcast_addr_list.set_service_name(svc_name);
+    broadcast_addr_list.set_service_name(nsName());
+    broadcast_addr_list.set_endpoint_name(name());
     broadcast_addr_list.set_host_name(host_name);
 
     broadcast_addr_list.set_is_local(false);
@@ -794,6 +808,7 @@ void CNameServer::removeService(tRegistryTbl::iterator &reg_it)
     LOG_I("CNameServer: Service %s is unregistered.\n", svc_name);
     NFdbBase::FdbMsgAddressList broadcast_addr_list;
     broadcast_addr_list.set_service_name(svc_name);
+    broadcast_addr_list.set_endpoint_name(reg_it->second.mEndpointName);
     broadcast_addr_list.set_host_name(mHostProxy->hostName());
 
     broadcast_addr_list.set_is_local(true);
@@ -895,6 +910,7 @@ void CNameServer::broadServiceAddress(tRegistryTbl::iterator &reg_it, CFdbMessag
     }
     
     addr_list.set_service_name(reg_it->first);
+    addr_list.set_endpoint_name(reg_it->second.mEndpointName);
     addr_list.set_host_name(mHostProxy->hostName());
     if ((msg_code == NFdbBase::NTF_SERVICE_ONLINE_INTER_MACHINE) ||
         (msg_code == NFdbBase::NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE))
@@ -1348,10 +1364,9 @@ bool CNameServer::online(const char *hs_url, const char *hs_name,
     }
 
     mHostProxy = new CHostProxy(this, hs_name);
-    auto ns_name = name().c_str();
-    addServiceAddress(ns_name, FDB_INVALID_ID, FDB_SOCKET_IPC, 0, TCPSecureEnabled() ?
+    addServiceAddress(nsName(), name().c_str(), FDB_INVALID_ID, FDB_SOCKET_IPC, 0, TCPSecureEnabled() ?
                         (FDB_NS_ALLOW_TCP_SECURE | FDB_NS_ALLOW_TCP_NORMAL) : FDB_NS_ALLOW_TCP_NORMAL);
-    auto it = mRegistryTbl.find(ns_name);
+    auto it = mRegistryTbl.find(nsName().c_str());
     if (it == mRegistryTbl.end())
     {
         LOG_E("Opps! Something wrong in Name Server!\n");

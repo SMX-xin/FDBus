@@ -83,7 +83,8 @@ protected:
                         prev_ip = host_addr.ip_address().c_str();
                         prev_host = host_addr.host_name().c_str();
                     }
-                    std::cout << "    [" << service_addr.service_name() << "]" << std::endl;
+                    std::cout << "    [" << service_addr.service_name()
+                              << " (" << service_addr.endpoint_name() << ")]" << std::endl;
                     auto &addr_list = service_addr.address_list();
                     for (auto addr_it = addr_list.vpool().begin();
                             addr_it != addr_list.vpool().end(); ++addr_it)
@@ -132,13 +133,15 @@ protected:
                 if (msg_addr_list.address_list().empty())
                 {
                     std::cout << "[" << msg_addr_list.service_name()
-                              << "]@" << msg_addr_list.host_name() << location
+                              << " (" << msg_addr_list.endpoint_name()
+                              << ")]@" << msg_addr_list.host_name() << location
                               << " - Dropped" << std::endl;
                 }
                 else
                 {
                     std::cout << "[" << msg_addr_list.service_name()
-                              << "]@" << msg_addr_list.host_name() << location
+                              << " (" << msg_addr_list.endpoint_name()
+                              << ")]@" << msg_addr_list.host_name() << location
                               << " - Online" << std::endl;
                     auto &addr_list = msg_addr_list.address_list();
                     for (auto it = addr_list.vpool().begin(); it != addr_list.vpool().end(); ++it)

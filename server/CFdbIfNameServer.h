@@ -212,6 +212,18 @@ public:
     {
         mHostName = name;
     }
+    std::string &endpoint_name()
+    {
+        return mEndpointName;
+    }
+    void set_endpoint_name(const std::string &name)
+    {
+        mEndpointName = name;
+    }
+    void set_endpoint_name(const char *name)
+    {
+        mEndpointName = name;
+    }
     bool is_local() const
     {
         return mIsLocal;
@@ -242,6 +254,7 @@ public:
     {
         serializer << mServiceName
                    << mHostName
+                   << mEndpointName
                    << mIsLocal
                    << mAddressList
                    << mOptions;
@@ -254,6 +267,7 @@ public:
     {
         deserializer >> mServiceName
                      >> mHostName
+                     >> mEndpointName
                      >> mIsLocal
                      >> mAddressList
                      >> mOptions;
@@ -265,6 +279,7 @@ public:
 private:
     std::string mServiceName;
     std::string mHostName;
+    std::string mEndpointName;
     bool mIsLocal;
     CFdbParcelableArray<FdbMsgAddressItem> mAddressList;
     FdbMsgTokens mTokenList;
@@ -372,6 +387,18 @@ public:
     {
         mName = n;
     }
+    std::string &endpoint_name()
+    {
+        return mEndpointName;
+    }
+    void set_endpoint_name(const std::string &n)
+    {
+        mEndpointName = n;
+    }
+    void set_endpoint_name(const char *n)
+    {
+        mEndpointName = n;
+    }
 
     bool local_only() const
     {
@@ -428,14 +455,19 @@ public:
 
     void serialize(CFdbSimpleSerializer &serializer) const
     {
-        serializer << mName << mFlag;
+        serializer << mName
+                   << mFlag
+                   << mEndpointName;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
-        deserializer >> mName >> mFlag;
+        deserializer >> mName
+                     >> mFlag
+                     >> mEndpointName;
     }
 private:
     std::string mName;
+    std::string mEndpointName;
     uint8_t mFlag;
 };
 

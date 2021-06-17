@@ -161,6 +161,7 @@ void CIntraNameProxy::registerService(const char *svc_name, CBaseEndpoint *endpo
                                        endpoint->context()->ctxId(), endpoint->epid());
     NFdbBase::FdbMsgServerName msg_svc_name;
     msg_svc_name.set_name(svc_name);
+    msg_svc_name.set_endpoint_name(endpoint->name());
     msg_svc_name.set_allow_tcp_normal(endpoint->enableTCP());
     msg_svc_name.set_allow_tcp_secure(endpoint->TCPSecureEnabled());
     CFdbParcelableBuilder builder(msg_svc_name);
@@ -226,7 +227,11 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
         }
         else
         {
-            if (client->connectionEnabled(msg_addr_list))
+            CConnectionInfo conn_info = {&msg_addr_list.service_name(),
+                                         &msg_addr_list.endpoint_name(),
+                                         &msg_addr_list.host_name(),
+                                         msg_addr_list.is_local()};
+            if (client->connectionEnabled(conn_info))
             {
                 if (msg_addr_list.has_token_list() && client->importTokens(msg_addr_list.token_list().tokens()))
                 {

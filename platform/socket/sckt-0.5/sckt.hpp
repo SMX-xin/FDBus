@@ -407,10 +407,16 @@ public:
     //returns 0 if connection was closed by peer
     uint Recv(byte* buf, uint maxSize);
 
+#ifdef __WIN32__
     /* credentials */
     u32 pid;
     u32 gid;
     u32 uid;
+#else
+    pid_t pid;
+    gid_t gid;
+    uid_t uid;
+#endif
     std::string peer_ip;
     u16 peer_port;
     std::string self_ip;
