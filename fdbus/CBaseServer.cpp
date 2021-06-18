@@ -49,7 +49,6 @@ void CServerSocket::onInput()
     if (sock_imp)
     {
         auto session = new CFdbSession(FDB_INVALID_ID, this, sock_imp);
-        mOwner->registerSession(session);
         session->attach(worker());
         if (!mOwner->addConnectedSession(this, session))
         {

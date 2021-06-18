@@ -52,7 +52,6 @@ CFdbSession::~CFdbSession()
 
     mContainer->owner()->deleteConnectedSession(this);
     mContainer->owner()->unsubscribeSession(this);
-    mContainer->owner()->unregisterSession(mSid);
 
     if (mSocket)
     {

@@ -541,7 +541,7 @@ void CMyServer<T>::onOnline(const CFdbOnlineInfo &info)
             for (int k = 0; k < FDB_NUM_OF_OBJECT_SERVER; ++k)
             {
                 auto obj = new CMyClient<CFdbBaseObject>(obj_name.c_str(), &mediaplayer_worker);
-                obj->connect(this->endpoint(), 1000 + k);
+                obj->connect(this->endpoint(), 1000 + k, info.mSid);
             }
         }
 #endif

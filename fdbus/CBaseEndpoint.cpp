@@ -476,6 +476,8 @@ bool CBaseEndpoint::addConnectedSession(CFdbSessionContainer *socket, CFdbSessio
     }
 
     socket->addSession(session);
+    registerSession(session);
+    notifyOnline(session, is_first);
 
     auto &object_tbl = mObjectContainer.getContainer();
     if (!object_tbl.empty())
@@ -492,8 +494,6 @@ bool CBaseEndpoint::addConnectedSession(CFdbSessionContainer *socket, CFdbSessio
             object->notifyOnline(session, is_first);
         }
     }
-
-    notifyOnline(session, is_first);
     
     return true;
 }
@@ -543,8 +543,6 @@ void CBaseEndpoint::deleteConnectedSession(CFdbSession *session)
     
     session->container()->removeSession(session);
 
-    notifyOffline(session, is_last);
-    
     auto &object_tbl = mObjectContainer.getContainer();
     if (!object_tbl.empty())
     {
@@ -556,6 +554,9 @@ void CBaseEndpoint::deleteConnectedSession(CFdbSession *session)
             object->notifyOffline(session, is_last);
         }
     }
+
+    notifyOffline(session, is_last);
+    unregisterSession(session->sid());
 }
 
 CFdbBaseObject *CBaseEndpoint::findObject(FdbObjectId_t obj_id, bool server_only)

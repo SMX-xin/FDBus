@@ -245,7 +245,7 @@ CFdbMessage::~CFdbMessage()
 
 void CFdbMessage::setDestination(CFdbBaseObject *obj, FdbSessionId_t dest_sid)
 {
-    mSid = dest_sid;
+    mSid = fdbValidFdbId(dest_sid) ? dest_sid : obj->getFixedSession();
     mEpid = obj->epid();
     mOid = obj->objId();
     mContext = obj->endpoint()->context();

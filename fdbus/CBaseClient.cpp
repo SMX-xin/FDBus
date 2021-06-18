@@ -249,19 +249,18 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
         auto session = sk->connect();
         if (session)
         {
-            registerSession(session);
             session->attach(mContext);
             if (addConnectedSession(sk, session))
             {
                 LOG_I("CBaseClient: Server %s, address %s is connected.\n",
-                        name().c_str(), addr.mAddr.c_str());
+                        nsName().c_str(), addr.mAddr.c_str());
                 activateReconnect(true);
                 return sk;
             }
             else
             {
                 LOG_E("CBaseClient: Server %s, fail to connect to %s!\n",
-                        name().c_str(), addr.mAddr.c_str());
+                        nsName().c_str(), addr.mAddr.c_str());
                 delete session;
                 deleteSocket(skid);
                 return 0;
