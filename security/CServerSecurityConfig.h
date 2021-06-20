@@ -27,8 +27,7 @@ class CServerSecurityConfig
 {
 public:
     void importSecurity();
-    int32_t getSecurityLevel(const char *svc_name, uint32_t uid,
-                                EFdbusCredType type = FDB_PERM_CRED_AUTO);
+    int32_t getSecurityLevel(const char *svc_name, uint32_t uid);
     
 private:
     typedef std::vector<uint32_t> tGroupTbl;
@@ -54,7 +53,7 @@ private:
     void importServerSecurity(const char *config_path);
     void getOwnGroups(uint32_t uid, tGroupTbl &group_list);
     void addPermission(const void *json_handle, CServerSecCfg &cfg, int32_t level,
-                       EFdbusCredType type, std::string &err_msg);
+                       bool is_group, std::string &err_msg);
     int32_t getGroupSecurityLevel(uint32_t uid, const CServerSecCfg &sec_cfg);
     int32_t getUserSecurityLevel(uint32_t uid, const CServerSecCfg &sec_cfg);
 };

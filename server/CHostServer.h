@@ -28,6 +28,7 @@
 namespace NFdbBase {
     class FdbMsgHostRegisterAck;
     class FdbMsgHostAddress;
+    class FdbMsgHostAddressList;
 }
 class CFdbMessage;
 class CHostServer : public CBaseServer
@@ -85,6 +86,8 @@ private:
                         NFdbBase::FdbMsgHostRegisterAck &list);
     void addToken(const CHostInfo &this_host, const CHostInfo &that_host,
                     NFdbBase::FdbMsgHostAddress &host_addr);
+    NFdbBase::FdbMsgHostAddress *populateHostAddressList(
+                                    NFdbBase::FdbMsgHostAddressList &addr_list, CHostInfo &info);
 };
 
 #endif

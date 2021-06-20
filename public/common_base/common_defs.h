@@ -103,7 +103,8 @@ inline To fdb_dynamic_cast_if_available(From from) {
 #endif
 
 #if !defined(FDB_CFG_CONFIG_PATH)
-#define FDB_CFG_CONFIG_PATH "/etc/fdbus"
+//#define FDB_CFG_CONFIG_PATH "/etc/fdbus"
+#define FDB_CFG_CONFIG_PATH "config"
 #endif
 
 #define FDB_CFG_CONFIG_FILE_SUFFIX ".fdb"
@@ -126,15 +127,6 @@ enum EFdbLogLevel
     FDB_LL_FATAL = 5,
     FDB_LL_SILENT = 6,
     FDB_LL_MAX = 7
-};
-
-enum EFdbusCredType
-{
-    FDB_PERM_CRED_AUTO,
-    FDB_PERM_CRED_GID,
-    FDB_PERM_CRED_UID,
-    FDB_PERM_CRED_MAC,
-    FDB_PERM_CRED_IP
 };
 
 // hint for QOS of transportation and which QOS is used depends on real

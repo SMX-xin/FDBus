@@ -662,7 +662,7 @@ void CBaseEndpoint::destroySelf(bool prepare)
 bool CBaseEndpoint::importTokens(const CFdbParcelableArray<std::string> &in_tokens)
 {
     auto need_update = false;
-    
+
     if (in_tokens.size() != (uint32_t)mTokens.size())
     {
         need_update = true;
@@ -680,7 +680,7 @@ bool CBaseEndpoint::importTokens(const CFdbParcelableArray<std::string> &in_toke
             }
         }
     }
-    
+
     if (need_update)
     {
         mTokens.clear();

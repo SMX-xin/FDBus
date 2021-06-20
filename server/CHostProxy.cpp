@@ -96,17 +96,6 @@ void CHostProxy::onOnline(const CFdbOnlineInfo &info)
 {
     mConnectTimer.disable();
 
-    {
-        CFdbMsgSubscribeList subscribe_list;
-        addNotifyItem(subscribe_list, NFdbBase::NTF_HOST_ONLINE);
-        subscribe(subscribe_list, 0, info.mQOS);
-    }
-    {
-        CFdbMsgSubscribeList subscribe_list;
-        addNotifyItem(subscribe_list, NFdbBase::NTF_HEART_BEAT);
-        subscribe(subscribe_list, 0, info.mQOS);
-    }
-
     if (mSelfIp.empty())
     {
         auto session = getSession(info.mSid);
@@ -163,6 +152,19 @@ void CHostProxy::onReply(CBaseJob::Ptr &msg_ref)
                 LOG_I("CHostProxy: tokens of name server is updated.\n");
             }
             send(NFdbBase::REQ_HOST_READY);
+            // The subscription of NTF_HOST_ONLINE shall be placed after REQ_HOST_READY
+            // otherwise mHostTbl.find(session->sid()) in CHostServer::onHostOnlineReg()
+            // fails
+            {
+                CFdbMsgSubscribeList subscribe_list;
+                addNotifyItem(subscribe_list, NFdbBase::NTF_HOST_ONLINE);
+                subscribe(subscribe_list, 0);
+            }
+            {
+                CFdbMsgSubscribeList subscribe_list;
+                addNotifyItem(subscribe_list, NFdbBase::NTF_HEART_BEAT);
+                subscribe(subscribe_list, 0);
+            }
         }
         break;
         default:
@@ -396,15 +398,18 @@ void CHostProxy::onHostOnlineNotify(CBaseJob::Ptr &msg_ref)
                 }
                 proxy->enableReconnect(true);
                 proxy->autoRemove(true);
+                // The token will be sent to peer name server to determine priority of this
+                // host. Token between CInterNameProxy and CNameServer is not used to check
+                // priority of method call from CInterNameProxy to CNameServer. Actually it
+                // is used to check priority of the host. For details please refers to 
+                // CNameServer::populateTokensRemote()
+                if (addr.has_token_list())
+                {
+                    proxy->importTokens(addr.token_list().tokens());
+                }
                 if (proxy->connectToNameServer())
                 {
                     mNameProxyTbl[ns_ip] = proxy;
-                    if (addr.has_token_list() && proxy->importTokens(addr.token_list().tokens()))
-                    {
-                        proxy->updateSecurityLevel();
-                        LOG_I("CHostProxy: tokens of %s is updated.\n", proxy->name().c_str());
-                    }
-
                     for (auto filter_it = registered_service_tbl.begin();
                                 filter_it != registered_service_tbl.end(); ++filter_it)
                     {

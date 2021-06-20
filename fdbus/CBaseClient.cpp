@@ -250,6 +250,7 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
         if (session)
         {
             session->attach(mContext);
+            updateSecurityLevel(session);
             if (addConnectedSession(sk, session))
             {
                 LOG_I("CBaseClient: Server %s, address %s is connected.\n",
@@ -326,18 +327,17 @@ void CBaseClient::disconnect(FdbSessionId_t sid)
                 new CDisconnectClientJob(this, &CBaseClient::cbDisconnect, sid), 0, true);
 }
 
-void CBaseClient::updateSecurityLevel()
+void CBaseClient::updateSecurityLevel(CFdbSession *session)
 {
     if (!mTokens.empty())
     {
         NFdbBase::FdbAuthentication authen;
-        authen.token_list().set_crypto_algorithm(NFdbBase::CRYPTO_NONE); 
         for (auto it = mTokens.begin(); it != mTokens.end(); ++it)
         {
             authen.token_list().add_tokens(*it);
         }
         CFdbParcelableBuilder builder(authen);
-        sendSideband(FDB_SIDEBAND_AUTH, builder);
+        sendSideband(session, FDB_SIDEBAND_AUTH, builder);
     }
 }
 

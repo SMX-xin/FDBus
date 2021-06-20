@@ -233,10 +233,9 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
                                          msg_addr_list.is_local()};
             if (client->connectionEnabled(conn_info))
             {
-                if (msg_addr_list.has_token_list() && client->importTokens(msg_addr_list.token_list().tokens()))
+                if (msg_addr_list.has_token_list())
                 {
-                    client->updateSecurityLevel();
-                    LOG_I("CIntraNameProxy: tokens of client %s are updated.\n", client->name().c_str());
+                    client->importTokens(msg_addr_list.token_list().tokens());
                 }
 
                 client->local(msg_addr_list.is_local());
@@ -246,6 +245,7 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
                 bool udp_failure = false;
                 bool udp_success = false;
                 bool tcp_failure = false;
+                //TODO: put secure address before normal address 
                 for (auto it = addr_list.vpool().begin(); it != addr_list.vpool().end(); ++it)
                 {
                     int32_t udp_port = FDB_INET_PORT_INVALID;

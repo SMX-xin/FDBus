@@ -306,7 +306,6 @@ void CNameServer::populateTokensRemote(const CFdbToken::tTokenList &tokens,
                                        CFdbSession *session)
 {
     addr_list.token_list().clear_tokens();
-    addr_list.token_list().set_crypto_algorithm(NFdbBase::CRYPTO_NONE);
     // send token matching security level to local clients
     int32_t security_level = session->securityLevel();
     if ((security_level >= 0) && (int32_t)tokens.size())
@@ -369,7 +368,6 @@ void CNameServer::populateTokensLocal(const CFdbToken::tTokenList &tokens,
 {
     auto svc_name = addr_list.service_name().c_str();
     addr_list.token_list().clear_tokens();
-    addr_list.token_list().set_crypto_algorithm(NFdbBase::CRYPTO_NONE);
     // send token matching security level to local clients
     int32_t security_level = getSecurityLevel(session, svc_name);
     if ((security_level >= 0) && (int32_t)tokens.size())
@@ -644,7 +642,6 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
     if (!broadcast_all_addr_list.address_list().empty())
     {
         broadcast_all_addr_list.token_list().clear_tokens(); // never broadcast token to monitors!!!
-        broadcast_all_addr_list.token_list().set_crypto_algorithm(NFdbBase::CRYPTO_NONE);
         broadcast_all_addr_list.set_is_local(true);
         {
         CFdbParcelableBuilder builder(broadcast_all_addr_list);
@@ -814,7 +811,6 @@ void CNameServer::removeService(tRegistryTbl::iterator &reg_it)
     broadcast_addr_list.set_is_local(true);
     broadcastSvcAddrLocal(reg_it->second.mTokens, broadcast_addr_list);
     broadcast_addr_list.token_list().clear_tokens(); // never broadcast token to monitors!!!
-    broadcast_addr_list.token_list().set_crypto_algorithm(NFdbBase::CRYPTO_NONE);
     {
     CFdbParcelableBuilder builder(broadcast_addr_list);
     broadcast(NFdbBase::NTF_SERVICE_ONLINE_MONITOR, builder, svc_name);
@@ -825,7 +821,6 @@ void CNameServer::removeService(tRegistryTbl::iterator &reg_it)
     // token to local clients according to security level
     broadcastSvcAddrRemote(reg_it->second.mTokens, broadcast_addr_list);
     broadcast_addr_list.token_list().clear_tokens(); // never broadcast token to monitors!!!
-    broadcast_addr_list.token_list().set_crypto_algorithm(NFdbBase::CRYPTO_NONE);
     {
     CFdbParcelableBuilder builder(broadcast_addr_list);
     broadcast(NFdbBase::NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE, builder, svc_name);
@@ -1422,7 +1417,6 @@ void CNameServer::populateTokens(const CFdbToken::tTokenList &tokens,
                                  NFdbBase::FdbMsgAddressList &list)
 {
     list.token_list().clear_tokens();
-    list.token_list().set_crypto_algorithm(NFdbBase::CRYPTO_NONE);
     for (auto it = tokens.begin(); it != tokens.end(); ++it)
     {
         list.token_list().add_tokens(*it);

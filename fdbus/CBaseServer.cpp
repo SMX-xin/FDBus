@@ -258,12 +258,6 @@ void CBaseServer::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
                 return;
             }
 
-            auto s = getSession(msg->session());
-            if (!s)
-            {
-                return;
-            }
-            
             int32_t security_level = FDB_SECURITY_LEVEL_NONE;
             auto token = "";
             if (authen.has_token_list() && !authen.token_list().tokens().empty())
@@ -274,19 +268,16 @@ void CBaseServer::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
                 security_level = checkSecurityLevel(token);
             }
 
-            auto tbl = s->container()->mConnectedSessionTable;
-            for (auto session_it = tbl.begin(); session_it != tbl.end(); ++session_it)
+            auto session = getSession(msg->session());
+            if (!session)
             {
-                auto session = *session_it;
-                if (!session->token().compare(token))
-                {
-                    // update security level and token
-                    session->securityLevel(security_level);
-                    session->token(token);
-                    LOG_I("CBaseServer: security is set: session: %d, level: %d.\n",
-                            session->sid(), security_level);
-                }
+                return;
             }
+
+            session->securityLevel(security_level);
+            session->token(token);
+            LOG_I("CBaseServer: security is set: session: %d, level: %d.\n",
+                    session->sid(), security_level);
         }
         break;
         default:

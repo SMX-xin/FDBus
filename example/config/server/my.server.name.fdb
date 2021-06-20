@@ -62,23 +62,23 @@
         },
         {
             "level": 0,
-            "gid": ["adm"],
-            "uid": ["xxx"]
+            "gid": [],
+            "uid": ["pi"]
         },
         {
             "level": 1,
-            "gid": ["plugdev"],
-            "uid": null
+            "gid": [],
+            "uid": ["device"]
         },
         {
             "level": 2,
-            "gid": ["lpadmin"],
-            "uid": ["jer"]
+            "gid": [],
+            "uid": ["app", "root"]
         },
         {
             "level": 3,
-            "gid": ["root"],
-            "uid": ["root"]
+            "gid": [],
+            "uid": ["system"]
         }
     ],
     "cred": {

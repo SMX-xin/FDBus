@@ -20,20 +20,6 @@
 #include <common_base/CFdbSimpleSerializer.h>
 
 namespace NFdbBase {
-enum FdbCryptoAlgorithm
-{
-    CRYPTO_NONE = 1,
-    CRYPTO_AES128 = 2,
-    CRYPTO_AES192 = 3,
-    CRYPTO_AES256 = 4,
-    CRYPTO_RSA1024 = 5,
-    CRYPTO_RSA2048 = 6,
-    CRYPTO_RSA3072 = 7,
-    CRYPTO_ECC160 = 8,
-    CRYPTO_ECC224 = 9,
-    CRYPTO_ECC256 = 10,
-};
-
 class FdbMsgTokens : public IFdbParcelable
 {
 public:
@@ -53,30 +39,17 @@ public:
     {
         return mTokens;
     }
-    void set_crypto_algorithm(FdbCryptoAlgorithm algorithm)
-    {
-        mCryptoAlgorithm = algorithm;
-    }
-    FdbCryptoAlgorithm crypto_algorithm()
-    {
-        return mCryptoAlgorithm;
-    }
     void serialize(CFdbSimpleSerializer &serializer) const
     {
-        serializer << mTokens
-                   << (uint8_t)mCryptoAlgorithm;
+        serializer << mTokens;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
-        uint8_t algorithm;
-        deserializer >> mTokens
-                     >> algorithm;
-        mCryptoAlgorithm = (FdbCryptoAlgorithm)algorithm;
+        deserializer >> mTokens;
     }
     
 private:
     CFdbParcelableArray<std::string> mTokens;
-    FdbCryptoAlgorithm mCryptoAlgorithm;
 };
 }
 

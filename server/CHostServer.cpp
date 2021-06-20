@@ -103,15 +103,17 @@ void CHostServer::onRegisterHostReq(CBaseJob::Ptr &msg_ref)
     info.mIpAddress = ip_addr;
     info.mHbCount = 0;
     info.mReady = false;
-    info.mAuthorized = false;
-    if (host_addr.has_cred() && !host_addr.cred().empty())
+    info.mAuthorized = true;
+    auto cred = mHostSecurity.getCred(host_name);
+    if (cred && !cred->empty())
     {
-        auto cred = mHostSecurity.getCred(host_name);
-        if (cred && !cred->compare(host_addr.cred()))
+        if (!host_addr.has_cred() || host_addr.cred().empty() ||
+            cred->compare(host_addr.cred()))
         {
-            info.mAuthorized = true;
+            info.mAuthorized = false;
         }
     }
+
     CFdbToken::allocateToken(info.mTokens);
     auto &addrs = host_addr.address_list();
     for (auto it = addrs.vpool().begin(); it != addrs.vpool().end(); ++it)
@@ -169,16 +171,15 @@ void CHostServer::addToken(const CHostInfo &this_host,
         token = this_host.mTokens[security_level].c_str();
     }
     host_addr.token_list().clear_tokens();
-    host_addr.token_list().set_crypto_algorithm(NFdbBase::CRYPTO_NONE);
     if (token)
     {
         host_addr.token_list().add_tokens(token);
     }
 }
 
-void CHostServer::broadcastSingleHost(FdbSessionId_t sid, bool online, CHostInfo &info)
+NFdbBase::FdbMsgHostAddress *CHostServer::populateHostAddressList(
+                                    NFdbBase::FdbMsgHostAddressList &addr_list, CHostInfo &info)
 {
-    NFdbBase::FdbMsgHostAddressList addr_list;
     auto addr = addr_list.add_address_list();
     addr->set_host_name(info.mHostName);
     addr->set_ip_address(info.mIpAddress);
@@ -187,7 +188,11 @@ void CHostServer::broadcastSingleHost(FdbSessionId_t sid, bool online, CHostInfo
         auto host_addr = addr->add_address_list();
         host_addr->fromSocketAddress(*it);
     }
+    return addr;
+}
 
+void CHostServer::broadcastSingleHost(FdbSessionId_t sid, bool online, CHostInfo &info)
+{
     if (online)
     {
         tSubscribedSessionSets sessions;
@@ -196,9 +201,21 @@ void CHostServer::broadcastSingleHost(FdbSessionId_t sid, bool online, CHostInfo
         {
             CFdbSession *session = *session_it;
             auto info_it = mHostTbl.find(session->sid());
-            if (info_it != mHostTbl.end()) 
+            CHostInfo *that_info = 0;
+            if (info_it != mHostTbl.end())
             {
-                addToken(info, info_it->second, *addr);
+                that_info = &info_it->second;
+                if ((that_info == &info) || !that_info->mReady)
+                {
+                    continue;
+                }
+            }
+
+            NFdbBase::FdbMsgHostAddressList addr_list;
+            auto addr = populateHostAddressList(addr_list, info);
+            if (that_info)
+            {
+                addToken(info, *that_info, *addr);
             }
             CFdbParcelableBuilder builder(addr_list);
             broadcast(session->sid(), FDB_OBJECT_MAIN, NFdbBase::NTF_HOST_ONLINE, builder);
@@ -206,6 +223,8 @@ void CHostServer::broadcastSingleHost(FdbSessionId_t sid, bool online, CHostInfo
     }
     else
     {
+        NFdbBase::FdbMsgHostAddressList addr_list;
+        populateHostAddressList(addr_list, info);
         CFdbParcelableBuilder builder(addr_list);
         broadcast(NFdbBase::NTF_HOST_ONLINE, builder);
     }
@@ -261,25 +280,23 @@ void CHostServer::onHostOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribe
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
     NFdbBase::FdbMsgHostAddressList addr_list;
     auto session = msg->getSession();
+    auto info_it = mHostTbl.find(session->sid());
+    CHostInfo *that_info = 0;
+    if (info_it != mHostTbl.end())
+    {
+        that_info = &info_it->second;
+    }
     for (auto it = mHostTbl.begin(); it != mHostTbl.end(); ++it)
     {
-        auto &info = it->second;
-        if (info.mReady)
+        auto &this_info = it->second;
+        if ((&this_info == that_info) || !this_info.mReady)
         {
-            auto addr = addr_list.add_address_list();
-            addr->set_ip_address(info.mIpAddress);
-            addr->set_host_name(info.mHostName);
-            for (auto it = info.mAddressTbl.begin(); it != info.mAddressTbl.end(); ++it)
-            {
-                auto host_addr = addr->add_address_list();
-                host_addr->fromSocketAddress(*it);
-            }
-
-            auto info_it = mHostTbl.find(session->sid());
-            if (info_it != mHostTbl.end()) 
-            {
-                addToken(info_it->second, info, *addr);
-            }
+            continue;
+        }
+        auto addr = populateHostAddressList(addr_list, this_info);
+        if (that_info)
+        {
+            addToken(this_info, *that_info, *addr);
         }
     }
     if (!addr_list.address_list().empty())
@@ -309,7 +326,6 @@ void CHostServer::populateTokens(const CFdbToken::tTokenList &tokens,
                                  NFdbBase::FdbMsgHostRegisterAck &list)
 {
     list.token_list().clear_tokens();
-    list.token_list().set_crypto_algorithm(NFdbBase::CRYPTO_NONE);
     for (CFdbToken::tTokenList::const_iterator it = tokens.begin(); it != tokens.end(); ++it)
     {
         list.token_list().add_tokens(*it);

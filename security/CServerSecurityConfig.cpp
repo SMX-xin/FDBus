@@ -77,7 +77,7 @@ int32_t getgrouplist(const char *user, gid_t group,
 #define FDB_MAX_GROUP 128
 
 void CServerSecurityConfig::addPermission(const void *json_handle, CServerSecCfg &cfg,
-                              int32_t level, EFdbusCredType type, std::string &err_msg)
+                              int32_t level, bool is_group, std::string &err_msg)
 {
     const auto item_cred = (const cJSON *)json_handle;
     if (cJSON_IsArray(item_cred))
@@ -91,7 +91,7 @@ void CServerSecurityConfig::addPermission(const void *json_handle, CServerSecCfg
                 bool err = false;
                 if (cJSON_IsString(item_id))
                 {
-                    if (type == FDB_PERM_CRED_GID)
+                    if (is_group)
                     {
                         const struct group *grp_info;
                         grp_info = getgrnam(item_id->valuestring);
@@ -104,7 +104,7 @@ void CServerSecurityConfig::addPermission(const void *json_handle, CServerSecCfg
                             err = true;
                         }
                     }
-                    else if (type == FDB_PERM_CRED_UID)
+                    else
                     {
                         const struct passwd *pw = getpwnam(item_id->valuestring);
                         if (pw)
@@ -116,17 +116,13 @@ void CServerSecurityConfig::addPermission(const void *json_handle, CServerSecCfg
                             err = true;
                         }
                     }
-                    else
-                    {
-                        return;
-                    }
                     if (err)
                     {
-                        if (type == FDB_PERM_CRED_GID)
+                        if (is_group)
                         {
                             err_msg += "group ";
                         }
-                        else if (type == FDB_PERM_CRED_UID)
+                        else
                         {
                             err_msg += "user ";
                         }
@@ -197,14 +193,12 @@ void CServerSecurityConfig::parseServerSecurityConfig(const char *svc_name,
                                         auto item_gid = cJSON_GetObjectItem(sec_level, "gid");
                                         if (item_gid)
                                         {
-                                            addPermission(item_gid, perm.mGid, level, 
-                                                            FDB_PERM_CRED_GID, err_msg);
+                                            addPermission(item_gid, perm.mGid, level, true, err_msg);
                                         }
                                         auto item_uid = cJSON_GetObjectItem(sec_level, "uid");
                                         if (item_uid)
                                         {
-                                            addPermission(item_uid, perm.mUid, level,
-                                                            FDB_PERM_CRED_UID, err_msg);
+                                            addPermission(item_uid, perm.mUid, level, false, err_msg);
                                         }
                                     }
                                     else
@@ -393,8 +387,7 @@ int32_t CServerSecurityConfig::getUserSecurityLevel(uint32_t uid, const CServerS
     return level_it == level_tbl.end() ? sec_cfg.mDefaultLevel : level_it->second;
 }
 
-int32_t CServerSecurityConfig::getSecurityLevel(const char *svc_name, uint32_t uid,
-                                                EFdbusCredType type)
+int32_t CServerSecurityConfig::getSecurityLevel(const char *svc_name, uint32_t uid)
 {
     int32_t security_level = FDB_SECURITY_LEVEL_NONE;
 
@@ -417,8 +410,7 @@ void CServerSecurityConfig::importSecurity()
 {
 }
 
-int32_t CServerSecurityConfig::getSecurityLevel(const char *svc_name, uint32_t uid,
-                                                EFdbusCredType type)
+int32_t CServerSecurityConfig::getSecurityLevel(const char *svc_name, uint32_t uid)
 {
     return CFdbusSecurityConfig::getNrSecurityLevel() - 1;
 }

@@ -280,7 +280,6 @@ void CInterNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
             {
                 // never broadcast token to monitors!!!
                 msg_addr_list.token_list().clear_tokens();
-                msg_addr_list.token_list().set_crypto_algorithm(NFdbBase::CRYPTO_NONE);
                 CFdbParcelableBuilder builder(msg_addr_list);
                 if (initial_sub_msg)
                 {

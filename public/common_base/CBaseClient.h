@@ -146,7 +146,7 @@ private:
     {
         mIsLocal = is_local;
     }
-    void updateSecurityLevel(void);
+    void updateSecurityLevel(CFdbSession *session);
 
     friend class CFdbContext;
     friend class CConnectClientJob;
