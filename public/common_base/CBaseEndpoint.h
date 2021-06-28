@@ -49,6 +49,7 @@ public:
 #define FDB_EP_WRITE_ASYNC              (1 << 22)
 #define FDB_EP_ALLOW_TCP_NORMAL         (1 << 23)
 #define FDB_EP_ALLOW_TCP_SECURE         (1 << 24)
+#define FDB_EP_VALID_SVC_NAME           (1 << 25)
 
     CBaseEndpoint(const char *name = 0, CBaseWorker *worker = 0, CFdbBaseContext *context = 0,
                   EFdbEndpointRole role = FDB_OBJECT_ROLE_UNKNOWN);
@@ -247,6 +248,22 @@ public:
     bool TCPSecureEnabled() const
     {
         return !!(mFlag & FDB_EP_ALLOW_TCP_SECURE) && mSSLContext;
+    }
+
+    bool validSvcName() const
+    {
+        return !!(mFlag & FDB_EP_VALID_SVC_NAME);
+    }
+    void validSvcName(bool valid)
+    {
+        if (valid)
+        {
+            mFlag |= FDB_EP_VALID_SVC_NAME;
+        }
+        else
+        {
+            mFlag &= ~FDB_EP_VALID_SVC_NAME;
+        }
     }
 
     void prepareDestroy();

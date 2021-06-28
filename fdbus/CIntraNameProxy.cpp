@@ -31,14 +31,14 @@ class CNSProxyMsg : public CFdbMessage
 public:
     CNSProxyMsg(FdbContextId_t ctx_id, FdbEndpointId_t ep_id)
         : CFdbMessage()
-        , mCtxId(ctx_id)
-        , mEpId(ep_id)
+        , mReqCtxId(ctx_id)
+        , mReqEpId(ep_id)
     {
     }
     CNSProxyMsg(FdbMsgCode_t code, FdbContextId_t ctx_id, FdbEndpointId_t ep_id)
         : CFdbMessage(code)
-        , mCtxId(ctx_id)
-        , mEpId(ep_id)
+        , mReqCtxId(ctx_id)
+        , mReqEpId(ep_id)
     {
     }
     CNSProxyMsg(NFdbBase::CFdbMessageHeader &head
@@ -46,8 +46,8 @@ public:
                       , FdbContextId_t ctx_id
                       , FdbEndpointId_t ep_id)
         : CFdbMessage(head, session)
-        , mCtxId(ctx_id)
-        , mEpId(ep_id)
+        , mReqCtxId(ctx_id)
+        , mReqEpId(ep_id)
     {
     }
     FdbMessageType_t getTypeId()
@@ -55,13 +55,13 @@ public:
         return FDB_MSG_TYPE_NSP_SUBSCRIBE;
     }
 
-    FdbContextId_t mCtxId;
-    FdbEndpointId_t mEpId;
+    FdbContextId_t mReqCtxId;
+    FdbEndpointId_t mReqEpId;
 protected:
     CFdbMessage *clone(NFdbBase::CFdbMessageHeader &head
                        , CFdbSession *session)
     {
-        return new CNSProxyMsg(head, session, mCtxId, mEpId);
+        return new CNSProxyMsg(head, session, mReqCtxId, mReqEpId);
     }
 };
 
@@ -342,8 +342,8 @@ void CIntraNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
             if (msg->isInitialResponse() && (msg->getTypeId() == FDB_MSG_TYPE_NSP_SUBSCRIBE))
             {
                 auto nsp_msg = castToMessage<CNSProxyMsg *>(msg_ref);
-                ctx_id = nsp_msg->mCtxId;
-                ep_id = nsp_msg->mEpId;
+                ctx_id = nsp_msg->mReqCtxId;
+                ep_id = nsp_msg->mReqEpId;
             }
             connectToServer(msg, ctx_id, ep_id);
         }
@@ -407,15 +407,29 @@ void CIntraNameProxy::doBindAddress(CFdbBaseContext *context, FdbEndpointId_t ep
         {
             continue;
         }
-        if (fdbValidFdbId(ep_id) && (ep_id != ep_it->second->epid()))
-        {
-            continue;
-        }
-        if (ep_it->second->nsName().compare(svc_name))
-        {
-            continue;
-        }
         auto server = fdb_dynamic_cast_if_available<CBaseServer *>(ep_it->second);
+        if (server->nsName().compare(svc_name))
+        {
+            continue;
+        }
+        if (fdbValidFdbId(ep_id))
+        {
+            if (ep_id == ep_it->second->epid())
+            {   // indicate that we've own a valid service name
+                server->validSvcName(true);
+            }
+            else
+            {
+                continue;
+            }
+        }
+        else if (!server->validSvcName())
+        {   // We come here since address is broadcasted from name server
+            // If the server doesn't own a name yet, skip it.
+            LOG_E("CIntraNameProxy: Unable to bind for server %s - %s since it doesn't own a service name!\n",
+                    server->name().c_str(), server->nsName().c_str());
+            continue;
+        }
 
         if (msg_addr_list.has_token_list() && server->importTokens(msg_addr_list.token_list().tokens()))
         {
@@ -520,7 +534,7 @@ void CIntraNameProxy::onReply(CBaseJob::Ptr &msg_ref)
         case NFdbBase::REQ_ALLOC_SERVICE_ADDRESS:
         {
             auto nsp_msg = castToMessage<CNSProxyMsg *>(msg_ref);
-            bindAddress(msg, nsp_msg->mCtxId, nsp_msg->mEpId);
+            bindAddress(msg, nsp_msg->mReqCtxId, nsp_msg->mReqEpId);
         }
         break;
         default:
@@ -683,12 +697,12 @@ public:
     CConnectToServerJob(CIntraNameProxy *object, bool is_init_response, FdbEndpointId_t ep_id)
         : CMethodJob<CIntraNameProxy>(object, &CIntraNameProxy::callConnectToServer, JOB_FORCE_RUN)
         , mIsInitResponse(is_init_response)
-        , mEpId(ep_id)
+        , mReqEpId(ep_id)
     {}
 
     NFdbBase::FdbMsgAddressList mAddressList;
     bool mIsInitResponse;
-    FdbEndpointId_t mEpId;
+    FdbEndpointId_t mReqEpId;
 };
 
 void CIntraNameProxy::callConnectToServer(CBaseWorker *worker,
@@ -696,7 +710,7 @@ void CIntraNameProxy::callConnectToServer(CBaseWorker *worker,
 {
     auto the_job = fdb_dynamic_cast_if_available<CConnectToServerJob *>(job);
     auto *context = fdb_dynamic_cast_if_available<CFdbBaseContext *>(worker);
-    doConnectToServer(context, the_job->mEpId, the_job->mAddressList, the_job->mIsInitResponse);
+    doConnectToServer(context, the_job->mReqEpId, the_job->mAddressList, the_job->mIsInitResponse);
 }
 
 void CIntraNameProxy::connectToServer(CFdbMessage *msg, FdbContextId_t ctx_id, FdbEndpointId_t ep_id)
@@ -730,12 +744,12 @@ public:
     CBindAddressJob(CIntraNameProxy *object, bool force_rebind, FdbEndpointId_t ep_id)
         : CMethodJob<CIntraNameProxy>(object, &CIntraNameProxy::callBindAddress, JOB_FORCE_RUN)
         , mForceRebind(force_rebind)
-        , mEpId(ep_id)
+        , mReqEpId(ep_id)
     {}
 
     NFdbBase::FdbMsgAddressList mAddressList;
     bool mForceRebind;
-    FdbEndpointId_t mEpId;
+    FdbEndpointId_t mReqEpId;
 };
 
 void CIntraNameProxy::callBindAddress(CBaseWorker *worker,
@@ -743,7 +757,7 @@ void CIntraNameProxy::callBindAddress(CBaseWorker *worker,
 {
     auto the_job = fdb_dynamic_cast_if_available<CBindAddressJob *>(job);
     auto *context = fdb_dynamic_cast_if_available<CFdbBaseContext *>(worker);
-    doBindAddress(context, the_job->mEpId, the_job->mAddressList, the_job->mForceRebind);
+    doBindAddress(context, the_job->mReqEpId, the_job->mAddressList, the_job->mForceRebind);
 }
 
 void CIntraNameProxy::bindAddress(CFdbMessage *msg, FdbContextId_t ctx_id, FdbEndpointId_t ep_id)

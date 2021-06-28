@@ -72,6 +72,7 @@ public:
     {
         mLogCacheSize = size;
     }
+    CFdbBaseContext *getContext(FdbContextId_t ctx_id);
 
 protected:
     bool asyncReady();

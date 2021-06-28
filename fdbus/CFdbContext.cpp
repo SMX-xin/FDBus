@@ -192,3 +192,10 @@ void CFdbContext::unregisterContext(CFdbBaseContext *context)
     sendSyncEndeavor(new CRegisterContextJob(this, context, false));
 }
 
+CFdbBaseContext *CFdbContext::getContext(FdbContextId_t ctx_id)
+{
+    CFdbBaseContext *context = 0;
+    (void)mContextContainer.retrieveEntry(ctx_id, context);
+    return context;
+}
+
