@@ -84,7 +84,8 @@ protected:
                         prev_host = host_addr.host_name().c_str();
                     }
                     std::cout << "    [" << service_addr.service_name()
-                              << " (" << service_addr.endpoint_name() << ")]" << std::endl;
+                              << " (" << service_addr.endpoint_name() << "), pid: "
+                              << service_addr.pid() << "]" << std::endl;
                     auto &addr_list = service_addr.address_list();
                     for (auto addr_it = addr_list.vpool().begin();
                             addr_it != addr_list.vpool().end(); ++addr_it)

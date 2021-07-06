@@ -154,6 +154,7 @@ void CNameServer::populateServerTable(CFdbSession *session, NFdbBase::FdbMsgServ
         msg_svc_info->service_addr().set_endpoint_name("");
         msg_svc_info->service_addr().set_host_name("");
         msg_svc_info->service_addr().set_is_local(is_local);
+		msg_svc_info->service_addr().set_pid(0);
     }
     else
     {
@@ -167,6 +168,11 @@ void CNameServer::populateServerTable(CFdbSession *session, NFdbBase::FdbMsgServ
             msg_svc_info->service_addr().set_endpoint_name(it->second.mEndpointName);
             msg_svc_info->service_addr().set_host_name(mHostProxy->hostName());
             msg_svc_info->service_addr().set_is_local(is_local);
+			auto svc_session = getSession(it->second.mSid);
+			if (svc_session)
+			{
+				msg_svc_info->service_addr().set_pid(svc_session->pid());
+			}
         }
     }
 }
@@ -234,6 +240,7 @@ bool CNameServer::addServiceAddress(const std::string &svc_name,
         msg_addr_list->set_service_name(svc_name);
         msg_addr_list->set_endpoint_name(addr_tbl.mEndpointName);
         msg_addr_list->set_host_name((mHostProxy->hostName()));
+		msg_addr_list->set_pid(0);
         msg_addr_list->set_is_local(true);
     }
 
@@ -458,16 +465,19 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
     broadcast_ipc_addr_list.set_service_name(svc_name);
     broadcast_ipc_addr_list.set_endpoint_name(addr_tbl.mEndpointName);
     broadcast_ipc_addr_list.set_host_name(mHostProxy->hostName());
+	broadcast_ipc_addr_list.set_pid(0);
     
     NFdbBase::FdbMsgAddressList broadcast_tcp_addr_list;
     broadcast_tcp_addr_list.set_service_name(svc_name);
     broadcast_tcp_addr_list.set_endpoint_name(addr_tbl.mEndpointName);
     broadcast_tcp_addr_list.set_host_name(mHostProxy->hostName());
+	broadcast_tcp_addr_list.set_pid(0);
 
     NFdbBase::FdbMsgAddressList broadcast_all_addr_list;
     broadcast_all_addr_list.set_service_name(svc_name);
     broadcast_all_addr_list.set_endpoint_name(addr_tbl.mEndpointName);
     broadcast_all_addr_list.set_host_name(mHostProxy->hostName());
+	broadcast_all_addr_list.set_pid(0);
 
     bool is_host_server = svc_name == CNsConfig::getHostServerName();
     bool specific_hs_ip_found = false;
@@ -743,6 +753,7 @@ bool CNameServer::rebindToAddress(CFdbAddressDesc *addr_desc, const char *svc_na
         addr_list.set_service_name(svc_name);
         addr_list.set_endpoint_name(endpoint_name);
         addr_list.set_host_name((mHostProxy->hostName()));
+		addr_list.set_pid(0);
         addr_list.set_is_local(true);
         CFdbParcelableBuilder builder(addr_list);
         broadcast(NFdbBase::NTF_MORE_ADDRESS, builder, svc_name);
@@ -762,6 +773,7 @@ void CNameServer::notifyRemoteNameServerDrop(const char *host_name)
     broadcast_addr_list.set_service_name(nsName());
     broadcast_addr_list.set_endpoint_name(name());
     broadcast_addr_list.set_host_name(host_name);
+	broadcast_addr_list.set_pid(0);
 
     broadcast_addr_list.set_is_local(false);
     CFdbParcelableBuilder builder(broadcast_addr_list);
@@ -807,6 +819,7 @@ void CNameServer::removeService(tRegistryTbl::iterator &reg_it)
     broadcast_addr_list.set_service_name(svc_name);
     broadcast_addr_list.set_endpoint_name(reg_it->second.mEndpointName);
     broadcast_addr_list.set_host_name(mHostProxy->hostName());
+	broadcast_addr_list.set_pid(0);
 
     broadcast_addr_list.set_is_local(true);
     broadcastSvcAddrLocal(reg_it->second.mTokens, broadcast_addr_list);
@@ -907,6 +920,7 @@ void CNameServer::broadServiceAddress(tRegistryTbl::iterator &reg_it, CFdbMessag
     addr_list.set_service_name(reg_it->first);
     addr_list.set_endpoint_name(reg_it->second.mEndpointName);
     addr_list.set_host_name(mHostProxy->hostName());
+	addr_list.set_pid(0);
     if ((msg_code == NFdbBase::NTF_SERVICE_ONLINE_INTER_MACHINE) ||
         (msg_code == NFdbBase::NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE))
     {

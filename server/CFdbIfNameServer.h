@@ -19,6 +19,7 @@
 
 #include <common_base/CFdbSimpleSerializer.h>
 #include <utils/CFdbIfMsgTokens.h>
+#include <common_base/CBaseSysDep.h>
 
 namespace NFdbBase {
 enum FdbNsMsgCode
@@ -232,6 +233,14 @@ public:
     {
         mIsLocal = local;
     }
+    CBASE_tProcId pid() const
+    {
+        return (CBASE_tProcId)mPid;
+    }
+    void set_pid(CBASE_tProcId pid)
+    {
+        mPid = pid;
+    }
     CFdbParcelableArray<FdbMsgAddressItem> &address_list()
     {
         return mAddressList;
@@ -256,6 +265,7 @@ public:
                    << mHostName
                    << mEndpointName
                    << mIsLocal
+                   << (uint32_t)mPid
                    << mAddressList
                    << mOptions;
         if (mOptions & mMaskTokenList)
@@ -265,22 +275,26 @@ public:
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
+        uint32_t pid;
         deserializer >> mServiceName
                      >> mHostName
                      >> mEndpointName
                      >> mIsLocal
+                     >> pid
                      >> mAddressList
                      >> mOptions;
         if (mOptions & mMaskTokenList)
         {
             deserializer >> mTokenList;
         }
+		mPid = (CBASE_tProcId)pid;
     }
 private:
     std::string mServiceName;
     std::string mHostName;
     std::string mEndpointName;
     bool mIsLocal;
+	CBASE_tProcId mPid;
     CFdbParcelableArray<FdbMsgAddressItem> mAddressList;
     FdbMsgTokens mTokenList;
     uint8_t mOptions;
@@ -822,11 +836,11 @@ public:
     {
         mDogStatus = dog_status;
     }
-    int32_t pid() const
+    CBASE_tProcId pid() const
     {
-        return mPid;
+        return (CBASE_tProcId)mPid;
     }
-    void set_pid(uint32_t pid)
+    void set_pid(CBASE_tProcId pid)
     {
         mPid = pid;
     }
@@ -870,7 +884,7 @@ public:
                    << mSecurityLevel
                    << mUDPPort
                    << (int8_t)mDogStatus
-                   << mPid
+                   << (uint32_t)mPid
                    << mTcpTxStatistics
                    << mTcpRxStatistics
                    << (uint8_t)mQOS
@@ -883,12 +897,13 @@ public:
         int8_t dog_status;
         uint8_t qos;
         int32_t sid;
+		uint32_t pid;
         deserializer >> mPeerName
                      >> mPeerAddress
                      >> mSecurityLevel
                      >> mUDPPort
                      >> dog_status
-                     >> mPid
+                     >> pid
                      >> mTcpTxStatistics
                      >> mTcpRxStatistics
                      >> qos
@@ -898,6 +913,7 @@ public:
         mDogStatus = (FdbMsgDogStatus)dog_status;
         mQOS = (EFdbQOS)qos;
         mSid = (FdbSessionId_t)sid;
+		mPid = (CBASE_tProcId)pid;
     }
 private:
     std::string mPeerName;
@@ -905,7 +921,7 @@ private:
     int32_t mSecurityLevel;
     int32_t mUDPPort;
     FdbMsgDogStatus mDogStatus;
-    uint32_t mPid;
+    CBASE_tProcId mPid;
     FdbMsgStatisticsData mTcpTxStatistics;
     FdbMsgStatisticsData mTcpRxStatistics;
     EFdbQOS mQOS;
