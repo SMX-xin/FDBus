@@ -19,7 +19,7 @@
 #include <common_base/CFdbMessage.h>
 #include <common_base/CFdbSession.h>
 #include <common_base/CBaseSocketFactory.h>
-#include "CHostProxy.h"
+#include "CIntraHostProxy.h"
 #include "CNameServer.h"
 #include <utils/Log.h>
 
@@ -48,7 +48,7 @@ CQueryServiceMsg::CQueryServiceMsg(tPendingReqTbl *pending_tbl,
                                     NFdbBase::FdbMsgServiceTable *svc_tbl,
                                     CBaseJob::Ptr &req,
                                     const std::string &host_ip,
-                                    CHostProxy *host_proxy)
+                                    CIntraHostProxy *host_proxy)
     : CFdbMessage(NFdbBase::REQ_QUERY_SERVICE_INTER_MACHINE)
     , mPendingReqTbl(pending_tbl)
     , mSvcTbl(svc_tbl)
@@ -67,7 +67,7 @@ void CQueryServiceMsg::onAsyncError(Ptr &ref, NFdbBase::FdbMsgStatusCode code, c
     mHostProxy->finalizeServiceQuery(0, this);
 }
 
-CInterNameProxy::CInterNameProxy(CHostProxy *host_proxy,
+CInterNameProxy::CInterNameProxy(CIntraHostProxy *host_proxy,
                                  const std::string &host_ip,
                                  const std::string &ns_url,
                                  const std::string &host_name)

@@ -15,7 +15,7 @@
  */
 
 #include <vector>
-#include "CHostProxy.h"
+#include "CIntraHostProxy.h"
 #include "CInterNameProxy.h"
 #include <common_base/CFdbContext.h>
 #include "CNameServer.h"
@@ -26,13 +26,10 @@
 
 #define FDB_HOST_NAME_MAX 1024
 
-CHostProxy::CHostProxy(CNameServer *ns, const char *host_name)
-    : CBaseClient(0)
-    , mNameServer(ns)
-    , mConnectTimer(this)
+CIntraHostProxy::CIntraHostProxy(CNameServer *ns, const char *host_name)
+    : mNameServer(ns)
 {
-    mNotifyHdl.registerCallback(NFdbBase::NTF_HOST_ONLINE, &CHostProxy::onHostOnlineNotify);
-    mNotifyHdl.registerCallback(NFdbBase::NTF_HEART_BEAT, &CHostProxy::onHeartbeatOk);
+    mNotifyHdl.registerCallback(NFdbBase::NTF_HOST_ONLINE, &CIntraHostProxy::onHostOnlineNotify);
     if (host_name)
     {
         mHostName = host_name;
@@ -45,19 +42,18 @@ CHostProxy::CHostProxy(CNameServer *ns, const char *host_name)
         mHostName = buffer;
     }
     mName = mHostName;
-    mConnectTimer.attach(mContext, false);
 }
 
-void CHostProxy::isolate(tNameProxyTbl::iterator &it)
+void CIntraHostProxy::isolate(tNameProxyTbl::iterator &it)
 {
     auto ns_proxy = it->second;
     ns_proxy->doDisconnect();
-    LOG_E("CHostProxy: Disconnected to NS of host %s.\n", ns_proxy->getHostIp().c_str());
+    LOG_E("CIntraHostProxy: Disconnected to NS of host %s.\n", ns_proxy->getHostIp().c_str());
     // eventually call deleteNameProxy()
     delete ns_proxy;
 }
 
-void CHostProxy::isolate()
+void CIntraHostProxy::isolate()
 {
     for (auto it = mNameProxyTbl.begin(); it != mNameProxyTbl.end();)
     {
@@ -67,35 +63,15 @@ void CHostProxy::isolate()
     }
 }
 
-CHostProxy::~CHostProxy()
+CIntraHostProxy::~CIntraHostProxy()
 {
     isolate();
     doDisconnect();
 }
 
-bool CHostProxy::connectToHostServer()
+void CIntraHostProxy::onOnline(const CFdbOnlineInfo &info)
 {
-    if (connected())
-    {
-        return true;
-    }
-
-    // timer will stop if connected since onOnline() will be called
-    // upon success
-    doConnect(mHostUrl.c_str());
-    if (!connected())
-    {
-        mConnectTimer.startReconnectMode();
-        return false;
-    }
-
-    return true;
-}
-
-void CHostProxy::onOnline(const CFdbOnlineInfo &info)
-{
-    mConnectTimer.disable();
-
+    CBaseHostProxy::onOnline(info);
     if (mSelfIp.empty())
     {
         auto session = getSession(info.mSid);
@@ -105,24 +81,24 @@ void CHostProxy::onOnline(const CFdbOnlineInfo &info)
     mNameServer->onHostOnline(true);
     hostOnline();
 
-    LOG_I("CHostProxy: connected to host server: %s\n.", mHostUrl.c_str());
+    LOG_I("CIntraHostProxy: connected to host server: %s\n.", mHostUrl.c_str());
 }
 
-void CHostProxy::onOffline(const CFdbOnlineInfo &info)
+void CIntraHostProxy::onOffline(const CFdbOnlineInfo &info)
 {
     mNameServer->onHostOnline(false);
-    mConnectTimer.startReconnectMode();
     
     NFdbBase::FdbMsgHostAddressList host_list;
     getHostTbl(host_list, getSession(info.mSid));
     CFdbParcelableBuilder builder(host_list);
     mNameServer->broadcast(NFdbBase::NTF_HOST_ONLINE_LOCAL, builder);
 
-    LOG_E("CHostProxy: Name Proxy: Fail to connect address: %s. Reconnecting...\n",
+    LOG_E("CIntraHostProxy: Name Proxy: Fail to connect address: %s. Reconnecting...\n",
             mHostUrl.c_str());
+    CBaseHostProxy::onOffline(info);
 }
 
-void CHostProxy::onReply(CBaseJob::Ptr &msg_ref)
+void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
 {
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
     if (msg->isStatus())
@@ -132,13 +108,13 @@ void CHostProxy::onReply(CBaseJob::Ptr &msg_ref)
             int32_t id;
             std::string reason;
             msg->decodeStatus(id, reason);
-            LOG_I("CHostProxy: onReply(): status is received: msg code: %d, id: %d, reason: %s\n", msg->code(), id, reason.c_str());
+            LOG_I("CIntraHostProxy: onReply(): status is received: msg code: %d, id: %d, reason: %s\n", msg->code(), id, reason.c_str());
         }
     }
 
     switch (msg->code())
     {
-        case NFdbBase::REQ_REGISTER_HOST:
+        case NFdbBase::REQ_REGISTER_LOCAL_HOST:
         {
             NFdbBase::FdbMsgHostRegisterAck ack;
             CFdbParcelableParser parser(ack);
@@ -149,20 +125,15 @@ void CHostProxy::onReply(CBaseJob::Ptr &msg_ref)
             if (ack.has_token_list() && mNameServer->importTokens(ack.token_list().tokens()))
             {
                 mNameServer->updateSecurityLevel();
-                LOG_I("CHostProxy: tokens of name server is updated.\n");
+                LOG_I("CIntraHostProxy: tokens of name server is updated.\n");
             }
-            send(NFdbBase::REQ_HOST_READY);
-            // The subscription of NTF_HOST_ONLINE shall be placed after REQ_HOST_READY
+            send(NFdbBase::REQ_LOCAL_HOST_READY);
+            // The subscription of NTF_HOST_ONLINE shall be placed after REQ_LOCAL_HOST_READY
             // otherwise mHostTbl.find(session->sid()) in CHostServer::onHostOnlineReg()
             // fails
             {
                 CFdbMsgSubscribeList subscribe_list;
                 addNotifyItem(subscribe_list, NFdbBase::NTF_HOST_ONLINE);
-                subscribe(subscribe_list, 0);
-            }
-            {
-                CFdbMsgSubscribeList subscribe_list;
-                addNotifyItem(subscribe_list, NFdbBase::NTF_HEART_BEAT);
                 subscribe(subscribe_list, 0);
             }
         }
@@ -172,12 +143,13 @@ void CHostProxy::onReply(CBaseJob::Ptr &msg_ref)
     }
 }
 
-void CHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
+void CIntraHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
 {
     mNotifyHdl.processMessage(this, msg_ref);
+    CBaseHostProxy::onBroadcast(msg_ref);
 }
 
-bool CHostProxy::getNsAddress(NFdbBase::FdbMsgHostAddress &host_addr, CFdbSession *session,
+bool CIntraHostProxy::getNsAddress(NFdbBase::FdbMsgHostAddress &host_addr, CFdbSession *session,
                               std::string &ns_ip, std::string &ns_url)
 {
     const char *best_secure_url = 0;
@@ -334,7 +306,7 @@ bool CHostProxy::getNsAddress(NFdbBase::FdbMsgHostAddress &host_addr, CFdbSessio
     return false;
 }
 
-void CHostProxy::onHostOnlineNotify(CBaseJob::Ptr &msg_ref)
+void CIntraHostProxy::onHostOnlineNotify(CBaseJob::Ptr &msg_ref)
 {
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
     NFdbBase::FdbMsgHostAddressList host_list;
@@ -368,7 +340,7 @@ void CHostProxy::onHostOnlineNotify(CBaseJob::Ptr &msg_ref)
         std::string ns_url;
         if (!getNsAddress(addr, session, ns_ip, ns_url))
         {
-            LOG_E("CHostProxy: unable to obtain url of name server for host %s!\n", addr.host_name().c_str());
+            LOG_E("CIntraHostProxy: unable to obtain url of name server for host %s!\n", addr.host_name().c_str());
             continue;
         }
 
@@ -414,14 +386,14 @@ void CHostProxy::onHostOnlineNotify(CBaseJob::Ptr &msg_ref)
                                 filter_it != registered_service_tbl.end(); ++filter_it)
                     {
                         proxy->addServiceListener(filter_it->c_str());
-                        LOG_I("CHostProxy: registry of %s is forwarded due to host %s online.\n",
+                        LOG_I("CIntraHostProxy: registry of %s is forwarded due to host %s online.\n",
                               filter_it->c_str(), ns_ip.c_str());
                     }
                     for (auto filter_it = monitored_service_tbl.begin();
                                 filter_it != monitored_service_tbl.end(); ++filter_it)
                     {
                         proxy->addServiceMonitorListener(filter_it->c_str());
-                        LOG_I("CHostProxy: registry of %s is forwarded due to host %s online.\n",
+                        LOG_I("CIntraHostProxy: registry of %s is forwarded due to host %s online.\n",
                               filter_it->c_str(), ns_ip.c_str());
                     }
                 }
@@ -449,13 +421,7 @@ void CHostProxy::onHostOnlineNotify(CBaseJob::Ptr &msg_ref)
     }
 }
 
-void CHostProxy::onHeartbeatOk(CBaseJob::Ptr &msg_ref)
-{
-    send(NFdbBase::REQ_HEARTBEAT_OK);
-    mConnectTimer.startHeartbeatMode();
-}
-
-void CHostProxy::hostOnline(FdbMsgCode_t code)
+void CIntraHostProxy::hostOnline(FdbMsgCode_t code)
 {
     const char *host_ip;
     if (mSelfIp.empty() || (mSelfIp == FDB_LOCAL_HOST))
@@ -476,21 +442,22 @@ void CHostProxy::hostOnline(FdbMsgCode_t code)
     {   // otherwise fallback to other interfaces
         mNameServer->populateNsAddrList(host_addr);
     }
+    mNameServer->populateExportAddrList(host_addr.export_svc_address());
     CFdbParcelableBuilder builder(host_addr);
     invoke(code, builder);
 }
 
-void CHostProxy::hostOnline()
+void CIntraHostProxy::hostOnline()
 {
-    hostOnline(NFdbBase::REQ_REGISTER_HOST);
+    hostOnline(NFdbBase::REQ_REGISTER_LOCAL_HOST);
 }
 
-void CHostProxy::hostOffline()
+void CIntraHostProxy::hostOffline()
 {
-    hostOnline(NFdbBase::REQ_UNREGISTER_HOST);
+    hostOnline(NFdbBase::REQ_UNREGISTER_LOCAL_HOST);
 }
 
-void CHostProxy::forwardServiceListener(FdbMsgCode_t msg_code
+void CIntraHostProxy::forwardServiceListener(FdbMsgCode_t msg_code
                                       , const char *service_name
                                       , CBaseJob::Ptr &msg_ref)
 {
@@ -513,7 +480,7 @@ void CHostProxy::forwardServiceListener(FdbMsgCode_t msg_code
     }
 }
 
-void CHostProxy::recallServiceListener(FdbMsgCode_t msg_code, const char *service_name)
+void CIntraHostProxy::recallServiceListener(FdbMsgCode_t msg_code, const char *service_name)
 {
     std::string host_ip(FDB_IP_ALL_INTERFACE);
     for (auto it = mNameProxyTbl.begin(); it != mNameProxyTbl.end(); ++it)
@@ -534,7 +501,7 @@ void CHostProxy::recallServiceListener(FdbMsgCode_t msg_code, const char *servic
     }
 }
 
-void CHostProxy::deleteNameProxy(CInterNameProxy *proxy)
+void CIntraHostProxy::deleteNameProxy(CInterNameProxy *proxy)
 {
     auto it = mNameProxyTbl.find(proxy->getHostIp());
     if (it != mNameProxyTbl.end())
@@ -544,27 +511,7 @@ void CHostProxy::deleteNameProxy(CInterNameProxy *proxy)
     }
 }
 
-void CHostProxy::onConnectTimer(CMethodLoopTimer<CHostProxy> *timer)
-{
-    switch (mConnectTimer.mMode)
-    {
-        case CConnectTimer::MODE_RECONNECT_TO_SERVER:
-#if 0
-            LOG_I("CHostProxy: Reconnecting to host server...\n");
-#endif
-            connectToHostServer();
-        break;
-        case CConnectTimer::MODE_HEARTBEAT:
-            LOG_E("CHostProxy: Heartbeat timeout! Disconnecting to all hosts...\n");
-            isolate();
-            doDisconnect();
-        break;
-        default:
-        break;
-    }
-}
-
-void CHostProxy::queryServiceReq(CBaseJob::Ptr &msg_ref)
+void CIntraHostProxy::queryServiceReq(CBaseJob::Ptr &msg_ref)
 {
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
     auto session = msg->getSession();
@@ -591,7 +538,7 @@ void CHostProxy::queryServiceReq(CBaseJob::Ptr &msg_ref)
     }
 }
 
-void CHostProxy::finalizeServiceQuery(NFdbBase::FdbMsgServiceTable *svc_tbl, CQueryServiceMsg *query)
+void CIntraHostProxy::finalizeServiceQuery(NFdbBase::FdbMsgServiceTable *svc_tbl, CQueryServiceMsg *query)
 {
     if (svc_tbl)
     {
@@ -621,7 +568,7 @@ void CHostProxy::finalizeServiceQuery(NFdbBase::FdbMsgServiceTable *svc_tbl, CQu
     }
 }
 
-void CHostProxy::getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl, CFdbSession *session)
+void CIntraHostProxy::getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl, CFdbSession *session)
 {
     for (auto it = mNameProxyTbl.begin(); it != mNameProxyTbl.end(); ++it)
     {
@@ -648,5 +595,11 @@ void CHostProxy::getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl, CFdbSessi
     {   // otherwise fallback to other interfaces
         mNameServer->populateNsAddrList(*addr);
     }
+}
+
+void CIntraHostProxy::exportSvcAddress(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
+{
+    CFdbParcelableBuilder builder(svc_address_tbl);
+    send(NFdbBase::REQ_POST_LOCAL_SVC_ADDRESS, builder);
 }
 

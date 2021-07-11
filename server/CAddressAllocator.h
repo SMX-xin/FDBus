@@ -33,6 +33,10 @@ public:
     virtual void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure) = 0;
     virtual void reset() = 0;
     virtual ~IAddressAllocator() {}
+    virtual bool ableToExport() const
+    {
+        return false;
+    }
     static FdbServerType getSvcType(const char *svc_name);
 };
 
@@ -50,16 +54,25 @@ private:
 class CTCPAddressAllocator : public IAddressAllocator
 {
 public:
-    CTCPAddressAllocator();
+    CTCPAddressAllocator(bool exp = false);
     void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure);
     void reset();
     void setInterfaceIp(const char *ip_addr);
+    void setExport(bool exp)
+    {
+        mAbleToExport = exp;
+    }
+    bool ableToExport() const
+    {
+        return mAbleToExport;
+    }
 
 private:
     int32_t mMinPort;
     int32_t mMaxPort;
     int32_t mPort;
     std::string mInterfaceIp;
+    bool mAbleToExport;
 };
 
 class CUDPPortAllocator

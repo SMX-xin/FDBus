@@ -197,18 +197,18 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
         {
             continue;
         }
-        if (fdbValidFdbId(ep_id) && (ep_id != ep_it->second->epid()))
-        {
-            continue;
-        }
-        if (ep_it->second->nsName().compare(svc_name))
-        {
-            continue;
-        }
         auto client = fdb_dynamic_cast_if_available<CBaseClient *>(ep_it->second);
         if (!client)
         {
             LOG_E("CIntraNameProxy: Fail to convert to CBaseEndpoint!\n");
+            continue;
+        }
+        if (client->nsName().compare(svc_name))
+        {
+            continue;
+        }
+        if (fdbValidFdbId(ep_id) && (ep_id != client->epid()))
+        {
             continue;
         }
 
@@ -414,7 +414,7 @@ void CIntraNameProxy::doBindAddress(CFdbBaseContext *context, FdbEndpointId_t ep
         }
         if (fdbValidFdbId(ep_id))
         {
-            if (ep_id == ep_it->second->epid())
+            if (ep_id == server->epid())
             {   // indicate that we've own a valid service name
                 server->validSvcName(true);
             }

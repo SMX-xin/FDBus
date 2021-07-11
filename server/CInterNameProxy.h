@@ -22,7 +22,7 @@
 #include <utils/CBaseNameProxy.h>
 #include "CFdbIfNameServer.h"
 
-class CHostProxy;
+class CIntraHostProxy;
 class CQueryServiceMsg : public CFdbMessage
 {
 public:
@@ -32,14 +32,14 @@ public:
                      NFdbBase::FdbMsgServiceTable *svc_tbl,
                      CBaseJob::Ptr &req,
                      const std::string &host_ip,
-                     CHostProxy *host_proxy);
+                     CIntraHostProxy *host_proxy);
     ~CQueryServiceMsg();
     
     tPendingReqTbl *mPendingReqTbl;
     NFdbBase::FdbMsgServiceTable *mSvcTbl;
     CBaseJob::Ptr mReq;
     std::string mHostIp;
-    CHostProxy *mHostProxy;
+    CIntraHostProxy *mHostProxy;
 protected:
     void onAsyncError(Ptr &ref, NFdbBase::FdbMsgStatusCode code, const char *reason);
 };
@@ -47,7 +47,7 @@ protected:
 class CInterNameProxy : public CBaseNameProxy
 {
 public:
-    CInterNameProxy(CHostProxy *host_proxy,
+    CInterNameProxy(CIntraHostProxy *host_proxy,
                     const std::string &host_ip,
                     const std::string &ns_url,
                     const std::string &host_name);
@@ -76,7 +76,7 @@ public:
 protected:
     void onBroadcast(CBaseJob::Ptr &msg_ref);
     void onReply(CBaseJob::Ptr &msg_ref);
-    CHostProxy *mHostProxy;
+    CIntraHostProxy *mHostProxy;
     void subscribeListener(NFdbBase::FdbNsMsgCode code
                          , const char *svc_name
                          , CBaseJob::Ptr &msg_ref);

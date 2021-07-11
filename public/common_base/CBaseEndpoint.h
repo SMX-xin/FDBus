@@ -418,7 +418,7 @@ private:
     friend class CBaseServer;
     friend class CBaseClient;
     friend class CIntraNameProxy;
-    friend class CHostProxy;
+    friend class CIntraHostProxy;
     friend class CFdbEventRouter;
     friend class CFdbBaseObject;
     friend class CServerSocket;

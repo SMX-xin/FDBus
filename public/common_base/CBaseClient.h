@@ -153,7 +153,8 @@ private:
     friend class CDisconnectClientJob;
     friend class CClientSocket;
     friend class CIntraNameProxy;
-    friend class CHostProxy;
+    friend class CBaseHostProxy;
+    friend class CIntraHostProxy;
     friend class CNameServer;
 };
 

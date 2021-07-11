@@ -34,9 +34,10 @@ namespace NFdbBase {
     class FdbMsgServiceInfo;
     class FdbMsgAddressItem;
     class FdbMsgHostAddress;
+    class FdbMsgExportSvcAddress;
 }
 class CFdbMessage;
-class CHostProxy;
+class CIntraHostProxy;
 class CFdbSession;
 class CNameServer : public CBaseServer
 {
@@ -44,10 +45,11 @@ private:
 #define INVALID_ALLOC_ID        (~0)
     struct CFdbAddressDesc
     {
-        CFdbAddressDesc()
+        CFdbAddressDesc(bool exp = false)
             : mStatus(ADDR_FREE)
             , mUDPPort(FDB_INET_PORT_INVALID)
             , mRebindCount(0)
+            , mAbleToExport(exp)
         {
         }
         enum eAddressStatus
@@ -61,6 +63,7 @@ private:
         // Actually it doesn't make sense to have UDP port for server
         int32_t mUDPPort;
         int32_t mRebindCount;
+        bool mAbleToExport;
     };
 
 public:
@@ -75,6 +78,7 @@ public:
     void notifyRemoteNameServerDrop(const char *host_name);
     void onHostOnline(bool online);
     void populateNsAddrList(NFdbBase::FdbMsgHostAddress &host_address, const char *peer_addr = 0);
+    void populateExportAddrList(NFdbBase::FdbMsgExportSvcAddress &export_svc_addr_list);
 protected:
     void onSubscribe(CBaseJob::Ptr &msg_ref);
     void onInvoke(CBaseJob::Ptr &msg_ref);
@@ -96,10 +100,15 @@ private:
         bool mAllowTcpNormal;
         std::string mEndpointName;
     };
+    struct CAllocatedAddress
+    {
+        CFdbSocketAddr mSocketAddr;
+        bool mAbleToExport;
+    };
     typedef std::map<std::string, CSvcRegistryEntry> tRegistryTbl;
     typedef std::map<std::string, CTCPAddressAllocator> tTCPAllocatorTbl;
     typedef std::map<std::string, CUDPPortAllocator> tUDPAllocatorTbl;
-    typedef std::vector<CFdbSocketAddr> tSocketAddrTbl;
+    typedef std::vector<CAllocatedAddress> tSocketAddrTbl;
     typedef std::set<std::string> tInterfaceTbl;
 
     tRegistryTbl mRegistryTbl;
@@ -113,7 +122,7 @@ private:
 #endif
     tTCPAllocatorTbl mTCPAllocators; // TCP (other than lo for windows) address allocator
     tUDPAllocatorTbl mUDPAllocators; // UDP port allocator
-    CHostProxy *mHostProxy;
+    CIntraHostProxy *mHostProxy;
     CServerSecurityConfig mServerSecruity;
     tInterfaceTbl mIpInterfaces;
     tInterfaceTbl mNameInterfaces;
@@ -136,7 +145,7 @@ private:
     CFdbAddressDesc *findAddress(EFdbSocketType type, const char *url);
     void createTCPAllocator();
     bool allocateAddress(IAddressAllocator &allocator, FdbServerType svc_type,
-                         CFdbSocketAddr &sckt_addr, bool secure);
+                         CAllocatedAddress &allocated_addr, bool secure);
     
     IAddressAllocator *getTCPAllocator(const std::string &ip_address);
     void allocateTCPAddress(IAddressAllocator &allocator, FdbServerType svc_type, 

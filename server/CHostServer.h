@@ -29,6 +29,7 @@ namespace NFdbBase {
     class FdbMsgHostRegisterAck;
     class FdbMsgHostAddress;
     class FdbMsgHostAddressList;
+    class FdbMsgExportSvcAddress;
 }
 class CFdbMessage;
 class CHostServer : public CBaseServer
@@ -43,7 +44,17 @@ protected:
     void onOffline(const CFdbOnlineInfo &info);
 private:
     typedef std::list<CFdbSocketAddr> tHostAddressTbl;
-    struct CHostInfo
+    struct CFdbSvcAddress
+    {
+        CFdbSocketAddr mAddress;
+        std::string mEndpointName;
+        std::string mHostName;
+        int32_t mUDPPort;
+        CFdbToken::tTokenList mTokens;
+    };
+    // mapping between service name and service address
+    typedef std::map<std::string, CFdbSvcAddress> tSvcAddrDescTbl;
+    struct CLocalHostInfo
     {
         std::string mHostName;
         std::string mIpAddress;
@@ -53,21 +64,31 @@ private:
         bool mReady;
         bool mAuthorized;
         CFdbToken::tTokenList mTokens;
+        tSvcAddrDescTbl mSvcAddrTbl;
     };
-    typedef std::map<FdbSessionId_t, CHostInfo> tHostTbl;
-    tHostTbl mHostTbl;
+    typedef std::map<FdbSessionId_t, CLocalHostInfo> tLocalHostTbl;
+    struct CExternalHostInfo
+    {
+        int32_t mHbCount;
+        tSvcAddrDescTbl mSvcAddrTbl;
+    };
+    typedef std::map<FdbSessionId_t, CExternalHostInfo> tExternalHostTbl;
+    tLocalHostTbl mLocalHostTbl;
+    tExternalHostTbl mExternalHostTbl;
     CFdbMessageHandle<CHostServer> mMsgHdl;
     CFdbSubscribeHandle<CHostServer> mSubscribeHdl;
 
-    void onRegisterHostReq(CBaseJob::Ptr &msg_ref);
-    void onUnregisterHostReq(CBaseJob::Ptr &msg_ref);
+    void onRegisterLocalHostReq(CBaseJob::Ptr &msg_ref);
+    void onUnregisterLocalHostReq(CBaseJob::Ptr &msg_ref);
     void onQueryHostReq(CBaseJob::Ptr &msg_ref);
     void onHeartbeatOk(CBaseJob::Ptr &msg_ref);
-    void onHostReady(CBaseJob::Ptr &msg_ref);
+    void onLocalHostReady(CBaseJob::Ptr &msg_ref);
+    void onPostLocalSvcAddress(CBaseJob::Ptr &msg_ref);
+    void onPostDomainSvcAddress(CBaseJob::Ptr &msg_ref);
 
     void onHostOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribeItem *sub_item);
 
-    void broadcastSingleHost(FdbSessionId_t sid, bool online, CHostInfo &info);
+    void broadcastSingleHost(FdbSessionId_t sid, bool online, CLocalHostInfo &info);
 
     class CHeartBeatTimer : public CMethodLoopTimer<CHostServer>
     {
@@ -84,10 +105,14 @@ private:
 
     void populateTokens(const CFdbToken::tTokenList &tokens,
                         NFdbBase::FdbMsgHostRegisterAck &list);
-    void addToken(const CHostInfo &this_host, const CHostInfo &that_host,
+    void addToken(const CLocalHostInfo &this_host, const CLocalHostInfo &that_host,
                     NFdbBase::FdbMsgHostAddress &host_addr);
     NFdbBase::FdbMsgHostAddress *populateHostAddressList(
-                                    NFdbBase::FdbMsgHostAddressList &addr_list, CHostInfo &info);
+                                    NFdbBase::FdbMsgHostAddressList &addr_list, CLocalHostInfo &info);
+    void updateLocalSvcTable(CLocalHostInfo &host_info, NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
+    void populateHostInfo(tSvcAddrDescTbl &svc_addr_tbl, NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
+    void populateLocalHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
+    void populateExternalHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
 };
 
 #endif

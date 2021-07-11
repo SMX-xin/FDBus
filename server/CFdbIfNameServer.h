@@ -47,14 +47,17 @@ enum FdbNsMsgCode
 
 enum FdbHsMsgCode
 {
-    REQ_REGISTER_HOST = 0,
-    REQ_UNREGISTER_HOST = 1,
+    REQ_REGISTER_LOCAL_HOST = 0,
+    REQ_UNREGISTER_LOCAL_HOST = 1,
     REQ_QUERY_HOST = 2,
     REQ_HEARTBEAT_OK = 3,
-    REQ_HOST_READY = 4,
+    REQ_LOCAL_HOST_READY = 4,
+    REQ_POST_LOCAL_SVC_ADDRESS = 7,
+    REQ_POST_DOMAIN_SVC_ADDRESS = 8,
 
-    NTF_HOST_ONLINE = 5,
-    NTF_HEART_BEAT = 6,
+    NTF_HOST_ONLINE = 0,
+    NTF_HEART_BEAT = 1,
+    NTF_GLOBAL_SVC_ADDRESS = 2,
 };
 
 class FdbMsgAddressItem : public IFdbParcelable
@@ -485,6 +488,29 @@ private:
     uint8_t mFlag;
 };
 
+class FdbMsgExportSvcAddress : public IFdbParcelable
+{
+public:
+    CFdbParcelableArray<FdbMsgAddressList> &svc_address_list()
+    {
+        return mSvcAddrList;
+    }
+    FdbMsgAddressList *add_svc_address_list()
+    {
+        return mSvcAddrList.Add();
+    }
+    void serialize(CFdbSimpleSerializer &serializer) const
+    {
+        serializer << mSvcAddrList;
+    }
+    void deserialize(CFdbSimpleDeserializer &deserializer)
+    {
+        deserializer >> mSvcAddrList;
+    }
+private:
+    CFdbParcelableArray<FdbMsgAddressList> mSvcAddrList;
+};
+
 class FdbMsgHostAddress : public IFdbParcelable
 {
 public:
@@ -545,11 +571,16 @@ public:
     {
         return !!(mOptions & mMaskCred);
     }
+    FdbMsgExportSvcAddress &export_svc_address()
+    {
+        return mSvcAddrList;
+    }
     void serialize(CFdbSimpleSerializer &serializer) const
     {
         serializer << mIpAddress
                    << mHostName
                    << mAddressList
+                   << mSvcAddrList
                    << mOptions;
         if (mOptions & mMaskTokenList)
         {
@@ -565,6 +596,7 @@ public:
         deserializer >> mIpAddress
                      >> mHostName
                      >> mAddressList
+                     >> mSvcAddrList
                      >> mOptions;
         if (mOptions & mMaskTokenList)
         {
@@ -581,6 +613,7 @@ private:
     CFdbParcelableArray<FdbMsgAddressItem> mAddressList;
     FdbMsgTokens mTokenList;
     std::string mCred;
+    FdbMsgExportSvcAddress mSvcAddrList;
     uint8_t mOptions;
         static const uint8_t mMaskTokenList = 1 << 0;
         static const uint8_t mMaskCred = 1 << 1;
