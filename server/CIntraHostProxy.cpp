@@ -461,9 +461,10 @@ void CIntraHostProxy::forwardServiceListener(FdbMsgCode_t msg_code
                                       , const char *service_name
                                       , CBaseJob::Ptr &msg_ref)
 {
+    std::string host_ip(FDB_IP_ALL_INTERFACE);
     for (auto it = mNameProxyTbl.begin(); it != mNameProxyTbl.end(); ++it)
     {
-        if (FDB_IP_ALL_INTERFACE == it->first)
+        if (host_ip == it->first)
         {
             continue;
         }
@@ -481,9 +482,10 @@ void CIntraHostProxy::forwardServiceListener(FdbMsgCode_t msg_code
 
 void CIntraHostProxy::recallServiceListener(FdbMsgCode_t msg_code, const char *service_name)
 {
+    std::string host_ip(FDB_IP_ALL_INTERFACE);
     for (auto it = mNameProxyTbl.begin(); it != mNameProxyTbl.end(); ++it)
     {
-        if (FDB_IP_ALL_INTERFACE == it->first)
+        if (host_ip == it->first)
         {
             continue;
         }

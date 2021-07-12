@@ -178,6 +178,9 @@ private:
     void broadServiceAddress(tRegistryTbl::iterator &reg_it, CFdbMessage *msg, FdbMsgCode_t msg_code);
     bool bindNsAddress(tAddressDescTbl &addr_tbl);
     bool rebindToAddress(CFdbAddressDesc *addr_desc, const char *svc_name, const char *endpoint_name);
+    void populateTokens(const CFdbToken::tTokenList &tokens,
+                        NFdbBase::FdbMsgAddressList &list);
+
     void populateTokensRemote(const CFdbToken::tTokenList &tokens,
                                NFdbBase::FdbMsgAddressList &addr_list,
                                CFdbSession *session);
@@ -203,6 +206,10 @@ private:
 
     int32_t getSecurityLevel(CFdbSession *session, const char *svc_name);
 
+    void dumpTokens(CFdbToken::tTokenList &tokens,
+                    NFdbBase::FdbMsgAddressList &list);
+
+                    
     void prepareAddress(const CFdbAddressDesc &addr_desc, NFdbBase::FdbMsgAddressItem *item);
     bool allocateUDPPort(const char *ip_address, int32_t &port);
     void allocateUDPPortForClients(NFdbBase::FdbMsgAddressList &addr_list);

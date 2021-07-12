@@ -266,7 +266,7 @@ void CInterNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
             if (code == NFdbBase::NTF_SERVICE_ONLINE)
             {
                 CFdbToken::tTokenList tokens;
-                msg_addr_list.dumpTokens(tokens);
+                name_server->dumpTokens(tokens, msg_addr_list);
                 if (initial_sub_msg)
                 {
                     name_server->broadcastSvcAddrLocal(tokens, msg_addr_list, initial_sub_msg);

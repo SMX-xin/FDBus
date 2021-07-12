@@ -30,7 +30,6 @@ namespace NFdbBase {
     class FdbMsgHostAddress;
     class FdbMsgHostAddressList;
     class FdbMsgExportSvcAddress;
-    class FdbMsgAddressList;
 }
 class CFdbMessage;
 class CHostServer : public CBaseServer
@@ -47,9 +46,6 @@ private:
     typedef std::list<CFdbSocketAddr> tHostAddressTbl;
     struct CFdbSvcAddress
     {
-        CFdbSvcAddress()
-            : mUDPPort(FDB_INET_PORT_INVALID)
-        {}
         CFdbSocketAddr mAddress;
         std::string mEndpointName;
         std::string mHostName;
@@ -114,8 +110,7 @@ private:
     NFdbBase::FdbMsgHostAddress *populateHostAddressList(
                                     NFdbBase::FdbMsgHostAddressList &addr_list, CLocalHostInfo &info);
     void updateLocalSvcTable(CLocalHostInfo &host_info, NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
-    void populateFromHostInfo(tSvcAddrDescTbl &svc_addr_tbl, NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
-    bool populateToHostInfo(NFdbBase::FdbMsgAddressList &addr_list, CFdbSvcAddress &exported_addr);
+    void populateHostInfo(tSvcAddrDescTbl &svc_addr_tbl, NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
     void populateLocalHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
     void populateExternalHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
 };

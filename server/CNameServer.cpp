@@ -288,7 +288,7 @@ bool CNameServer::addServiceAddress(const std::string &svc_name,
     CFdbToken::allocateToken(addr_tbl.mTokens);
     if (msg_addr_list)
     {
-        msg_addr_list->populateTokens(addr_tbl.mTokens);
+        populateTokens(addr_tbl.mTokens, *msg_addr_list);
     }
     addr_tbl.mSid = sid;
     if (endpoint_name)
@@ -740,7 +740,7 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
     if (!export_tcp_addr_list->address_list().empty())
     {
         export_tcp_addr_list->set_is_local(false);
-        export_tcp_addr_list->populateTokens(reg_it->second.mTokens);
+        populateTokens(reg_it->second.mTokens, *export_tcp_addr_list);
         mHostProxy->exportSvcAddress(export_addr_tbl);
     }
 }
@@ -1483,6 +1483,26 @@ int32_t CNameServer::getSecurityLevel(CFdbSession *session, const char *svc_name
     CFdbSessionInfo session_info;
     session->getSessionInfo(session_info);
     return mServerSecruity.getSecurityLevel(svc_name, session_info.mCred->uid);
+}
+
+void CNameServer::populateTokens(const CFdbToken::tTokenList &tokens,
+                                 NFdbBase::FdbMsgAddressList &list)
+{
+    list.token_list().clear_tokens();
+    for (auto it = tokens.begin(); it != tokens.end(); ++it)
+    {
+        list.token_list().add_tokens(*it);
+    }
+}
+
+void CNameServer::dumpTokens(CFdbToken::tTokenList &tokens,
+                             NFdbBase::FdbMsgAddressList &list)
+{
+    const auto &t = list.token_list().tokens();
+    for (auto it = t.pool().begin(); it != t.pool().end(); ++it)
+    {
+        tokens.push_back(*it);
+    }
 }
 
 #if 0

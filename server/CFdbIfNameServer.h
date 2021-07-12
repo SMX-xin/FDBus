@@ -20,7 +20,6 @@
 #include <common_base/CFdbSimpleSerializer.h>
 #include <utils/CFdbIfMsgTokens.h>
 #include <common_base/CBaseSysDep.h>
-#include <common_base/CFdbToken.h>
 
 namespace NFdbBase {
 enum FdbNsMsgCode
@@ -58,8 +57,7 @@ enum FdbHsMsgCode
 
     NTF_HOST_ONLINE = 0,
     NTF_HEART_BEAT = 1,
-    NTF_EXPORT_SVC_ADDRESS = 2,
-    NTF_EXPORT_SVC_ADDRESS_INTERNAL = 3,
+    NTF_GLOBAL_SVC_ADDRESS = 2,
 };
 
 class FdbMsgAddressItem : public IFdbParcelable
@@ -262,24 +260,6 @@ public:
     bool has_token_list() const
     {
         return !!(mOptions & mMaskTokenList);
-    }
-
-    void populateTokens(const CFdbToken::tTokenList &tokens)
-    {
-        mTokenList.clear_tokens();
-        for (auto it = tokens.begin(); it != tokens.end(); ++it)
-        {
-            mTokenList.add_tokens(*it);
-        }
-    }
-
-    void dumpTokens(CFdbToken::tTokenList &tokens)
-    {
-        const auto &t = mTokenList.tokens();
-        for (auto it = t.pool().begin(); it != t.pool().end(); ++it)
-        {
-            tokens.push_back(*it);
-        }
     }
 
     void serialize(CFdbSimpleSerializer &serializer) const
