@@ -153,8 +153,8 @@ void CHostServer::onLocalHostReady(CBaseJob::Ptr &msg_ref)
     }
 }
 
-void CHostServer::populateHostInfo(tSvcAddrDescTbl &svc_addr_tbl,
-                                    NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
+void CHostServer::populateFromHostInfo(tSvcAddrDescTbl &svc_addr_tbl,
+                                       NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
 {
     for (auto svc_it = svc_addr_tbl.begin(); svc_it != svc_addr_tbl.end(); ++svc_it)
     {
@@ -165,6 +165,7 @@ void CHostServer::populateHostInfo(tSvcAddrDescTbl &svc_addr_tbl,
         export_addr_list->set_host_name(exported_addr.mHostName);
         export_addr_list->set_pid(0);
         export_addr_list->set_is_local(false);
+        export_addr_list->populateTokens(exported_addr.mTokens);
     
         auto export_addr_item = export_addr_list->add_address_list();
         export_addr_item->fromSocketAddress(exported_addr.mAddress);
@@ -175,7 +176,7 @@ void CHostServer::populateLocalHost(NFdbBase::FdbMsgExportSvcAddress &svc_addres
 {
     for (auto host_it = mLocalHostTbl.begin(); host_it != mLocalHostTbl.end(); ++host_it)
     {
-        populateHostInfo(host_it->second.mSvcAddrTbl, svc_address_tbl);
+        populateFromHostInfo(host_it->second.mSvcAddrTbl, svc_address_tbl);
     }
 }
 
@@ -183,8 +184,30 @@ void CHostServer::populateExternalHost(NFdbBase::FdbMsgExportSvcAddress &svc_add
 {
     for (auto host_it = mExternalHostTbl.begin(); host_it != mExternalHostTbl.end(); ++host_it)
     {
-        populateHostInfo(host_it->second.mSvcAddrTbl, svc_address_tbl);
+        populateFromHostInfo(host_it->second.mSvcAddrTbl, svc_address_tbl);
     }
+}
+
+bool CHostServer::populateToHostInfo(NFdbBase::FdbMsgAddressList &addr_list, CFdbSvcAddress &exported_addr)
+{
+    bool updated = false;
+    for (auto addr_it = addr_list.address_list().vpool().begin();
+         addr_it != addr_list.address_list().vpool().end(); ++addr_it)
+    {
+         auto &addr_item = *addr_it;
+        if (exported_addr.mAddress.mUrl.compare(addr_item.tcp_ipc_url()) ||
+            exported_addr.mUDPPort != addr_item.udp_port())
+        {
+            addr_item.toSocketAddress(exported_addr.mAddress);
+            exported_addr.mEndpointName = addr_list.endpoint_name();
+            exported_addr.mHostName = addr_list.host_name();
+            exported_addr.mUDPPort = addr_item.udp_port();
+            addr_list.dumpTokens(exported_addr.mTokens);
+            updated = true;
+            break; // Only one address is needed; skip others
+        }
+    }
+    return updated;
 }
 
 void CHostServer::updateLocalSvcTable(CLocalHostInfo &host_info, NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
@@ -197,17 +220,10 @@ void CHostServer::updateLocalSvcTable(CLocalHostInfo &host_info, NFdbBase::FdbMs
         auto local_addr_it = host_info.mSvcAddrTbl.find(addr_list.service_name());
         if (local_addr_it == host_info.mSvcAddrTbl.end())
         {
-            auto &exported_addr = host_info.mSvcAddrTbl[addr_list.service_name()];
-            for (auto addr_it = addr_list.address_list().vpool().begin();
-                 addr_it != addr_list.address_list().vpool().end(); ++addr_it)
+            if (!addr_list.address_list().pool().empty())
             {
-                auto &addr_item = *addr_it;
-                addr_item.toSocketAddress(exported_addr.mAddress);
-                exported_addr.mEndpointName = addr_list.endpoint_name();
-                exported_addr.mHostName = addr_list.host_name();
-                exported_addr.mUDPPort = addr_item.udp_port();
-                local_svc_tbl_updated = true;
-                break; // Only one address is needed; skip others
+                auto &exported_addr = host_info.mSvcAddrTbl[addr_list.service_name()];
+                local_svc_tbl_updated = populateToHostInfo(addr_list, exported_addr);
             }
         }
         else
@@ -220,28 +236,26 @@ void CHostServer::updateLocalSvcTable(CLocalHostInfo &host_info, NFdbBase::FdbMs
             else
             {
                 auto &exported_addr = local_addr_it->second;
-                for (auto addr_it = addr_list.address_list().vpool().begin();
-                     addr_it != addr_list.address_list().vpool().end(); ++addr_it)
-                {
-                     auto &addr_item = *addr_it;
-                    if (exported_addr.mAddress.mUrl.compare(addr_item.tcp_ipc_url()) ||
-                        exported_addr.mUDPPort != addr_item.udp_port())
-                    {
-                        addr_item.toSocketAddress(exported_addr.mAddress);
-                        exported_addr.mEndpointName = addr_list.endpoint_name();
-                        exported_addr.mHostName = addr_list.host_name();
-                        exported_addr.mUDPPort = addr_item.udp_port();
-                        local_svc_tbl_updated = true;
-                        break; // Only one address is needed; skip others
-                    }
-                }
+                local_svc_tbl_updated = populateToHostInfo(addr_list, exported_addr);
             }
         }
     }
 
     if (local_svc_tbl_updated)
     {
-        
+        { // broadcast to hosts inside the domain
+        NFdbBase::FdbMsgExportSvcAddress svc_address_tbl;
+        populateExternalHost(svc_address_tbl);
+        CFdbParcelableBuilder builder(svc_address_tbl);
+        broadcast(NFdbBase::NTF_EXPORT_SVC_ADDRESS_INTERNAL, builder);
+        }
+        { // broadcast to external hosts
+        NFdbBase::FdbMsgExportSvcAddress svc_address_tbl;
+        populateExternalHost(svc_address_tbl);
+        populateLocalHost(svc_address_tbl);
+        CFdbParcelableBuilder builder(svc_address_tbl);
+        broadcast(NFdbBase::NTF_EXPORT_SVC_ADDRESS, builder);
+        }
     }
 }
 
