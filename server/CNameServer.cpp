@@ -139,7 +139,7 @@ void CNameServer::populateExportAddrList(NFdbBase::FdbMsgExportSvcAddress &expor
         for (auto addr_it = reg_it->second.mAddrTbl.begin(); addr_it != reg_it->second.mAddrTbl.end(); ++addr_it)
         {
             auto &desc = *addr_it;
-            if (!desc.mAbleToExport)
+            if (!desc.mAbleToExport || (desc.mStatus != CFdbAddressDesc::ADDR_BOUND))
             {
                 continue;
             }
@@ -503,17 +503,11 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
     broadcast_all_addr_list.set_host_name(mHostProxy->hostName());
 	broadcast_all_addr_list.set_pid(0);
 
-    NFdbBase::FdbMsgExportSvcAddress export_addr_tbl;
-    auto export_tcp_addr_list = export_addr_tbl.add_svc_address_list();
-    export_tcp_addr_list->set_service_name(svc_name);
-    export_tcp_addr_list->set_endpoint_name(addr_tbl.mEndpointName);
-    export_tcp_addr_list->set_host_name(mHostProxy->hostName());
-	export_tcp_addr_list->set_pid(0);
-
     bool is_host_server = svc_name == CNsConfig::getHostServerName();
     bool specific_hs_ip_found = false;
     std::string hs_ipc_url;
     std::string hs_tcp_url;
+    bool bind_exported_address = false;
     
     auto &addrs = addr_list.address_list();
     for (auto msg_it = addrs.pool().begin(); msg_it != addrs.pool().end(); ++msg_it)
@@ -576,6 +570,10 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
                 }
                 continue;
             }
+            if (desc->mAbleToExport)
+            {
+                bind_exported_address = true;
+            }
 
             if (desc->mAddress.mType == FDB_SOCKET_IPC)
             {
@@ -588,10 +586,6 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
             else
             {
                 prepareAddress(*desc, broadcast_tcp_addr_list.add_address_list());
-                if (desc->mAbleToExport)
-                {
-                    prepareAddress(*desc, export_tcp_addr_list->add_address_list());
-                }
                 if (is_host_server)
                 {
                     if (desc->mAddress.mAddr == FDB_IP_ALL_INTERFACE)
@@ -737,11 +731,11 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
         broadcastSvcAddrRemote(reg_it->second.mTokens, broadcast_tcp_addr_list);
     }
 
-    if (!export_tcp_addr_list->address_list().empty())
+    if (bind_exported_address)
     {
-        export_tcp_addr_list->set_is_local(false);
-        export_tcp_addr_list->populateTokens(reg_it->second.mTokens);
-        mHostProxy->exportSvcAddress(export_addr_tbl);
+        NFdbBase::FdbMsgExportSvcAddress export_addr_tbl;
+        populateExportAddrList(export_addr_tbl);
+        mHostProxy->postSvcTable(export_addr_tbl);
     }
 }
 
@@ -860,16 +854,17 @@ void CNameServer::onHostOnline(bool online)
 void CNameServer::removeService(tRegistryTbl::iterator &reg_it)
 {
     auto svc_name = reg_it->first.c_str();
+    auto &reg_item = reg_it->second;
 
     LOG_I("CNameServer: Service %s is unregistered.\n", svc_name);
     NFdbBase::FdbMsgAddressList broadcast_addr_list;
     broadcast_addr_list.set_service_name(svc_name);
-    broadcast_addr_list.set_endpoint_name(reg_it->second.mEndpointName);
+    broadcast_addr_list.set_endpoint_name(reg_item.mEndpointName);
     broadcast_addr_list.set_host_name(mHostProxy->hostName());
 	broadcast_addr_list.set_pid(0);
 
     broadcast_addr_list.set_is_local(true);
-    broadcastSvcAddrLocal(reg_it->second.mTokens, broadcast_addr_list);
+    broadcastSvcAddrLocal(reg_item.mTokens, broadcast_addr_list);
     broadcast_addr_list.token_list().clear_tokens(); // never broadcast token to monitors!!!
     {
     CFdbParcelableBuilder builder(broadcast_addr_list);
@@ -879,23 +874,29 @@ void CNameServer::removeService(tRegistryTbl::iterator &reg_it)
     broadcast_addr_list.set_is_local(false);
     // send all tokens to the local name server, which will send appropiate
     // token to local clients according to security level
-    broadcastSvcAddrRemote(reg_it->second.mTokens, broadcast_addr_list);
+    broadcastSvcAddrRemote(reg_item.mTokens, broadcast_addr_list);
     broadcast_addr_list.token_list().clear_tokens(); // never broadcast token to monitors!!!
     {
     CFdbParcelableBuilder builder(broadcast_addr_list);
     broadcast(NFdbBase::NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE, builder, svc_name);
     }
-
-    NFdbBase::FdbMsgExportSvcAddress export_addr_tbl;
-    auto export_addr_list = export_addr_tbl.add_svc_address_list();
-    export_addr_list->set_service_name(svc_name);
-    export_addr_list->set_endpoint_name(reg_it->second.mEndpointName);
-    export_addr_list->set_host_name(mHostProxy->hostName());
-	export_addr_list->set_pid(0);
-    export_addr_list->set_is_local(false);
-    mHostProxy->exportSvcAddress(export_addr_tbl);
-
+    bool unbind_exported_address = false;
+    for (auto it = reg_item.mAddrTbl.begin(); it != reg_item.mAddrTbl.end(); ++it)
+    {
+        if (it->mAbleToExport && (it->mStatus == CFdbAddressDesc::ADDR_BOUND))
+        {
+            unbind_exported_address = true;
+            break;
+        }
+    }
     mRegistryTbl.erase(reg_it);
+
+    if (unbind_exported_address)
+    {
+        NFdbBase::FdbMsgExportSvcAddress export_addr_tbl;
+        populateExportAddrList(export_addr_tbl);
+        mHostProxy->postSvcTable(export_addr_tbl);
+    }
 }
 
 void CNameServer::onUnegisterServiceReq(CBaseJob::Ptr &msg_ref)
@@ -1016,6 +1017,7 @@ void CNameServer::onServiceOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscr
         {
             broadServiceAddress(it, msg, msg_code);
         }
+        mHostProxy->broadcastExternalService(false, msg_code, svc_name, msg);
     }
     else
     {
@@ -1023,6 +1025,7 @@ void CNameServer::onServiceOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscr
         {
             broadServiceAddress(it, msg, msg_code);
         }
+        mHostProxy->broadcastExternalService(false, msg_code, svc_name, msg);
     }
 
     if ((msg_code == NFdbBase::NTF_SERVICE_ONLINE_INTER_MACHINE) ||

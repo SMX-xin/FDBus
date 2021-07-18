@@ -1,0 +1,56 @@
+/*
+ * Copyright (C) 2015   Jeremy Chen jeremy_cz@yahoo.com
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+ 
+#ifndef __CSVCADDRESSUTILS_H__
+#define __CSVCADDRESSUTILS_H__
+
+#include <map>
+#include <common_base/CSocketImp.h>
+#include <common_base/CFdbToken.h>
+
+namespace NFdbBase {
+    class FdbMsgExportSvcAddress;
+    class FdbMsgAddressList;
+}
+
+struct CFdbSvcAddress
+{
+    CFdbSvcAddress()
+        : mUDPPort(FDB_INET_PORT_INVALID)
+    {}
+    CFdbSocketAddr mAddress;
+    std::string mSvcName;
+    std::string mEndpointName;
+    std::string mHostName;
+    int32_t mUDPPort;
+    CFdbToken::tTokenList mTokens;
+};
+// mapping between service name and service address
+typedef std::map<std::string, CFdbSvcAddress> tSvcAddrDescTbl;
+
+class CSvcAddrUtils
+{
+public:
+    static void populateFromHostInfo(CFdbSvcAddress &exported_addr, NFdbBase::FdbMsgAddressList &export_addr_list,
+                                     bool remove = false);
+    static void populateFromHostInfo(tSvcAddrDescTbl &svc_addr_tbl, NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
+    static void populateToHostInfo(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl, tSvcAddrDescTbl &svc_addr_tbl);
+private:
+    static void populateToHostInfo(NFdbBase::FdbMsgAddressList &addr_list, CFdbSvcAddress &exported_addr);
+};
+
+#endif
+

@@ -7,13 +7,16 @@ add_executable(name_server
     ${PACKAGE_SOURCE_ROOT}/server/CIntraHostProxy.cpp
     ${PACKAGE_SOURCE_ROOT}/server/CBaseHostProxy.cpp
     ${PACKAGE_SOURCE_ROOT}/server/CAddressAllocator.cpp
+    ${PACKAGE_SOURCE_ROOT}/server/CSvcAddrUtils.cpp
     ${PACKAGE_SOURCE_ROOT}/security/CServerSecurityConfig.cpp
 )
 
 add_executable(host_server
     ${PACKAGE_SOURCE_ROOT}/server/main_hs.cpp
     ${PACKAGE_SOURCE_ROOT}/server/CHostServer.cpp
+    ${PACKAGE_SOURCE_ROOT}/server/CBaseHostProxy.cpp
     ${PACKAGE_SOURCE_ROOT}/server/CInterHostProxy.cpp
+    ${PACKAGE_SOURCE_ROOT}/server/CSvcAddrUtils.cpp
     ${PACKAGE_SOURCE_ROOT}/security/CHostSecurityConfig.cpp
 )
 

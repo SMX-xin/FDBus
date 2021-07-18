@@ -23,6 +23,7 @@
 #include <utils/CNsConfig.h>
 #include <utils/Log.h>
 #include "CFdbIfNameServer.h"
+#include "CInterHostProxy.h"
 
 CHostServer::CHostServer()
     : CBaseServer(CNsConfig::getHostServerName())
@@ -31,14 +32,18 @@ CHostServer::CHostServer()
     mHostSecurity.importSecurity();
 
     mMsgHdl.registerCallback(NFdbBase::REQ_REGISTER_LOCAL_HOST, &CHostServer::onRegisterLocalHostReq);
+    mMsgHdl.registerCallback(NFdbBase::REQ_REGISTER_EXTERNAL_DOMAIN, &CHostServer::onRegisterExternalDomainReq);
     mMsgHdl.registerCallback(NFdbBase::REQ_UNREGISTER_LOCAL_HOST, &CHostServer::onUnregisterLocalHostReq);
     mMsgHdl.registerCallback(NFdbBase::REQ_QUERY_HOST, &CHostServer::onQueryHostReq);
     mMsgHdl.registerCallback(NFdbBase::REQ_HEARTBEAT_OK, &CHostServer::onHeartbeatOk);
     mMsgHdl.registerCallback(NFdbBase::REQ_LOCAL_HOST_READY, &CHostServer::onLocalHostReady);
+    mMsgHdl.registerCallback(NFdbBase::REQ_EXTERNAL_HOST_READY, &CHostServer::onExternalHostReady);
     mMsgHdl.registerCallback(NFdbBase::REQ_POST_LOCAL_SVC_ADDRESS, &CHostServer::onPostLocalSvcAddress);
     mMsgHdl.registerCallback(NFdbBase::REQ_POST_DOMAIN_SVC_ADDRESS, &CHostServer::onPostDomainSvcAddress);
 
     mSubscribeHdl.registerCallback(NFdbBase::NTF_HOST_ONLINE, &CHostServer::onHostOnlineReg);
+    mSubscribeHdl.registerCallback(NFdbBase::NTF_EXPORT_SVC_ADDRESS_INTERNAL, &CHostServer::onLocalSvcOnlineReg);
+    mSubscribeHdl.registerCallback(NFdbBase::NTF_EXPORT_SVC_ADDRESS_EXTERNAL, &CHostServer::onExternalSvcOnlineReg);
     mHeartBeatTimer.attach(mContext, false);
 }
 
@@ -73,7 +78,7 @@ void CHostServer::onOffline(const CFdbOnlineInfo &info)
                                                                           host.mNsUrl.c_str());
         broadcastSingleHost(info.mSid, false, host);
         mLocalHostTbl.erase(it);
-        if (mLocalHostTbl.size() == 0)
+        if ((mLocalHostTbl.size() + mExternalDomainTbl.size()) == 0)
         {
             mHeartBeatTimer.disable();
         }
@@ -83,19 +88,17 @@ void CHostServer::onOffline(const CFdbOnlineInfo &info)
 void CHostServer::onRegisterLocalHostReq(CBaseJob::Ptr &msg_ref)
 {
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
-    NFdbBase::FdbMsgHostAddress host_addr;
-    CFdbParcelableParser parser(host_addr);
+    NFdbBase::FdbMsgHostRegisterReq host_req;
+    CFdbParcelableParser parser(host_req);
     if (!msg->deserialize(parser))
     {
         msg->status(msg_ref, NFdbBase::FDB_ST_MSG_DECODE_FAIL);
         return;
     }
 
-    //TODO: check host cred and deny unauthorized host from being connected
-
-    auto ip_addr = host_addr.ip_address().c_str();
-    auto host_name = host_addr.host_name().c_str();
-    if (host_addr.host_name().empty())
+    auto ip_addr = host_req.ip_address().c_str();
+    auto host_name = host_req.host_name().c_str();
+    if (host_req.host_name().empty())
     {
         host_name = ip_addr;
     }
@@ -109,30 +112,52 @@ void CHostServer::onRegisterLocalHostReq(CBaseJob::Ptr &msg_ref)
     auto cred = mHostSecurity.getCred(host_name);
     if (cred && !cred->empty())
     {
-        if (!host_addr.has_cred() || host_addr.cred().empty() ||
-            cred->compare(host_addr.cred()))
+        if (!host_req.has_cred() || host_req.cred().empty() ||
+            cred->compare(host_req.cred()))
         {
             info.mAuthorized = false;
         }
     }
 
     CFdbToken::allocateToken(info.mTokens);
-    auto &addrs = host_addr.address_list();
-    for (auto it = addrs.vpool().begin(); it != addrs.vpool().end(); ++it)
-    {
-        info.mAddressTbl.resize(info.mAddressTbl.size() + 1);
-        auto &addr_desc = info.mAddressTbl.back();
-        it->toSocketAddress(addr_desc);
-    }
-
-    updateLocalSvcTable(info, host_addr.export_svc_address());
 
     NFdbBase::FdbMsgHostRegisterAck ack;
     populateTokens(info.mTokens, ack);
     CFdbParcelableBuilder builder(ack);
     msg->reply(msg_ref, builder);
 
-    if (mLocalHostTbl.size() == 1)
+    if ((mLocalHostTbl.size() + mExternalDomainTbl.size()) == 1)
+    {
+        mHeartBeatTimer.enable();
+    }
+}
+
+void CHostServer::onRegisterExternalDomainReq(CBaseJob::Ptr &msg_ref)
+{
+    auto msg = castToMessage<CFdbMessage *>(msg_ref);
+    NFdbBase::FdbMsgDomainRegisterReq domain_req;
+    CFdbParcelableParser parser(domain_req);
+    if (!msg->deserialize(parser))
+    {
+        msg->status(msg_ref, NFdbBase::FDB_ST_MSG_DECODE_FAIL);
+        return;
+    }
+
+    auto &info = mExternalDomainTbl[msg->session()];
+    info.mDomainName = domain_req.domain_name();
+    info.mHbCount = 0;
+    info.mReady = false;
+    info.mAuthorized = true;
+    //TODO: check domain cred and deny unauthorized host from being connected
+
+    CFdbToken::allocateToken(info.mTokens);
+
+    NFdbBase::FdbMsgHostRegisterAck ack;
+    populateTokens(info.mTokens, ack);
+    CFdbParcelableBuilder builder(ack);
+    msg->reply(msg_ref, builder);
+
+    if ((mLocalHostTbl.size() + mExternalDomainTbl.size()) == 1)
     {
         mHeartBeatTimer.enable();
     }
@@ -141,121 +166,184 @@ void CHostServer::onRegisterLocalHostReq(CBaseJob::Ptr &msg_ref)
 void CHostServer::onLocalHostReady(CBaseJob::Ptr &msg_ref)
 {
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
-
-    //TODO: check host cred and deny unauthorized host from being connected
+    NFdbBase::FdbMsgHostAddress host_addr;
+    CFdbParcelableParser parser(host_addr);
+    if (!msg->deserialize(parser))
+    {
+        msg->status(msg_ref, NFdbBase::FDB_ST_MSG_DECODE_FAIL);
+        return;
+    }
 
     auto it = mLocalHostTbl.find(msg->session());
     if (it != mLocalHostTbl.end())
     {
-        CLocalHostInfo &info = it->second;
+        auto &info = it->second;
         info.mReady = true;
+
+        auto &addrs = host_addr.address_list();
+        for (auto it = addrs.vpool().begin(); it != addrs.vpool().end(); ++it)
+        {
+            info.mAddressTbl.resize(info.mAddressTbl.size() + 1);
+            auto &addr_desc = info.mAddressTbl.back();
+            it->toSocketAddress(addr_desc);
+        }
+
+        info.mSvcAddrTbl.clear();
+        updateLocalSvcTable(info, host_addr.export_svc_address());
+
         broadcastSingleHost(msg->session(), true, info);
     }
 }
 
-void CHostServer::populateFromHostInfo(tSvcAddrDescTbl &svc_addr_tbl,
-                                       NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
+void CHostServer::onExternalHostReady(CBaseJob::Ptr &msg_ref)
 {
-    for (auto svc_it = svc_addr_tbl.begin(); svc_it != svc_addr_tbl.end(); ++svc_it)
+    auto msg = castToMessage<CFdbMessage *>(msg_ref);
+    NFdbBase::FdbMsgDomainAddress domain_addr;
+    CFdbParcelableParser parser(domain_addr);
+    if (!msg->deserialize(parser))
     {
-        auto &exported_addr = svc_it->second;
-        auto export_addr_list = svc_address_tbl.add_svc_address_list();
-        export_addr_list->set_service_name(svc_it->first);
-        export_addr_list->set_endpoint_name(exported_addr.mEndpointName);
-        export_addr_list->set_host_name(exported_addr.mHostName);
-        export_addr_list->set_pid(0);
-        export_addr_list->set_is_local(false);
-        export_addr_list->populateTokens(exported_addr.mTokens);
-    
-        auto export_addr_item = export_addr_list->add_address_list();
-        export_addr_item->fromSocketAddress(exported_addr.mAddress);
+        msg->status(msg_ref, NFdbBase::FDB_ST_MSG_DECODE_FAIL);
+        return;
+    }
+
+    //TODO: check host cred and deny unauthorized host from being connected
+
+    auto it = mExternalDomainTbl.find(msg->session());
+    if (it != mExternalDomainTbl.end())
+    {
+        auto &info = it->second;
+        info.mReady = true;
+
+        info.mSvcAddrTbl.clear();
+        updateDomainSvcTable(info, domain_addr.export_svc_address());
     }
 }
 
+/*
+ *                +----+  +----+  +----+
+                  | HS |  | HS |  | HS | (upstream)
+                  +----+  +----+  +----+
+                     |       |       |
+           +---------\-------/-------/---------------+   2&3: to local NS (broadcast from HS)
+           |          \     /       /                |   1&2: to upstream HS (post from inter host proxy)
+           |         +---+---+---+---+               |   1&2&3: to downstream HS (broadcast from HS)
+           |         |   |   |   |   | 3-upstream tbl|
+           |         +---+---+---+---+               |
+           |                                         |
+           |   2-dwonstream tbl       1-local tbl    |
+           |  +---+---+---+---+  +---+---+---+---+   |
+           |  |   |   |   |   |  |   |   |   |   |   |
+           |  +---+---+---+---+  +---+---+---+---+   |
+           |   /     \      |       \       \     \  |
+           +--/------|------|-------|-------|------\-+
+             /       |      |       |       |       \
+          +----+  +----+  +----+  +----+  +----+  +----+
+          | HS |  | HS |  | HS |  | NS |  | NS |  | NS | (downstream)
+          +----+  +----+  +----+  +----+  +----+  +----+
+ */
+
+// table 1-local tbl
 void CHostServer::populateLocalHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
 {
     for (auto host_it = mLocalHostTbl.begin(); host_it != mLocalHostTbl.end(); ++host_it)
     {
-        populateFromHostInfo(host_it->second.mSvcAddrTbl, svc_address_tbl);
-    }
-}
-
-void CHostServer::populateExternalHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
-{
-    for (auto host_it = mExternalHostTbl.begin(); host_it != mExternalHostTbl.end(); ++host_it)
-    {
-        populateFromHostInfo(host_it->second.mSvcAddrTbl, svc_address_tbl);
-    }
-}
-
-bool CHostServer::populateToHostInfo(NFdbBase::FdbMsgAddressList &addr_list, CFdbSvcAddress &exported_addr)
-{
-    bool updated = false;
-    for (auto addr_it = addr_list.address_list().vpool().begin();
-         addr_it != addr_list.address_list().vpool().end(); ++addr_it)
-    {
-         auto &addr_item = *addr_it;
-        if (exported_addr.mAddress.mUrl.compare(addr_item.tcp_ipc_url()) ||
-            exported_addr.mUDPPort != addr_item.udp_port())
+        if (host_it->second.mReady)
         {
-            addr_item.toSocketAddress(exported_addr.mAddress);
-            exported_addr.mEndpointName = addr_list.endpoint_name();
-            exported_addr.mHostName = addr_list.host_name();
-            exported_addr.mUDPPort = addr_item.udp_port();
-            addr_list.dumpTokens(exported_addr.mTokens);
-            updated = true;
-            break; // Only one address is needed; skip others
+            CSvcAddrUtils::populateFromHostInfo(host_it->second.mSvcAddrTbl, svc_address_tbl);
         }
     }
-    return updated;
+}
+
+// table 3-upstream tbl
+void CHostServer::populateUpstreamHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
+{
+    for (auto host_it = mHostProxyTbl.begin(); host_it != mHostProxyTbl.end(); ++host_it)
+    {
+        CSvcAddrUtils::populateFromHostInfo(host_it->second->getSvcTable(), svc_address_tbl);
+    }
+}
+
+// table 2-downstream tbl
+void CHostServer::populateDownstreamHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
+{
+    for (auto host_it = mExternalDomainTbl.begin(); host_it != mExternalDomainTbl.end(); ++host_it)
+    {
+        if (host_it->second.mReady)
+        {
+            CSvcAddrUtils::populateFromHostInfo(host_it->second.mSvcAddrTbl, svc_address_tbl);
+        }
+    }
+}
+
+// table 2 & 3
+void CHostServer::buildAddrTblForLocalHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
+{
+    populateUpstreamHost(svc_address_tbl);
+    populateDownstreamHost(svc_address_tbl);
+}
+
+// table 1 & 2
+void CHostServer::buildAddrTblForUpstreamHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
+{
+    populateDownstreamHost(svc_address_tbl);
+    populateLocalHost(svc_address_tbl);
+}
+
+// table 1 & 2 & 3
+void CHostServer::buildAddrTblForDownstreamHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
+{
+    populateUpstreamHost(svc_address_tbl);
+    populateDownstreamHost(svc_address_tbl);
+    populateLocalHost(svc_address_tbl);
 }
 
 void CHostServer::updateLocalSvcTable(CLocalHostInfo &host_info, NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
 {
-    bool local_svc_tbl_updated = false;
-    auto &addr_tbl = svc_address_tbl.svc_address_list();
-    for (auto svc_it = addr_tbl.vpool().begin(); svc_it != addr_tbl.vpool().end(); ++svc_it)
-    {
-        auto &addr_list = *svc_it;
-        auto local_addr_it = host_info.mSvcAddrTbl.find(addr_list.service_name());
-        if (local_addr_it == host_info.mSvcAddrTbl.end())
-        {
-            if (!addr_list.address_list().pool().empty())
-            {
-                auto &exported_addr = host_info.mSvcAddrTbl[addr_list.service_name()];
-                local_svc_tbl_updated = populateToHostInfo(addr_list, exported_addr);
-            }
-        }
-        else
-        {
-            if (addr_list.address_list().pool().empty())
-            {
-                host_info.mSvcAddrTbl.erase(local_addr_it);
-                local_svc_tbl_updated = true;
-            }
-            else
-            {
-                auto &exported_addr = local_addr_it->second;
-                local_svc_tbl_updated = populateToHostInfo(addr_list, exported_addr);
-            }
-        }
-    }
+    host_info.mSvcAddrTbl.clear();
+    CSvcAddrUtils::populateToHostInfo(svc_address_tbl, host_info.mSvcAddrTbl);
 
-    if (local_svc_tbl_updated)
+    // table 1 is changed: should 1 - broadcast to downstream host; 2 - post to upstream host
+    broadcastToDownstreamHost();
+    postToUpstreamHost();
+}
+
+void CHostServer::broadcastToLocalHost(CFdbMessage *msg)
+{    // broadcast to local hosts
+    NFdbBase::FdbMsgExportSvcAddress svc_address_tbl;
+    buildAddrTblForLocalHost(svc_address_tbl);
+    CFdbParcelableBuilder builder(svc_address_tbl);
+    if (msg)
     {
-        { // broadcast to hosts inside the domain
-        NFdbBase::FdbMsgExportSvcAddress svc_address_tbl;
-        populateExternalHost(svc_address_tbl);
-        CFdbParcelableBuilder builder(svc_address_tbl);
+        msg->broadcast(NFdbBase::NTF_EXPORT_SVC_ADDRESS_INTERNAL, builder);
+    }
+    else
+    {
         broadcast(NFdbBase::NTF_EXPORT_SVC_ADDRESS_INTERNAL, builder);
-        }
-        { // broadcast to external hosts
-        NFdbBase::FdbMsgExportSvcAddress svc_address_tbl;
-        populateExternalHost(svc_address_tbl);
-        populateLocalHost(svc_address_tbl);
-        CFdbParcelableBuilder builder(svc_address_tbl);
-        broadcast(NFdbBase::NTF_EXPORT_SVC_ADDRESS, builder);
-        }
+    }
+}
+
+void CHostServer::broadcastToDownstreamHost(CFdbMessage *msg)
+{    // broadcast to local hosts
+    NFdbBase::FdbMsgExportSvcAddress svc_address_tbl;
+    buildAddrTblForDownstreamHost(svc_address_tbl);
+    CFdbParcelableBuilder builder(svc_address_tbl);
+    if (msg)
+    {
+        msg->broadcast(NFdbBase::NTF_EXPORT_SVC_ADDRESS_EXTERNAL, builder);
+    }
+    else
+    {
+        broadcast(NFdbBase::NTF_EXPORT_SVC_ADDRESS_EXTERNAL, builder);
+    }
+}
+
+void CHostServer::postToUpstreamHost()
+{
+    NFdbBase::FdbMsgExportSvcAddress svc_address_tbl;
+    buildAddrTblForUpstreamHost(svc_address_tbl);
+    for (auto it = mHostProxyTbl.begin(); it != mHostProxyTbl.end(); ++it)
+    {   // synchronize with upstream host servers
+        it->second->postSvcTable(svc_address_tbl);
     }
 }
 
@@ -277,8 +365,35 @@ void CHostServer::onPostLocalSvcAddress(CBaseJob::Ptr &msg_ref)
     }
 }
 
+void CHostServer::updateDomainSvcTable(CExternalDomainInfo &domain_info,
+                                       NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
+{
+    domain_info.mSvcAddrTbl.clear();
+    CSvcAddrUtils::populateToHostInfo(svc_address_tbl, domain_info.mSvcAddrTbl);
+
+    // table-2 is changed: should notify local hosts and downstream hosts meanwhile sync
+    // upstream hosts
+    broadcastToLocalHost();
+    broadcastToDownstreamHost();
+    postToUpstreamHost();
+}
+
 void CHostServer::onPostDomainSvcAddress(CBaseJob::Ptr &msg_ref)
 {
+    NFdbBase::FdbMsgExportSvcAddress svc_address_tbl;
+    CFdbParcelableParser parser(svc_address_tbl);
+    auto msg = castToMessage<CFdbMessage *>(msg_ref);
+    if (!msg->deserialize(parser))
+    {
+        msg->status(msg_ref, NFdbBase::FDB_ST_MSG_DECODE_FAIL);
+        return;
+    }
+
+    auto it = mExternalDomainTbl.find(msg->session());
+    if (it != mExternalDomainTbl.end())
+    {
+        updateDomainSvcTable(it->second, svc_address_tbl);
+    }
 }
 
 // give token from 'this_host' to 'that_host' so that 'that_host' can connect with 'this_host'
@@ -349,6 +464,7 @@ void CHostServer::broadcastSingleHost(FdbSessionId_t sid, bool online, CLocalHos
             {
                 addToken(info, *that_info, *addr);
             }
+            buildAddrTblForLocalHost(addr_list.export_svc_address());
             CFdbParcelableBuilder builder(addr_list);
             broadcast(session->sid(), FDB_OBJECT_MAIN, NFdbBase::NTF_HOST_ONLINE, builder);
         }
@@ -431,11 +547,25 @@ void CHostServer::onHostOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribe
             addToken(this_info, *that_info, *addr);
         }
     }
+    buildAddrTblForLocalHost(addr_list.export_svc_address());
+
     if (!addr_list.address_list().empty())
     {
         CFdbParcelableBuilder builder(addr_list);
         msg->broadcast(NFdbBase::NTF_HOST_ONLINE, builder);
     }
+}
+
+void CHostServer::onLocalSvcOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribeItem *sub_item)
+{
+    auto msg = castToMessage<CFdbMessage *>(msg_ref);
+    broadcastToLocalHost(msg);
+}
+
+void CHostServer::onExternalSvcOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribeItem *sub_item)
+{
+    auto msg = castToMessage<CFdbMessage *>(msg_ref);
+    broadcastToDownstreamHost(msg);
 }
 
 void CHostServer::broadcastHeartBeat(CMethodLoopTimer<CHostServer> *timer)
@@ -461,6 +591,20 @@ void CHostServer::populateTokens(const CFdbToken::tTokenList &tokens,
     for (CFdbToken::tTokenList::const_iterator it = tokens.begin(); it != tokens.end(); ++it)
     {
         list.token_list().add_tokens(*it);
+    }
+}
+
+void CHostServer::connectToHosts(const tHostUrlTbl &url_tbl)
+{
+    for (auto it = url_tbl.begin(); it != url_tbl.end(); ++it)
+    {
+        if (mHostProxyTbl.find(*it) != mHostProxyTbl.end())
+        {
+            continue;
+        }
+        auto ext_host_proxy = new CInterHostProxy(this, it->c_str());
+        mHostProxyTbl[*it] = ext_host_proxy;
+        ext_host_proxy->connectToHostServer();
     }
 }
 

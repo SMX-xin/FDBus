@@ -14,19 +14,21 @@
  * limitations under the License.
  */
 
-#ifndef _CHOSTPROXY_H_
-#define _CHOSTPROXY_H_
+#ifndef _CINTRAHOSTPROXY_H_
+#define _CINTRAHOSTPROXY_H_
 
 #include <map>
 #include "CBaseHostProxy.h"
 #include "CFdbIfNameServer.h"
 #include <utils/CNsConfig.h>
 #include <common_base/CFdbMsgDispatcher.h>
+#include "CSvcAddrUtils.h"
 
 class CInterNameProxy;
 class CNameServer;
 class CQueryServiceMsg;
 class CFdbSession;
+
 class CIntraHostProxy : public CBaseHostProxy
 {
 public:
@@ -54,7 +56,9 @@ public:
     {
         return mSelfIp;
     }
-    void exportSvcAddress(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
+    void postSvcTable(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
+    void broadcastExternalService(bool remove,FdbMsgCode_t msg_code,
+                                  const char *svc_name = 0, CFdbMessage *msg = 0);
 protected:
     void onReply(CBaseJob::Ptr &msg_ref);
     void onBroadcast(CBaseJob::Ptr &msg_ref);
@@ -65,22 +69,25 @@ private:
     typedef std::map<std::string, CInterNameProxy *> tNameProxyTbl;
     tNameProxyTbl mNameProxyTbl;
     CNameServer *mNameServer;
-    CFdbMessageHandle<CIntraHostProxy> mNotifyHdl;
     std::string mHostName;
     std::string mSelfIp;
+    tSvcAddrDescTbl mSvcAddrTbl;
 
-    void onHostOnlineNotify(CBaseJob::Ptr &msg_ref);
+    void onHostOnlineNotify(CFdbMessage *msg);
     void onHeartbeatOk(CBaseJob::Ptr &msg_ref);
     void hostOnline(FdbMsgCode_t code);
     void hostOnline();
     void hostOffline();
     void isolate(tNameProxyTbl::iterator &it);
 
-
     bool importTokens(const NFdbBase::FdbMsgHostAddress &host_addr,
                                         CBaseEndpoint *endpoint);
     bool getNsAddress(NFdbBase::FdbMsgHostAddress &host_addr, CFdbSession *session,
                       std::string &ns_ip, std::string &ns_url);
+    void broadcastOneExtService(CFdbSvcAddress &exported_addr, bool remove, 
+                                 FdbMsgCode_t msg_code, CFdbMessage *msg);
+    void broadcastExternalService(tSvcAddrDescTbl &svc_addr_tbl, bool remove, 
+                                  FdbMsgCode_t msg_code, const char *svc_name = 0, CFdbMessage *msg = 0);
 };
 
 #endif

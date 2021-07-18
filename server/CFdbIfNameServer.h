@@ -53,12 +53,15 @@ enum FdbHsMsgCode
     REQ_QUERY_HOST = 2,
     REQ_HEARTBEAT_OK = 3,
     REQ_LOCAL_HOST_READY = 4,
+    REQ_EXTERNAL_HOST_READY = 5,
     REQ_POST_LOCAL_SVC_ADDRESS = 7,
     REQ_POST_DOMAIN_SVC_ADDRESS = 8,
+    REQ_REGISTER_EXTERNAL_DOMAIN = 9,
+    REQ_UNREGISTER_EXTERNAL_DOMAIN = 10,
 
     NTF_HOST_ONLINE = 0,
     NTF_HEART_BEAT = 1,
-    NTF_EXPORT_SVC_ADDRESS = 2,
+    NTF_EXPORT_SVC_ADDRESS_EXTERNAL = 2,
     NTF_EXPORT_SVC_ADDRESS_INTERNAL = 3,
 };
 
@@ -531,6 +534,77 @@ private:
     CFdbParcelableArray<FdbMsgAddressList> mSvcAddrList;
 };
 
+class FdbMsgHostRegisterReq : public IFdbParcelable
+{
+public:
+    FdbMsgHostRegisterReq()
+        : mOptions(0)
+    {}
+    std::string &ip_address()
+    {
+        return mIpAddress;
+    }
+    void set_ip_address(const std::string &address)
+    {
+        mIpAddress = address;
+    }
+    void set_ip_address(const char *address)
+    {
+        mIpAddress = address;
+    }
+    std::string &host_name()
+    {
+        return mHostName;
+    }
+    void set_host_name(const std::string &name)
+    {
+        mHostName = name;
+    }
+    void set_host_name(const char *name)
+    {
+        mHostName = name;
+    }
+    void set_cred(const char *cred)
+    {
+        mCred = cred;
+        mOptions |= mMaskCred;
+    }
+    std::string &cred()
+    {
+        return mCred;
+    }
+    bool has_cred() const
+    {
+        return !!(mOptions & mMaskCred);
+    }
+    void serialize(CFdbSimpleSerializer &serializer) const
+    {
+        serializer << mIpAddress
+                   << mHostName
+                   << mOptions;
+        if (mOptions & mMaskCred)
+        {
+            serializer << mCred;
+        }
+    }
+    void deserialize(CFdbSimpleDeserializer &deserializer)
+    {
+        deserializer >> mIpAddress
+                     >> mHostName
+                     >> mOptions;
+        if (mOptions & mMaskCred)
+        {
+            deserializer >> mCred;
+        }
+    }
+private:
+    std::string mIpAddress;
+    std::string mHostName;
+    std::string mCred;
+    uint8_t mOptions;
+        static const uint8_t mMaskCred = 1 << 0;
+};
+
 class FdbMsgHostAddress : public IFdbParcelable
 {
 public:
@@ -578,19 +652,6 @@ public:
     {
         return !!(mOptions & mMaskTokenList);
     }
-    void set_cred(const char *cred)
-    {
-        mCred = cred;
-        mOptions |= mMaskCred;
-    }
-    std::string &cred()
-    {
-        return mCred;
-    }
-    bool has_cred() const
-    {
-        return !!(mOptions & mMaskCred);
-    }
     FdbMsgExportSvcAddress &export_svc_address()
     {
         return mSvcAddrList;
@@ -606,10 +667,6 @@ public:
         {
             serializer << mTokenList;
         }
-        if (mOptions & mMaskCred)
-        {
-            serializer << mCred;
-        }
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
@@ -622,21 +679,131 @@ public:
         {
             deserializer >> mTokenList;
         }
-        if (mOptions & mMaskCred)
-        {
-            deserializer >> mCred;
-        }
     }
 private:
     std::string mIpAddress;
     std::string mHostName;
     CFdbParcelableArray<FdbMsgAddressItem> mAddressList;
     FdbMsgTokens mTokenList;
-    std::string mCred;
     FdbMsgExportSvcAddress mSvcAddrList;
     uint8_t mOptions;
         static const uint8_t mMaskTokenList = 1 << 0;
-        static const uint8_t mMaskCred = 1 << 1;
+};
+
+class FdbMsgDomainRegisterReq : public IFdbParcelable
+{
+public:
+    FdbMsgDomainRegisterReq()
+        : mOptions(0)
+    {}
+    std::string &domain_name()
+    {
+        return mDomainName;
+    }
+    void set_domain_name(const std::string &name)
+    {
+        mDomainName = name;
+    }
+    void set_domain_name(const char *name)
+    {
+        mDomainName = name;
+    }
+    void set_cred(const char *cred)
+    {
+        mCred = cred;
+        mOptions |= mMaskCred;
+    }
+    std::string &cred()
+    {
+        return mCred;
+    }
+    bool has_cred() const
+    {
+        return !!(mOptions & mMaskCred);
+    }
+    void serialize(CFdbSimpleSerializer &serializer) const
+    {
+        serializer << mDomainName
+                   << mOptions;
+        if (mOptions & mMaskCred)
+        {
+            serializer << mCred;
+        }
+    }
+    void deserialize(CFdbSimpleDeserializer &deserializer)
+    {
+        deserializer >> mDomainName 
+                     >> mOptions;
+        if (mOptions & mMaskCred)
+        {
+            deserializer >> mCred;
+        }
+    }
+private:
+    std::string mDomainName;
+    std::string mCred;
+    uint8_t mOptions;
+        static const uint8_t mMaskCred = 1 << 0;
+};
+
+
+class FdbMsgDomainAddress : public IFdbParcelable
+{
+public:
+    FdbMsgDomainAddress()
+        : mOptions(0)
+    {}
+    FdbMsgExportSvcAddress &export_svc_address()
+    {
+        return mSvcAddrList;
+    }
+    std::string &domain_name()
+    {
+        return mDomainName;
+    }
+    void set_domain_name(const std::string &name)
+    {
+        mDomainName = name;
+    }
+    void set_domain_name(const char *name)
+    {
+        mDomainName = name;
+    }
+    FdbMsgTokens &token_list()
+    {
+        mOptions |= mMaskTokenList;
+        return mTokenList;
+    }
+    bool has_token_list() const
+    {
+        return !!(mOptions & mMaskTokenList);
+    }
+    void serialize(CFdbSimpleSerializer &serializer) const
+    {
+        serializer << mDomainName
+                   << mSvcAddrList
+                   << mOptions;
+        if (mOptions & mMaskTokenList)
+        {
+            serializer << mTokenList;
+        }
+    }
+    void deserialize(CFdbSimpleDeserializer &deserializer)
+    {
+        deserializer >> mDomainName 
+                     >> mSvcAddrList
+                     >> mOptions;
+        if (mOptions & mMaskTokenList)
+        {
+            deserializer >> mTokenList;
+        }
+    }
+private:
+    std::string mDomainName;
+    FdbMsgExportSvcAddress mSvcAddrList;
+    FdbMsgTokens mTokenList;
+    uint8_t mOptions;
+        static const uint8_t mMaskTokenList = 1 << 0;
 };
 
 class FdbMsgHostRegisterAck : public IFdbParcelable
@@ -716,17 +883,24 @@ public:
     {
         return mAddressList.Add();
     }
+    FdbMsgExportSvcAddress &export_svc_address()
+    {
+        return mSvcAddrList;
+    }
 
     void serialize(CFdbSimpleSerializer &serializer) const
     {
-        serializer << mAddressList;
+        serializer << mAddressList
+                   << mSvcAddrList;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
-        deserializer >> mAddressList;
+        deserializer >> mAddressList
+                     >> mSvcAddrList;
     }
 private:
     CFdbParcelableArray<FdbMsgHostAddress> mAddressList;
+    FdbMsgExportSvcAddress mSvcAddrList;
 };
 
 class FdbMsgServiceInfo : public IFdbParcelable

@@ -419,6 +419,7 @@ private:
     friend class CBaseClient;
     friend class CIntraNameProxy;
     friend class CIntraHostProxy;
+    friend class CInterHostProxy;
     friend class CFdbEventRouter;
     friend class CFdbBaseObject;
     friend class CServerSocket;

@@ -29,7 +29,6 @@
 CIntraHostProxy::CIntraHostProxy(CNameServer *ns, const char *host_name)
     : mNameServer(ns)
 {
-    mNotifyHdl.registerCallback(NFdbBase::NTF_HOST_ONLINE, &CIntraHostProxy::onHostOnlineNotify);
     if (host_name)
     {
         mHostName = host_name;
@@ -103,13 +102,11 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
     if (msg->isStatus())
     {
-        if (msg->isError())
-        {
-            int32_t id;
-            std::string reason;
-            msg->decodeStatus(id, reason);
-            LOG_I("CIntraHostProxy: onReply(): status is received: msg code: %d, id: %d, reason: %s\n", msg->code(), id, reason.c_str());
-        }
+        int32_t id;
+        std::string reason;
+        msg->decodeStatus(id, reason);
+        LOG_I("CIntraHostProxy: onReply(): status is received: msg code: %d, id: %d, reason: %s\n", msg->code(), id, reason.c_str());
+        return;
     }
 
     switch (msg->code())
@@ -127,13 +124,36 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
                 mNameServer->updateSecurityLevel();
                 LOG_I("CIntraHostProxy: tokens of name server is updated.\n");
             }
-            send(NFdbBase::REQ_LOCAL_HOST_READY);
+
+            const char *host_ip;
+            if (mSelfIp.empty() || (mSelfIp == FDB_LOCAL_HOST))
+            {
+                host_ip = FDB_IP_ALL_INTERFACE;
+            }
+            else
+            {
+                host_ip = mSelfIp.c_str();
+            }
+            NFdbBase::FdbMsgHostAddress host_addr;
+            host_addr.set_ip_address(host_ip);
+            host_addr.set_host_name(hostName());
+            // The interface connecting to host server takes precedence
+            mNameServer->populateNsAddrList(host_addr, host_ip);
+            if (host_addr.address_list().pool().empty())
+            {   // otherwise fallback to other interfaces
+                mNameServer->populateNsAddrList(host_addr);
+            }
+            mNameServer->populateExportAddrList(host_addr.export_svc_address());
+
+            CFdbParcelableBuilder builder(host_addr);
+            send(NFdbBase::REQ_LOCAL_HOST_READY, builder);
             // The subscription of NTF_HOST_ONLINE shall be placed after REQ_LOCAL_HOST_READY
             // otherwise mHostTbl.find(session->sid()) in CHostServer::onHostOnlineReg()
             // fails
             {
                 CFdbMsgSubscribeList subscribe_list;
                 addNotifyItem(subscribe_list, NFdbBase::NTF_HOST_ONLINE);
+                addNotifyItem(subscribe_list, NFdbBase::NTF_EXPORT_SVC_ADDRESS_INTERNAL);
                 subscribe(subscribe_list, 0);
             }
         }
@@ -143,10 +163,86 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
     }
 }
 
+void CIntraHostProxy::broadcastOneExtService(CFdbSvcAddress &exported_addr, bool remove,
+                                             FdbMsgCode_t msg_code, CFdbMessage *msg)
+{
+    NFdbBase::FdbMsgAddressList addr_list;
+    CSvcAddrUtils::populateFromHostInfo(exported_addr, addr_list, remove);
+    CFdbParcelableBuilder builder(addr_list);
+    if (msg)
+    {
+        msg->broadcast(msg_code, builder, exported_addr.mSvcName.c_str());
+    }
+    else
+    {
+        mNameServer->broadcast(msg_code, builder, exported_addr.mSvcName.c_str());
+    }
+}
+
+void CIntraHostProxy::broadcastExternalService(tSvcAddrDescTbl &svc_addr_tbl, bool remove, 
+                                    FdbMsgCode_t msg_code, const char *svc_name, CFdbMessage *msg)
+{
+    if (svc_name)
+    {
+        auto it = svc_addr_tbl.find(svc_name);
+        if (it != svc_addr_tbl.end())
+        {
+            broadcastOneExtService(it->second, remove, msg_code, msg);
+        }
+    }
+    else
+    {
+        for (auto it = svc_addr_tbl.begin(); it != svc_addr_tbl.end(); ++it)
+        {
+            broadcastOneExtService(it->second, remove, msg_code, msg);
+        }
+    }
+}
+
+void CIntraHostProxy::broadcastExternalService(bool remove, FdbMsgCode_t msg_code, const char *svc_name,
+                                              CFdbMessage *msg)
+{
+    broadcastExternalService(mSvcAddrTbl, remove, msg_code, svc_name, msg);
+}
+
 void CIntraHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
 {
-    mNotifyHdl.processMessage(this, msg_ref);
-    CBaseHostProxy::onBroadcast(msg_ref);
+    auto msg = castToMessage<CFdbMessage *>(msg_ref);
+    if (msg->isStatus())
+    {
+        int32_t id;
+        std::string reason;
+        msg->decodeStatus(id, reason);
+        LOG_I("CIntraHostProxy: onBroadcast(): status is received: msg code: %d, id: %d, reason: %s\n", msg->code(), id, reason.c_str());
+        return;
+    }
+
+    switch (msg->code())
+    {
+        case NFdbBase::NTF_HOST_ONLINE:
+        {
+            onHostOnlineNotify(msg);
+            break;
+        }
+        case NFdbBase::NTF_EXPORT_SVC_ADDRESS_INTERNAL:
+        {
+            NFdbBase::FdbMsgExportSvcAddress svc_address_tbl;
+            CFdbParcelableParser parser(svc_address_tbl);
+            if (!msg->deserialize(parser))
+            {
+                return;
+            }
+            tSvcAddrDescTbl added_svc_tbl;
+            tSvcAddrDescTbl removed_svc_tbl;
+            //CHostServer::compareSvcTable(svc_address_tbl, mSvcAddrTbl, added_svc_tbl, removed_svc_tbl);
+            broadcastExternalService(added_svc_tbl, false, NFdbBase::NTF_SERVICE_ONLINE);
+            broadcastExternalService(removed_svc_tbl, true, NFdbBase::NTF_SERVICE_ONLINE);
+            break;
+        }
+        default:
+            CBaseHostProxy::onBroadcast(msg_ref);
+        break;
+    }
 }
 
 bool CIntraHostProxy::getNsAddress(NFdbBase::FdbMsgHostAddress &host_addr, CFdbSession *session,
@@ -306,9 +402,8 @@ bool CIntraHostProxy::getNsAddress(NFdbBase::FdbMsgHostAddress &host_addr, CFdbS
     return false;
 }
 
-void CIntraHostProxy::onHostOnlineNotify(CBaseJob::Ptr &msg_ref)
+void CIntraHostProxy::onHostOnlineNotify(CFdbMessage *msg)
 {
-    auto msg = castToMessage<CFdbMessage *>(msg_ref);
     NFdbBase::FdbMsgHostAddressList host_list;
     auto session = msg->getSession();
     if (!session)
@@ -433,17 +528,11 @@ void CIntraHostProxy::hostOnline(FdbMsgCode_t code)
         host_ip = mSelfIp.c_str();
     }
 
-    NFdbBase::FdbMsgHostAddress host_addr;
-    host_addr.set_ip_address(host_ip);
-    host_addr.set_host_name(hostName());
-    // The interface connecting to host server takes precedence
-    mNameServer->populateNsAddrList(host_addr, host_ip);
-    if (host_addr.address_list().pool().empty())
-    {   // otherwise fallback to other interfaces
-        mNameServer->populateNsAddrList(host_addr);
-    }
-    mNameServer->populateExportAddrList(host_addr.export_svc_address());
-    CFdbParcelableBuilder builder(host_addr);
+    NFdbBase::FdbMsgHostRegisterReq host_req;
+    host_req.set_ip_address(host_ip);
+    host_req.set_host_name(hostName());
+    // TODO: set cred!!!
+    CFdbParcelableBuilder builder(host_req);
     invoke(code, builder);
 }
 
@@ -595,7 +684,7 @@ void CIntraHostProxy::getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl, CFdb
     }
 }
 
-void CIntraHostProxy::exportSvcAddress(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
+void CIntraHostProxy::postSvcTable(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
 {
     CFdbParcelableBuilder builder(svc_address_tbl);
     send(NFdbBase::REQ_POST_LOCAL_SVC_ADDRESS, builder);
