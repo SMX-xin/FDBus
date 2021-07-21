@@ -65,6 +65,7 @@ public:
     void broadcastExternalService(bool remove,FdbMsgCode_t msg_code,
                                   const char *svc_name = 0, CFdbMessage *msg = 0);
     void dumpExportedSvcInfo(NFdbBase::FdbMsgExportSvcAddress &svc_info_tbl);
+    void queryPublicService(CBaseJob::Ptr &msg_ref);
 protected:
     void onReply(CBaseJob::Ptr &msg_ref);
     void onBroadcast(CBaseJob::Ptr &msg_ref);

@@ -39,16 +39,14 @@ class CInterHostProxy;
 class CHostServer : public CBaseServer
 {
 public:
-    typedef std::vector<std::string> tHostUrlTbl;
     CHostServer();
     ~CHostServer();
-    void connectToHosts(const tHostUrlTbl &url_tbl);
     void broadcastToLocalHost(CFdbMessage *msg = 0);
     void broadcastToDownstreamHost(CFdbMessage *msg = 0);
     void buildAddrTblForUpstreamHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
     void updateUpstreamSvcTable(tSvcAddrDescTbl &svc_desc_tbl,
                                 NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
-
+    void online(char **upstream_host_array, int32_t num_upstream_hosts);
 protected:
     void onSubscribe(CBaseJob::Ptr &msg_ref);
     void onInvoke(CBaseJob::Ptr &msg_ref);
@@ -94,6 +92,7 @@ private:
     void onExternalHostReady(CBaseJob::Ptr &msg_ref);
     void onPostLocalSvcAddress(CBaseJob::Ptr &msg_ref);
     void onPostDomainSvcAddress(CBaseJob::Ptr &msg_ref);
+    void onQueryPublicService(CBaseJob::Ptr &msg_ref);
 
     void onHostOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribeItem *sub_item);
     void onLocalSvcOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribeItem *sub_item);

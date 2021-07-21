@@ -27,6 +27,16 @@
 
 #define FDB_HOST_NAME_MAX 1024
 
+class CQueryPublicServiceMsg : public CFdbMessage
+{
+public:
+    CQueryPublicServiceMsg(FdbMsgCode_t code, CBaseJob::Ptr &req)
+        : CFdbMessage(code)
+        , mReq(req)
+    {}
+    CBaseJob::Ptr mReq;
+};
+
 CIntraHostProxy::CIntraHostProxy(CNameServer *ns, const char *host_name)
     : mNameServer(ns)
 {
@@ -158,6 +168,13 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
                 addNotifyItem(subscribe_list, NFdbBase::NTF_EXPORT_SVC_ADDRESS_INTERNAL);
                 subscribe(subscribe_list, 0);
             }
+        }
+        break;
+        case NFdbBase::REQ_HS_QUERY_PUBLIC_SERVICE:
+        {
+            auto query_msg = castToMessage<CQueryPublicServiceMsg *>(msg_ref);
+            auto reply_msg = castToMessage<CFdbMessage *>(query_msg->mReq);
+            reply_msg->reply(query_msg->mReq, query_msg->getPayloadBuffer(), query_msg->getPayloadSize());
         }
         break;
         default:
@@ -702,5 +719,11 @@ void CIntraHostProxy::postSvcTable(NFdbBase::FdbMsgExportSvcAddress &svc_address
 void CIntraHostProxy::dumpExportedSvcInfo(NFdbBase::FdbMsgExportSvcAddress &svc_info_tbl)
 {
     CSvcAddrUtils::populateToHostInfo(svc_info_tbl, mSvcAddrTbl);
+}
+
+void CIntraHostProxy::queryPublicService(CBaseJob::Ptr &msg_ref)
+{
+    invoke(new CQueryPublicServiceMsg(NFdbBase::REQ_HS_QUERY_PUBLIC_SERVICE, msg_ref), 0, 0,
+                                      FDB_QUERY_MAX_TIMEOUT);
 }
 

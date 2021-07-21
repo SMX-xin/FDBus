@@ -25,6 +25,7 @@
 
 static int32_t ls_verbose = 0;
 static int32_t ls_follow = 0;
+static int32_t ls_public_service = 0;
 
 class CNameServerProxy : public CBaseClient
 {
@@ -105,30 +106,24 @@ protected:
                     }
                 }
 
-                auto &addr_list_tbl = svc_tbl.exported_service_tbl().svc_address_list();
-                for (auto svc_it = addr_list_tbl.vpool().begin(); svc_it != addr_list_tbl.vpool().end(); ++svc_it)
+                printPublicSvcTable(svc_tbl.exported_service_tbl(), "");
+            }
+            break;
+            case NFdbBase::REQ_NS_QUERY_PUBLIC_SERVICE:
+            {
+                NFdbBase::FdbMsgAllPublicService public_service;
+                CFdbParcelableParser parser(public_service);
+                if (!msg->deserialize(parser))
                 {
-                    auto &service_addr = *svc_it;
-                    std::cout << "[" << service_addr.host_name() << "(external)" << "]"
-                                  << std::endl;
-                    auto &addr_list = service_addr.address_list();
-                    for (auto addr_it = addr_list.vpool().begin();
-                            addr_it != addr_list.vpool().end(); ++addr_it)
-
-                    {
-                        if (addr_it->has_udp_port() && FDB_VALID_PORT(addr_it->udp_port()))
-                        {
-                            std::cout << "        > " << addr_it->tcp_ipc_url()
-                                      << " udp://" << addr_it->udp_port()
-                                      << std::endl;
-                        }
-                        else
-                        {
-                            std::cout << "        > " << addr_it->tcp_ipc_url()
-                                      << std::endl;
-                        }
-                    }
+                    LOG_E("CNameServerProxy: unable to decode NFdbBase::FdbMsgAllPublicService.\n");
+                    quit();
                 }
+                std::cout << "[domain(local) services]" << std::endl;
+                printPublicSvcTable(public_service.local_table(), "    ");
+                std::cout << "[upstream services]" << std::endl;
+                printPublicSvcTable(public_service.upstream_table(), "    ");
+                std::cout << "[downstream services]" << std::endl;
+                printPublicSvcTable(public_service.downstream_table(), "    ");
             }
             break;
             default:
@@ -203,7 +198,12 @@ protected:
         {
             return;
         }
-        if (ls_follow)
+        if (ls_public_service)
+        {
+            ls_follow = false;
+            invoke(NFdbBase::REQ_NS_QUERY_PUBLIC_SERVICE, (const void *)0, 0, 0, info.mQOS);
+        }
+        else if (ls_follow)
         {
             CFdbMsgSubscribeList subscribe_list;
             addNotifyItem(subscribe_list, NFdbBase::NTF_SERVICE_ONLINE_MONITOR);
@@ -220,6 +220,32 @@ private:
     {
         exit(0);
     }
+    void printPublicSvcTable(NFdbBase::FdbMsgExportSvcAddress &public_service, const char *prefix)
+    {
+        auto &addr_list_tbl = public_service.svc_address_list();
+        for (auto svc_it = addr_list_tbl.vpool().begin(); svc_it != addr_list_tbl.vpool().end(); ++svc_it)
+        {
+            auto &service_addr = *svc_it;
+            std::cout << prefix << "[" << service_addr.host_name() << "(public)" << "]"
+                          << std::endl;
+            auto &addr_list = service_addr.address_list();
+            for (auto addr_it = addr_list.vpool().begin();
+                    addr_it != addr_list.vpool().end(); ++addr_it)
+            {
+                if (addr_it->has_udp_port() && FDB_VALID_PORT(addr_it->udp_port()))
+                {
+                    std::cout << prefix << "        > " << addr_it->tcp_ipc_url()
+                              << " udp://" << addr_it->udp_port()
+                              << std::endl;
+                }
+                else
+                {
+                    std::cout << prefix << "        > " << addr_it->tcp_ipc_url()
+                              << std::endl;
+                }
+            }
+        }
+    }
 };
 
 int main(int argc, char **argv)
@@ -228,6 +254,7 @@ int main(int argc, char **argv)
 	const struct fdb_option core_options[] = {
             { FDB_OPTION_BOOLEAN, "follow", 'f', &ls_follow },
             { FDB_OPTION_BOOLEAN, "verbose", 'v', &ls_verbose },
+            { FDB_OPTION_BOOLEAN, "public", 'p', &ls_public_service },
             { FDB_OPTION_BOOLEAN, "help", 'h', &help }
     };
 
@@ -243,6 +270,7 @@ int main(int argc, char **argv)
         std::cout << "List name of all services" << std::endl;
         std::cout << "    -f: keep monitoring service name" << std::endl;
         std::cout << "    -v: verbose mode" << std::endl;
+        std::cout << "    -p: show public service" << std::endl;
         return 0;
     }
 

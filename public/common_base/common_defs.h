@@ -200,6 +200,8 @@ enum EFdbQOS
 #define fdb_false 0
 #define fdb_true (!fdb_false)
 
+#define FDB_QUERY_MAX_TIMEOUT       12000
+
 typedef uint8_t fdb_bool_t;
 
 #endif

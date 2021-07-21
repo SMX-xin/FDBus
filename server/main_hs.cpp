@@ -22,7 +22,9 @@
 int main(int argc, char **argv)
 {
     int32_t help = 0;
+    char *upstream_hosts = 0;
 	const struct fdb_option core_options[] = {
+        { FDB_OPTION_STRING, "upstream", 'u', &upstream_hosts },
         { FDB_OPTION_BOOLEAN, "help", 'h', &help }
     };
 
@@ -40,6 +42,8 @@ int main(int argc, char **argv)
         return 0;
     }
 
+    uint32_t num_upstream_hosts = 0;
+    char **upstream_host_array = upstream_hosts ? strsplit(upstream_hosts, ",", &num_upstream_hosts) : 0;
     FDB_CONTEXT->enableLogger(false);
     FDB_CONTEXT->init();
     CHostServer *hs = new CHostServer();
@@ -48,7 +52,7 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    hs->bind();
+    hs->online(upstream_host_array, num_upstream_hosts);
     FDB_CONTEXT->start(FDB_WORKER_EXE_IN_PLACE);
     return 0;
 }

@@ -142,6 +142,7 @@ private:
     void onUnegisterServiceReq(CBaseJob::Ptr &msg_ref);
     void onQueryServiceReq(CBaseJob::Ptr &msg_ref);
     void onQueryServiceInterMachineReq(CBaseJob::Ptr &msg_ref);
+    void onQueryPublicServiceReq(CBaseJob::Ptr &msg_ref);
     void onQueryHostReq(CBaseJob::Ptr &msg_ref);
     
     void onServiceOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribeItem *sub_item);

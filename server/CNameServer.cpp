@@ -42,6 +42,7 @@ CNameServer::CNameServer()
 
     mMsgHdl.registerCallback(NFdbBase::REQ_QUERY_SERVICE, &CNameServer::onQueryServiceReq);
     mMsgHdl.registerCallback(NFdbBase::REQ_QUERY_SERVICE_INTER_MACHINE, &CNameServer::onQueryServiceInterMachineReq);
+    mMsgHdl.registerCallback(NFdbBase::REQ_NS_QUERY_PUBLIC_SERVICE, &CNameServer::onQueryPublicServiceReq);
 
     mMsgHdl.registerCallback(NFdbBase::REQ_QUERY_HOST_LOCAL, &CNameServer::onQueryHostReq);
 
@@ -275,7 +276,8 @@ bool CNameServer::addServiceAddress(const std::string &svc_name,
 {
     if (msg_addr_list)
     {
-        setServiceInfo(*msg_addr_list, addr_tbl, true, 0);
+        CBASE_tProcId pid = nsName().compare(svc_name) ? 0 : CBaseThread::getPid();
+        setServiceInfo(*msg_addr_list, addr_tbl, true, pid);
     }
 
     if (skt_type == FDB_SOCKET_IPC)
@@ -492,6 +494,13 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
         reg_it = mRegistryTbl.find(svc_name);
     }
 #endif
+    auto &addrs = addr_list.address_list();
+    if (addrs.pool().empty())
+    {
+        mRegistryTbl.erase(reg_it);
+        LOG_E("CNameServer: Fail to register service %s!\n", svc_name.c_str());
+        return;
+    }
 
     auto &addr_tbl = reg_it->second;
     addr_tbl.mSid = msg->session();
@@ -511,7 +520,6 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
     std::string hs_tcp_url;
     bool bind_exported_address = false;
     
-    auto &addrs = addr_list.address_list();
     for (auto msg_it = addrs.pool().begin(); msg_it != addrs.pool().end(); ++msg_it)
     {
         CFdbAddressDesc *desc = 0;
@@ -925,6 +933,11 @@ void CNameServer::onQueryServiceInterMachineReq(CBaseJob::Ptr &msg_ref)
     populateServerTable(session, svc_tbl, false);
     CFdbParcelableBuilder builder(svc_tbl);
     msg->reply(msg_ref, builder);
+}
+
+void CNameServer::onQueryPublicServiceReq(CBaseJob::Ptr &msg_ref)
+{
+    mHostProxy->queryPublicService(msg_ref);
 }
 
 void CNameServer::onQueryHostReq(CBaseJob::Ptr &msg_ref)

@@ -40,6 +40,7 @@ CHostServer::CHostServer()
     mMsgHdl.registerCallback(NFdbBase::REQ_EXTERNAL_HOST_READY, &CHostServer::onExternalHostReady);
     mMsgHdl.registerCallback(NFdbBase::REQ_POST_LOCAL_SVC_ADDRESS, &CHostServer::onPostLocalSvcAddress);
     mMsgHdl.registerCallback(NFdbBase::REQ_POST_DOMAIN_SVC_ADDRESS, &CHostServer::onPostDomainSvcAddress);
+    mMsgHdl.registerCallback(NFdbBase::REQ_HS_QUERY_PUBLIC_SERVICE, &CHostServer::onQueryPublicService);
 
     mSubscribeHdl.registerCallback(NFdbBase::NTF_HOST_ONLINE, &CHostServer::onHostOnlineReg);
     mSubscribeHdl.registerCallback(NFdbBase::NTF_EXPORT_SVC_ADDRESS_INTERNAL, &CHostServer::onLocalSvcOnlineReg);
@@ -49,6 +50,26 @@ CHostServer::CHostServer()
 
 CHostServer::~CHostServer()
 {
+}
+
+void CHostServer::online(char **upstream_host_array, int32_t num_upstream_hosts)
+{
+    bind();
+    for (int32_t i = 0; i < num_upstream_hosts; ++i)
+    {
+        const char *url = upstream_host_array[i];
+        if (!url || (url[0] == '\0'))
+        {
+            continue;
+        }
+        if (mHostProxyTbl.find(url) != mHostProxyTbl.end())
+        {
+            continue;
+        }
+        auto ext_host_proxy = new CInterHostProxy(this, url);
+        mHostProxyTbl[url] = ext_host_proxy;
+        ext_host_proxy->connectToHostServer();
+    }
 }
 
 void CHostServer::onSubscribe(CBaseJob::Ptr &msg_ref)
@@ -417,6 +438,17 @@ void CHostServer::onPostDomainSvcAddress(CBaseJob::Ptr &msg_ref)
     }
 }
 
+void CHostServer::onQueryPublicService(CBaseJob::Ptr &msg_ref)
+{
+    NFdbBase::FdbMsgAllPublicService public_service;
+    populateLocalHost(public_service.local_table());
+    populateUpstreamHost(public_service.upstream_table());
+    populateDownstreamHost(public_service.downstream_table());
+    auto msg = castToMessage<CFdbMessage *>(msg_ref);
+    CFdbParcelableBuilder builder(public_service);
+    msg->reply(msg_ref, builder);
+}
+
 void CHostServer::broadcastOnUpstreamSvcTableChanged()
 {
     // table-3 is changed: should 1-broadcast to local hosts; 2-broadcast to downstream hosts
@@ -648,20 +680,6 @@ void CHostServer::populateTokens(const CFdbToken::tTokenList &tokens,
     for (CFdbToken::tTokenList::const_iterator it = tokens.begin(); it != tokens.end(); ++it)
     {
         list.token_list().add_tokens(*it);
-    }
-}
-
-void CHostServer::connectToHosts(const tHostUrlTbl &url_tbl)
-{
-    for (auto it = url_tbl.begin(); it != url_tbl.end(); ++it)
-    {
-        if (mHostProxyTbl.find(*it) != mHostProxyTbl.end())
-        {
-            continue;
-        }
-        auto ext_host_proxy = new CInterHostProxy(this, it->c_str());
-        mHostProxyTbl[*it] = ext_host_proxy;
-        ext_host_proxy->connectToHostServer();
     }
 }
 

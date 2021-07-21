@@ -33,17 +33,18 @@ enum FdbNsMsgCode
     REQ_QUERY_SERVICE_INTER_MACHINE = 4,
 
     REQ_QUERY_HOST_LOCAL = 5,
+    REQ_NS_QUERY_PUBLIC_SERVICE = 6,
 
-    NTF_SERVICE_ONLINE = 6,
-    NTF_SERVICE_ONLINE_INTER_MACHINE = 7,
-    NTF_MORE_ADDRESS = 8,
-    NTF_SERVICE_ONLINE_MONITOR = 9,
-    NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE = 10,
+    NTF_SERVICE_ONLINE = 0,
+    NTF_SERVICE_ONLINE_INTER_MACHINE = 1,
+    NTF_MORE_ADDRESS = 2,
+    NTF_SERVICE_ONLINE_MONITOR = 3,
+    NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE = 4,
 
-    NTF_HOST_ONLINE_LOCAL = 11,
-    NTF_HOST_INFO = 12,
+    NTF_HOST_ONLINE_LOCAL = 5,
+    NTF_HOST_INFO = 6,
 
-    NTF_WATCHDOG = 13
+    NTF_WATCHDOG = 7
 };
 
 enum FdbHsMsgCode
@@ -58,6 +59,7 @@ enum FdbHsMsgCode
     REQ_POST_DOMAIN_SVC_ADDRESS = 8,
     REQ_REGISTER_EXTERNAL_DOMAIN = 9,
     REQ_UNREGISTER_EXTERNAL_DOMAIN = 10,
+    REQ_HS_QUERY_PUBLIC_SERVICE = 11,
 
     NTF_HOST_ONLINE = 0,
     NTF_HEART_BEAT = 1,
@@ -1371,6 +1373,41 @@ public:
     
 private:
     CFdbParcelableArray<FdbMsgEventCacheItem> mCache;
+};
+
+class FdbMsgAllPublicService : public IFdbParcelable
+{
+public:
+    FdbMsgExportSvcAddress &upstream_table()
+    {
+        return mUpstreamTable;
+    }
+    FdbMsgExportSvcAddress &local_table()
+    {
+        return mLocalTable;
+    }
+    FdbMsgExportSvcAddress &downstream_table()
+    {
+        return mDownstreamTable;
+    }
+    void serialize(CFdbSimpleSerializer &serializer) const
+    {
+        serializer << mUpstreamTable
+                   << mLocalTable
+                   << mDownstreamTable
+                   ; 
+    }
+    void deserialize(CFdbSimpleDeserializer &deserializer)
+    {
+        deserializer >> mUpstreamTable
+                     >> mLocalTable
+                     >> mDownstreamTable
+                     ; 
+    }
+private:
+    FdbMsgExportSvcAddress mUpstreamTable;
+    FdbMsgExportSvcAddress mLocalTable;
+    FdbMsgExportSvcAddress mDownstreamTable;
 };
 
 }
