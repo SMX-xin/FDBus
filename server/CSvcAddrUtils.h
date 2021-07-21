@@ -48,6 +48,11 @@ public:
                                      bool remove = false);
     static void populateFromHostInfo(tSvcAddrDescTbl &svc_addr_tbl, NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
     static void populateToHostInfo(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl, tSvcAddrDescTbl &svc_addr_tbl);
+    static void compareSvcTable(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl, tSvcAddrDescTbl &mSvcAddrTbl,
+                                tSvcAddrDescTbl &added_svc_tbl, tSvcAddrDescTbl &removed_svc_tbl);
+    static void printExternalSvc(const CFdbSvcAddress &svc);
+    static void printExternalSvcTbl(const tSvcAddrDescTbl &svc_tbl);
+
 private:
     static void populateToHostInfo(NFdbBase::FdbMsgAddressList &addr_list, CFdbSvcAddress &exported_addr);
 };

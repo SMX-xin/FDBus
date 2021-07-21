@@ -16,6 +16,7 @@
 
 #include "CSvcAddrUtils.h"
 #include "CFdbIfNameServer.h"
+#include <iostream>
 
 void CSvcAddrUtils::populateFromHostInfo(CFdbSvcAddress &exported_addr,
                                        NFdbBase::FdbMsgAddressList &export_addr_list, bool remove)
@@ -71,3 +72,67 @@ void CSvcAddrUtils::populateToHostInfo(NFdbBase::FdbMsgAddressList &addr_list, C
     }
 }
 
+void CSvcAddrUtils::compareSvcTable(NFdbBase::FdbMsgExportSvcAddress &new_address_tbl,
+                                    tSvcAddrDescTbl &current_svc_tbl,
+                                    tSvcAddrDescTbl &added_svc_tbl,
+                                    tSvcAddrDescTbl &removed_svc_tbl)
+{
+    // if address of the service is in new_address_tbl but not in current svc list,
+    // it is regarded as new
+    auto &addr_tbl = new_address_tbl.svc_address_list();
+    for (auto addr_it = addr_tbl.vpool().begin(); addr_it != addr_tbl.vpool().end(); ++addr_it)
+    {
+        auto &addr_list = *addr_it;
+        auto svc_it = current_svc_tbl.find(addr_list.service_name());
+        if (svc_it == current_svc_tbl.end())
+        {
+            auto &exported_addr = added_svc_tbl[addr_list.service_name()];
+            populateToHostInfo(addr_list, exported_addr);
+        }
+    }
+
+    // if a service is in current svc list but its address is not in new_address_tbl,
+    // it is regarded as removed
+    for (auto svc_it = current_svc_tbl.begin(); svc_it != current_svc_tbl.end(); ++svc_it)
+    {
+        auto &exported_addr = svc_it->second;
+        bool found = false;
+        for (auto addr_it = addr_tbl.vpool().begin(); addr_it != addr_tbl.vpool().end(); ++addr_it)
+        {
+            auto &addr_list = *addr_it;
+            if (!exported_addr.mSvcName.compare(addr_list.service_name()))
+            {
+                found = true;
+                break;
+            }
+        }
+        if (!found)
+        {
+            auto &removed_addr = removed_svc_tbl[exported_addr.mSvcName];
+            removed_addr = exported_addr;
+        }
+    }
+}
+
+void CSvcAddrUtils::printExternalSvc(const CFdbSvcAddress &svc)
+{
+    std::cout << "svc: " << svc.mSvcName
+              << ", endpoint: " << svc.mEndpointName
+              << ", host: " << svc.mHostName
+              << ", url: " << svc.mAddress.mUrl
+              << ", udp port: " << svc.mUDPPort
+              << ", token: " << std::endl
+              ;
+    for (auto it = svc.mTokens.begin(); it != svc.mTokens.end(); ++it)
+    {
+        std::cout << "    " << *it << std::endl; 
+    }
+}
+
+void CSvcAddrUtils::printExternalSvcTbl(const tSvcAddrDescTbl &svc_tbl)
+{
+    for (auto it = svc_tbl.begin(); it != svc_tbl.end(); ++it)
+    {
+        printExternalSvc(it->second);
+    }
+}

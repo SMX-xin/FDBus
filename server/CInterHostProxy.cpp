@@ -45,14 +45,11 @@ void CInterHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
             {
                 return;
             }
-            mSvcAddrTbl.clear();
-            CSvcAddrUtils::populateToHostInfo(svc_address_tbl, mSvcAddrTbl);
-            // table 3 is changed: should 1-broadcast to local hosts; 2-broadcast to downstream hosts
-            mHostServer->broadcastToLocalHost();
-            mHostServer->broadcastToDownstreamHost();
+            mHostServer->updateUpstreamSvcTable(mSvcAddrTbl, svc_address_tbl);
             break;
         }
         default:
+            CBaseHostProxy::onBroadcast(msg_ref);
         break;
     }
 }
@@ -68,6 +65,11 @@ void CInterHostProxy::onOnline(const CFdbOnlineInfo &info)
     invoke(NFdbBase::REQ_REGISTER_EXTERNAL_DOMAIN, builder);
 
     LOG_I("CInterHostProxy: connected to host server: %s\n.", mHostUrl.c_str());
+}
+
+void CInterHostProxy::onOffline(const CFdbOnlineInfo &info)
+{
+    CBaseHostProxy::onOffline(info);
 }
 
 void CInterHostProxy::onReply(CBaseJob::Ptr &msg_ref)

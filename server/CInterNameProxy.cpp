@@ -267,6 +267,7 @@ void CInterNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
             {
                 CFdbToken::tTokenList tokens;
                 msg_addr_list.dumpTokens(tokens);
+                msg_addr_list.token_list().clear_tokens();
                 if (initial_sub_msg)
                 {
                     name_server->broadcastSvcAddrLocal(tokens, msg_addr_list, initial_sub_msg);

@@ -19,6 +19,7 @@
 #include "CInterNameProxy.h"
 #include <common_base/CFdbContext.h>
 #include "CNameServer.h"
+#include "CFdbIfNameServer.h"
 #include <utils/Log.h>
 #include <common_base/CBaseSocketFactory.h>
 #include <common_base/CFdbSession.h>
@@ -105,7 +106,8 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
         int32_t id;
         std::string reason;
         msg->decodeStatus(id, reason);
-        LOG_I("CIntraHostProxy: onReply(): status is received: msg code: %d, id: %d, reason: %s\n", msg->code(), id, reason.c_str());
+        LOG_I("CIntraHostProxy: onReply(): status is received: msg code: %d, id: %d, reason: %s\n",
+              msg->code(), id, reason.c_str());
         return;
     }
 
@@ -166,16 +168,23 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
 void CIntraHostProxy::broadcastOneExtService(CFdbSvcAddress &exported_addr, bool remove,
                                              FdbMsgCode_t msg_code, CFdbMessage *msg)
 {
+    if (mNameServer->isLocalService(exported_addr))
+    {   // if the service is a local one (local service exporting external address),
+        // do not broadcast internally
+        return;
+    }
     NFdbBase::FdbMsgAddressList addr_list;
     CSvcAddrUtils::populateFromHostInfo(exported_addr, addr_list, remove);
-    CFdbParcelableBuilder builder(addr_list);
+    CFdbToken::tTokenList tokens;
+    addr_list.dumpTokens(tokens);
+    addr_list.token_list().clear_tokens();
     if (msg)
     {
-        msg->broadcast(msg_code, builder, exported_addr.mSvcName.c_str());
+        mNameServer->broadcastSvcAddrLocal(tokens, addr_list, msg);
     }
     else
     {
-        mNameServer->broadcast(msg_code, builder, exported_addr.mSvcName.c_str());
+        mNameServer->broadcastSvcAddrLocal(tokens, addr_list);
     }
 }
 
@@ -234,7 +243,7 @@ void CIntraHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
             }
             tSvcAddrDescTbl added_svc_tbl;
             tSvcAddrDescTbl removed_svc_tbl;
-            //CHostServer::compareSvcTable(svc_address_tbl, mSvcAddrTbl, added_svc_tbl, removed_svc_tbl);
+            CSvcAddrUtils::compareSvcTable(svc_address_tbl, mSvcAddrTbl, added_svc_tbl, removed_svc_tbl);
             broadcastExternalService(added_svc_tbl, false, NFdbBase::NTF_SERVICE_ONLINE);
             broadcastExternalService(removed_svc_tbl, true, NFdbBase::NTF_SERVICE_ONLINE);
             break;
@@ -688,5 +697,10 @@ void CIntraHostProxy::postSvcTable(NFdbBase::FdbMsgExportSvcAddress &svc_address
 {
     CFdbParcelableBuilder builder(svc_address_tbl);
     send(NFdbBase::REQ_POST_LOCAL_SVC_ADDRESS, builder);
+}
+
+void CIntraHostProxy::dumpExportedSvcInfo(NFdbBase::FdbMsgExportSvcAddress &svc_info_tbl)
+{
+    CSvcAddrUtils::populateToHostInfo(svc_info_tbl, mSvcAddrTbl);
 }
 

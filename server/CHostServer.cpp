@@ -78,10 +78,23 @@ void CHostServer::onOffline(const CFdbOnlineInfo &info)
                                                                           host.mNsUrl.c_str());
         broadcastSingleHost(info.mSid, false, host);
         mLocalHostTbl.erase(it);
-        if ((mLocalHostTbl.size() + mExternalDomainTbl.size()) == 0)
+        broadcastOnLocalSvcTableChanged();
+    }
+    else
+    {
+        auto it = mExternalDomainTbl.find(info.mSid);
+        if (it != mExternalDomainTbl.end())
         {
-            mHeartBeatTimer.disable();
+            auto &domain = it->second;
+            LOG_I("CHostServer: domain is dropped: name: %s\n", domain.mDomainName);
+            mExternalDomainTbl.erase(it);
+            broadcastOnUpstreamSvcTableChanged();
         }
+    }
+
+    if ((mLocalHostTbl.size() + mExternalDomainTbl.size()) == 0)
+    {
+        mHeartBeatTimer.disable();
     }
 }
 
@@ -220,7 +233,7 @@ void CHostServer::onExternalHostReady(CBaseJob::Ptr &msg_ref)
 }
 
 /*
- *                +----+  +----+  +----+
+                  +----+  +----+  +----+
                   | HS |  | HS |  | HS | (upstream)
                   +----+  +----+  +----+
                      |       |       |
@@ -297,14 +310,18 @@ void CHostServer::buildAddrTblForDownstreamHost(NFdbBase::FdbMsgExportSvcAddress
     populateLocalHost(svc_address_tbl);
 }
 
+void CHostServer::broadcastOnLocalSvcTableChanged()
+{
+    // table 1 is changed: should 1 - broadcast to downstream host; 2 - post to upstream host
+    broadcastToDownstreamHost();
+    postToUpstreamHost();
+}
+
 void CHostServer::updateLocalSvcTable(CLocalHostInfo &host_info, NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
 {
     host_info.mSvcAddrTbl.clear();
     CSvcAddrUtils::populateToHostInfo(svc_address_tbl, host_info.mSvcAddrTbl);
-
-    // table 1 is changed: should 1 - broadcast to downstream host; 2 - post to upstream host
-    broadcastToDownstreamHost();
-    postToUpstreamHost();
+    broadcastOnLocalSvcTableChanged();
 }
 
 void CHostServer::broadcastToLocalHost(CFdbMessage *msg)
@@ -365,17 +382,21 @@ void CHostServer::onPostLocalSvcAddress(CBaseJob::Ptr &msg_ref)
     }
 }
 
-void CHostServer::updateDomainSvcTable(CExternalDomainInfo &domain_info,
-                                       NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
+void CHostServer::broadcastOnDomainSvcTableChanged()
 {
-    domain_info.mSvcAddrTbl.clear();
-    CSvcAddrUtils::populateToHostInfo(svc_address_tbl, domain_info.mSvcAddrTbl);
-
     // table-2 is changed: should notify local hosts and downstream hosts meanwhile sync
     // upstream hosts
     broadcastToLocalHost();
     broadcastToDownstreamHost();
     postToUpstreamHost();
+}
+
+void CHostServer::updateDomainSvcTable(CExternalDomainInfo &domain_info,
+                                       NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
+{
+    domain_info.mSvcAddrTbl.clear();
+    CSvcAddrUtils::populateToHostInfo(svc_address_tbl, domain_info.mSvcAddrTbl);
+    broadcastOnDomainSvcTableChanged();
 }
 
 void CHostServer::onPostDomainSvcAddress(CBaseJob::Ptr &msg_ref)
@@ -394,6 +415,20 @@ void CHostServer::onPostDomainSvcAddress(CBaseJob::Ptr &msg_ref)
     {
         updateDomainSvcTable(it->second, svc_address_tbl);
     }
+}
+
+void CHostServer::broadcastOnUpstreamSvcTableChanged()
+{
+    // table-3 is changed: should 1-broadcast to local hosts; 2-broadcast to downstream hosts
+    broadcastToLocalHost();
+    broadcastToDownstreamHost();
+}
+void CHostServer::updateUpstreamSvcTable(tSvcAddrDescTbl &svc_desc_tbl,
+                                         NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
+{
+    svc_desc_tbl.clear();
+    CSvcAddrUtils::populateToHostInfo(svc_address_tbl, svc_desc_tbl);
+    broadcastOnUpstreamSvcTableChanged();
 }
 
 // give token from 'this_host' to 'that_host' so that 'that_host' can connect with 'this_host'
@@ -518,8 +553,17 @@ void CHostServer::onHeartbeatOk(CBaseJob::Ptr &msg_ref)
 
     if (it != mLocalHostTbl.end())
     {
-        CLocalHostInfo &info = it->second;
+        auto &info = it->second;
         info.mHbCount = 0;
+    }
+    else
+    {
+        auto it = mExternalDomainTbl.find(msg->session());
+        if (it != mExternalDomainTbl.end())
+        {
+            auto &domain = it->second;
+            domain.mHbCount = 0;
+        }
     }
 }
 
@@ -581,6 +625,19 @@ void CHostServer::broadcastHeartBeat(CMethodLoopTimer<CHostServer> *timer)
             kickOut(the_it->first);
         }
     }
+
+    for (auto it = mExternalDomainTbl.begin(); it != mExternalDomainTbl.end();)
+    {
+        auto the_it = it++;
+        auto &info = the_it->second;
+        if (++info.mHbCount >= CNsConfig::getHeartBeatRetryNr())
+        {
+            // will trigger offline callback which do everything for me.
+            LOG_E("Domain %s is kicked out due to HB!\n", info.mDomainName.c_str());
+            kickOut(the_it->first);
+        }
+    }
+
     broadcast(NFdbBase::NTF_HEART_BEAT);
 }
 

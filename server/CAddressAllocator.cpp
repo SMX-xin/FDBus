@@ -74,11 +74,11 @@ void CIPCAddressAllocator::reset()
     mSocketId = 0;
 }
 
-CTCPAddressAllocator::CTCPAddressAllocator(bool exp)
+CTCPAddressAllocator::CTCPAddressAllocator()
     : mMinPort(CNsConfig::getTCPPortMin())
     , mMaxPort(CNsConfig::getTCPPortMax())
     , mPort(mMinPort)
-    , mAbleToExport(exp)
+    , mIsPublic(false)
 {
 }
 

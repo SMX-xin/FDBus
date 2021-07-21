@@ -19,7 +19,6 @@
 
 #include <map>
 #include "CBaseHostProxy.h"
-#include "CFdbIfNameServer.h"
 #include <utils/CNsConfig.h>
 #include <common_base/CFdbMsgDispatcher.h>
 #include "CSvcAddrUtils.h"
@@ -28,6 +27,12 @@ class CInterNameProxy;
 class CNameServer;
 class CQueryServiceMsg;
 class CFdbSession;
+namespace NFdbBase {
+    class FdbMsgServiceTable;
+    class FdbMsgHostAddressList;
+    class FdbMsgExportSvcAddress;
+    class FdbMsgHostAddress;
+}
 
 class CIntraHostProxy : public CBaseHostProxy
 {
@@ -59,6 +64,7 @@ public:
     void postSvcTable(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
     void broadcastExternalService(bool remove,FdbMsgCode_t msg_code,
                                   const char *svc_name = 0, CFdbMessage *msg = 0);
+    void dumpExportedSvcInfo(NFdbBase::FdbMsgExportSvcAddress &svc_info_tbl);
 protected:
     void onReply(CBaseJob::Ptr &msg_ref);
     void onBroadcast(CBaseJob::Ptr &msg_ref);

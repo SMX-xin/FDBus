@@ -20,13 +20,13 @@
 #include <list>
 #include <map>
 #include <string>
-#include <set>
 #include <vector>
 #include <common_base/CBaseServer.h>
 #include <common_base/CSocketImp.h>
 #include <security/CServerSecurityConfig.h>
 #include <common_base/CFdbMsgDispatcher.h>
 #include "CAddressAllocator.h"
+#include "CSvcAddrUtils.h"
 
 namespace NFdbBase {
     class FdbMsgServiceTable;
@@ -45,11 +45,11 @@ private:
 #define INVALID_ALLOC_ID        (~0)
     struct CFdbAddressDesc
     {
-        CFdbAddressDesc(bool exp = false)
+        CFdbAddressDesc(bool pub = false)
             : mStatus(ADDR_FREE)
             , mUDPPort(FDB_INET_PORT_INVALID)
             , mRebindCount(0)
-            , mAbleToExport(exp)
+            , mIsPublic(pub)
         {
         }
         enum eAddressStatus
@@ -63,7 +63,7 @@ private:
         // Actually it doesn't make sense to have UDP port for server
         int32_t mUDPPort;
         int32_t mRebindCount;
-        bool mAbleToExport;
+        bool mIsPublic;
     };
 
 public:
@@ -79,6 +79,7 @@ public:
     void onHostOnline(bool online);
     void populateNsAddrList(NFdbBase::FdbMsgHostAddress &host_address, const char *peer_addr = 0);
     void populateExportAddrList(NFdbBase::FdbMsgExportSvcAddress &export_svc_addr_list);
+    bool isLocalService(CFdbSvcAddress &exported_addr);
 protected:
     void onSubscribe(CBaseJob::Ptr &msg_ref);
     void onInvoke(CBaseJob::Ptr &msg_ref);
@@ -99,17 +100,24 @@ private:
         bool mAllowTcpSecure;
         bool mAllowTcpNormal;
         std::string mEndpointName;
+        std::string mSvcName;
     };
     struct CAllocatedAddress
     {
         CFdbSocketAddr mSocketAddr;
-        bool mAbleToExport;
+        bool mIsPublic;
     };
     typedef std::map<std::string, CSvcRegistryEntry> tRegistryTbl;
     typedef std::map<std::string, CTCPAddressAllocator> tTCPAllocatorTbl;
     typedef std::map<std::string, CUDPPortAllocator> tUDPAllocatorTbl;
     typedef std::vector<CAllocatedAddress> tSocketAddrTbl;
-    typedef std::set<std::string> tInterfaceTbl;
+    struct CNetInterface
+    {
+        std::string mAddress;
+        bool isPublic;
+        bool isServerName;
+    };
+    typedef std::list<CNetInterface> tInterfaceTbl;
 
     tRegistryTbl mRegistryTbl;
     CFdbMessageHandle<CNameServer> mMsgHdl;
@@ -124,11 +132,10 @@ private:
     tUDPAllocatorTbl mUDPAllocators; // UDP port allocator
     CIntraHostProxy *mHostProxy;
     CServerSecurityConfig mServerSecruity;
-    tInterfaceTbl mIpInterfaces;
-    tInterfaceTbl mNameInterfaces;
+    tInterfaceTbl mNetInterfaces;
 
     void populateAddrList(const tAddressDescTbl &addr_tbl, NFdbBase::FdbMsgAddressList &list,
-                          EFdbSocketType type);
+                          EFdbSocketType type, bool allow_external_address = false);
 
     void onAllocServiceAddressReq(CBaseJob::Ptr &msg_ref);
     void onRegisterServiceReq(CBaseJob::Ptr &msg_ref);
@@ -207,8 +214,15 @@ private:
     bool allocateUDPPort(const char *ip_address, int32_t &port);
     void allocateUDPPortForClients(NFdbBase::FdbMsgAddressList &addr_list);
     CFdbAddressDesc *findUDPPort(const char *ip_address, int32_t port);
+    void setServiceInfo(NFdbBase::FdbMsgAddressList &addr_list, const char *svc_name,
+                        const char *endpoint_name, bool is_local, CBASE_tProcId pid);
+    void setServiceInfo(NFdbBase::FdbMsgAddressList &addr_list, const CSvcRegistryEntry &registry,
+                        bool is_local, CBASE_tProcId pid);
+    
+    void importNetInterface(const char *net_interface, bool is_server_name);
 
     friend class CInterNameProxy;
+    friend class CIntraHostProxy;
 };
 
 #endif

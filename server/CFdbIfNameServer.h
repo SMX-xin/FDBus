@@ -233,6 +233,18 @@ public:
     {
         mEndpointName = name;
     }
+    std::string &domain_name()
+    {
+        return mDomainName;
+    }
+    void set_domain_name(const std::string &name)
+    {
+        mDomainName = name;
+    }
+    void set_domain_name(const char *name)
+    {
+        mDomainName = name;
+    }
     bool is_local() const
     {
         return mIsLocal;
@@ -290,6 +302,7 @@ public:
         serializer << mServiceName
                    << mHostName
                    << mEndpointName
+                   << mDomainName
                    << mIsLocal
                    << (uint32_t)mPid
                    << mAddressList
@@ -305,6 +318,7 @@ public:
         deserializer >> mServiceName
                      >> mHostName
                      >> mEndpointName
+                     >> mDomainName
                      >> mIsLocal
                      >> pid
                      >> mAddressList
@@ -319,6 +333,7 @@ private:
     std::string mServiceName;
     std::string mHostName;
     std::string mEndpointName;
+    std::string mDomainName;
     bool mIsLocal;
 	CBASE_tProcId mPid;
     CFdbParcelableArray<FdbMsgAddressItem> mAddressList;
@@ -942,6 +957,11 @@ public:
         return mServiceTbl.Add();
     }
 
+    FdbMsgExportSvcAddress &exported_service_tbl()
+    {
+        return mExportedSvcTbl;
+    }
+
     void serialize(CFdbSimpleSerializer &serializer) const
     {
         serializer << mServiceTbl;
@@ -952,6 +972,7 @@ public:
     }
 private:
     CFdbParcelableArray<FdbMsgServiceInfo> mServiceTbl;
+    FdbMsgExportSvcAddress mExportedSvcTbl;
 };
 
 class FdbMsgStatisticsData : public IFdbParcelable

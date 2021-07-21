@@ -46,6 +46,8 @@ public:
     void broadcastToLocalHost(CFdbMessage *msg = 0);
     void broadcastToDownstreamHost(CFdbMessage *msg = 0);
     void buildAddrTblForUpstreamHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
+    void updateUpstreamSvcTable(tSvcAddrDescTbl &svc_desc_tbl,
+                                NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
 
 protected:
     void onSubscribe(CBaseJob::Ptr &msg_ref);
@@ -127,6 +129,9 @@ private:
     void postToUpstreamHost();
     void updateDomainSvcTable(CExternalDomainInfo &domain_info,
                               NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
+    void broadcastOnLocalSvcTableChanged();
+    void broadcastOnDomainSvcTableChanged();
+    void broadcastOnUpstreamSvcTableChanged();
 };
 
 #endif

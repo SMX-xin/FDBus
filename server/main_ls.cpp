@@ -104,6 +104,31 @@ protected:
                         }
                     }
                 }
+
+                auto &addr_list_tbl = svc_tbl.exported_service_tbl().svc_address_list();
+                for (auto svc_it = addr_list_tbl.vpool().begin(); svc_it != addr_list_tbl.vpool().end(); ++svc_it)
+                {
+                    auto &service_addr = *svc_it;
+                    std::cout << "[" << service_addr.host_name() << "(external)" << "]"
+                                  << std::endl;
+                    auto &addr_list = service_addr.address_list();
+                    for (auto addr_it = addr_list.vpool().begin();
+                            addr_it != addr_list.vpool().end(); ++addr_it)
+
+                    {
+                        if (addr_it->has_udp_port() && FDB_VALID_PORT(addr_it->udp_port()))
+                        {
+                            std::cout << "        > " << addr_it->tcp_ipc_url()
+                                      << " udp://" << addr_it->udp_port()
+                                      << std::endl;
+                        }
+                        else
+                        {
+                            std::cout << "        > " << addr_it->tcp_ipc_url()
+                                      << std::endl;
+                        }
+                    }
+                }
             }
             break;
             default:

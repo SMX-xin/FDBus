@@ -36,6 +36,7 @@ protected:
     void onBroadcast(CBaseJob::Ptr &msg_ref);
     void onReply(CBaseJob::Ptr &msg_ref);
     void onOnline(const CFdbOnlineInfo &info);
+    void onOffline(const CFdbOnlineInfo &info);
 private:
     CHostServer *mHostServer;
     tSvcAddrDescTbl mSvcAddrTbl;
