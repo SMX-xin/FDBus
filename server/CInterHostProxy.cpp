@@ -70,6 +70,10 @@ void CInterHostProxy::onOnline(const CFdbOnlineInfo &info)
 void CInterHostProxy::onOffline(const CFdbOnlineInfo &info)
 {
     CBaseHostProxy::onOffline(info);
+    // clear service table and propagand to related domains
+    // TODO: should we do this???
+    NFdbBase::FdbMsgExportSvcAddress svc_address_tbl;
+    mHostServer->updateUpstreamSvcTable(mSvcAddrTbl, svc_address_tbl);
 }
 
 void CInterHostProxy::onReply(CBaseJob::Ptr &msg_ref)

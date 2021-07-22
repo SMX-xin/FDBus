@@ -223,11 +223,18 @@ private:
     void printPublicSvcTable(NFdbBase::FdbMsgExportSvcAddress &public_service, const char *prefix)
     {
         auto &addr_list_tbl = public_service.svc_address_list();
+        std::string prev_host_name;
         for (auto svc_it = addr_list_tbl.vpool().begin(); svc_it != addr_list_tbl.vpool().end(); ++svc_it)
         {
             auto &service_addr = *svc_it;
-            std::cout << prefix << "[" << service_addr.host_name() << "(public)" << "]"
+            if (prev_host_name != service_addr.host_name())
+            {
+                std::cout << prefix << "[" << service_addr.host_name() << " (public)" << "]"
                           << std::endl;
+                prev_host_name = service_addr.host_name();
+            }
+            std::cout << prefix << "    [" << service_addr.service_name()
+                      << " (" << service_addr.endpoint_name() << ")]" << std::endl;
             auto &addr_list = service_addr.address_list();
             for (auto addr_it = addr_list.vpool().begin();
                     addr_it != addr_list.vpool().end(); ++addr_it)

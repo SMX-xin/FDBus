@@ -169,6 +169,7 @@ void CNameServer::populateExportAddrList(NFdbBase::FdbMsgExportSvcAddress &expor
             setServiceInfo(*addr_list, reg_it->second, false, 0);
             auto addr_item = addr_list->add_address_list();
             addr_item->fromSocketAddress(desc.mAddress);
+            addr_item->set_udp_port(desc.mUDPPort);
             break;
         }
     }
@@ -207,6 +208,10 @@ void CNameServer::populateServerTable(CFdbSession *session, NFdbBase::FdbMsgServ
 	    if (svc_session)
             {
                 pid = svc_session->pid();
+            }
+            else if (it->second.mSvcName == nsName())
+            {
+                pid = CBaseThread::getPid();
             }
             setServiceInfo(msg_svc_info->service_addr(), it->second, is_local, pid);
         }
@@ -276,7 +281,7 @@ bool CNameServer::addServiceAddress(const std::string &svc_name,
 {
     if (msg_addr_list)
     {
-        CBASE_tProcId pid = nsName().compare(svc_name) ? 0 : CBaseThread::getPid();
+        CBASE_tProcId pid = (nsName() == svc_name) ? CBaseThread::getPid() : 0;
         setServiceInfo(*msg_addr_list, addr_tbl, true, pid);
     }
 

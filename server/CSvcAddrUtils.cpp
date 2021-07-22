@@ -16,7 +16,7 @@
 
 #include "CSvcAddrUtils.h"
 #include "CFdbIfNameServer.h"
-#include <iostream>
+#include <utils/Log.h>
 
 void CSvcAddrUtils::populateFromHostInfo(CFdbSvcAddress &exported_addr,
                                        NFdbBase::FdbMsgAddressList &export_addr_list, bool remove)
@@ -32,6 +32,7 @@ void CSvcAddrUtils::populateFromHostInfo(CFdbSvcAddress &exported_addr,
     {
         auto export_addr_item = export_addr_list.add_address_list();
         export_addr_item->fromSocketAddress(exported_addr.mAddress);
+        export_addr_item->set_udp_port(exported_addr.mUDPPort);
     }
 }
 
@@ -114,25 +115,40 @@ void CSvcAddrUtils::compareSvcTable(NFdbBase::FdbMsgExportSvcAddress &new_addres
     }
 }
 
-void CSvcAddrUtils::printExternalSvc(const CFdbSvcAddress &svc)
+void CSvcAddrUtils::printExternalSvc(const CFdbSvcAddress &svc, const char *prefix)
 {
-    std::cout << "svc: " << svc.mSvcName
-              << ", endpoint: " << svc.mEndpointName
-              << ", host: " << svc.mHostName
-              << ", url: " << svc.mAddress.mUrl
-              << ", udp port: " << svc.mUDPPort
-              << ", token: " << std::endl
-              ;
+    LOG_I("%ssvc: %s, endpoint: %s, host: %s, url: %s, udp_port: %d, token: %s\n", prefix,
+          svc.mSvcName.c_str(), svc.mEndpointName.c_str(), svc.mHostName.c_str(), svc.mAddress.mUrl.c_str(), svc.mUDPPort);
     for (auto it = svc.mTokens.begin(); it != svc.mTokens.end(); ++it)
     {
-        std::cout << "    " << *it << std::endl; 
+        LOG_I("%s    %s\n", prefix, it->c_str());
     }
 }
 
-void CSvcAddrUtils::printExternalSvcTbl(const tSvcAddrDescTbl &svc_tbl)
+void CSvcAddrUtils::printExternalSvcTbl(const tSvcAddrDescTbl &svc_tbl, const char *prefix)
 {
     for (auto it = svc_tbl.begin(); it != svc_tbl.end(); ++it)
     {
-        printExternalSvc(it->second);
+        printExternalSvc(it->second, prefix);
+    }
+}
+
+void CSvcAddrUtils::clearDuplicateService(tSvcAddrDescTbl &original, const tSvcAddrDescTbl &duplicate)
+{
+    for (auto orig_it = original.begin(); orig_it != original.end();)
+    {
+        auto &orig_svc = orig_it->second;
+        auto the_it = orig_it;
+        ++orig_it;
+        for (auto dup_it = duplicate.begin(); dup_it != duplicate.end(); ++dup_it)
+        {
+            auto dup_svc = dup_it->second;
+            if ((orig_svc.mSvcName == dup_svc.mSvcName) &&
+                (orig_svc.mAddress.mUrl == dup_svc.mAddress.mUrl))
+            {
+                original.erase(the_it);
+                break;
+            }
+        }
     }
 }

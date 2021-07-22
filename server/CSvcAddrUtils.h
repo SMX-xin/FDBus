@@ -50,8 +50,9 @@ public:
     static void populateToHostInfo(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl, tSvcAddrDescTbl &svc_addr_tbl);
     static void compareSvcTable(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl, tSvcAddrDescTbl &mSvcAddrTbl,
                                 tSvcAddrDescTbl &added_svc_tbl, tSvcAddrDescTbl &removed_svc_tbl);
-    static void printExternalSvc(const CFdbSvcAddress &svc);
-    static void printExternalSvcTbl(const tSvcAddrDescTbl &svc_tbl);
+    static void printExternalSvc(const CFdbSvcAddress &svc, const char *prefix);
+    static void printExternalSvcTbl(const tSvcAddrDescTbl &svc_tbl, const char *prefix);
+    static void clearDuplicateService(tSvcAddrDescTbl &original, const tSvcAddrDescTbl &duplicate);
 
 private:
     static void populateToHostInfo(NFdbBase::FdbMsgAddressList &addr_list, CFdbSvcAddress &exported_addr);

@@ -36,6 +36,12 @@ public:
         , mReq(req)
     {}
     CBaseJob::Ptr mReq;
+protected:
+    void onAsyncError(Ptr &ref, NFdbBase::FdbMsgStatusCode code, const char *reason)
+    {
+        auto reply_msg = castToMessage<CFdbMessage *>(mReq);
+        reply_msg->status(mReq, code, reason);
+    }
 };
 
 CBaseEndpoint::CBaseEndpoint(const char *name, CBaseWorker *worker, CFdbBaseContext *context,

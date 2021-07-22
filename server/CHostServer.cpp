@@ -107,7 +107,7 @@ void CHostServer::onOffline(const CFdbOnlineInfo &info)
         if (it != mExternalDomainTbl.end())
         {
             auto &domain = it->second;
-            LOG_I("CHostServer: domain is dropped: name: %s\n", domain.mDomainName);
+            LOG_I("CHostServer: domain is dropped: name: %s\n", domain.mDomainName.c_str());
             mExternalDomainTbl.erase(it);
             broadcastOnUpstreamSvcTableChanged();
         }
@@ -460,6 +460,10 @@ void CHostServer::updateUpstreamSvcTable(tSvcAddrDescTbl &svc_desc_tbl,
 {
     svc_desc_tbl.clear();
     CSvcAddrUtils::populateToHostInfo(svc_address_tbl, svc_desc_tbl);
+    for (auto it = mLocalHostTbl.begin(); it != mLocalHostTbl.end(); ++it)
+    {
+        CSvcAddrUtils::clearDuplicateService(svc_desc_tbl, it->second.mSvcAddrTbl);
+    }
     broadcastOnUpstreamSvcTableChanged();
 }
 
@@ -501,6 +505,7 @@ NFdbBase::FdbMsgHostAddress *CHostServer::populateHostAddressList(
     {
         auto host_addr = addr->add_address_list();
         host_addr->fromSocketAddress(*it);
+        host_addr->set_udp_port(FDB_INET_PORT_INVALID);
     }
     return addr;
 }

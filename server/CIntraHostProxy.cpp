@@ -35,6 +35,12 @@ public:
         , mReq(req)
     {}
     CBaseJob::Ptr mReq;
+protected:
+    void onAsyncError(Ptr &ref, NFdbBase::FdbMsgStatusCode code, const char *reason)
+    {
+        auto reply_msg = castToMessage<CFdbMessage *>(mReq);
+        reply_msg->status(mReq, code, reason);
+    }
 };
 
 CIntraHostProxy::CIntraHostProxy(CNameServer *ns, const char *host_name)
@@ -118,6 +124,12 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
         msg->decodeStatus(id, reason);
         LOG_I("CIntraHostProxy: onReply(): status is received: msg code: %d, id: %d, reason: %s\n",
               msg->code(), id, reason.c_str());
+        if (msg->code() == NFdbBase::REQ_HS_QUERY_PUBLIC_SERVICE)
+        {
+            auto query_msg = castToMessage<CQueryPublicServiceMsg *>(msg_ref);
+            auto reply_msg = castToMessage<CFdbMessage *>(query_msg->mReq);
+            reply_msg->status(query_msg->mReq, id, reason.c_str());
+        }
         return;
     }
 
@@ -197,18 +209,34 @@ void CIntraHostProxy::broadcastOneExtService(CFdbSvcAddress &exported_addr, bool
     addr_list.token_list().clear_tokens();
     if (msg)
     {
-        mNameServer->broadcastSvcAddrLocal(tokens, addr_list, msg);
+        if (msg_code == NFdbBase::NTF_SERVICE_ONLINE)
+        {
+            mNameServer->broadcastSvcAddrLocal(tokens, addr_list, msg);
+        }
+        else
+        {
+            CFdbParcelableBuilder builder(addr_list);
+            msg->broadcast(msg_code, builder, exported_addr.mSvcName.c_str());
+        }
     }
     else
     {
-        mNameServer->broadcastSvcAddrLocal(tokens, addr_list);
+        if (msg_code == NFdbBase::NTF_SERVICE_ONLINE)
+        {
+            mNameServer->broadcastSvcAddrLocal(tokens, addr_list);
+        }
+        else
+        {
+            CFdbParcelableBuilder builder(addr_list);
+            mNameServer->broadcast(msg_code, builder, exported_addr.mSvcName.c_str());
+        }
     }
 }
 
 void CIntraHostProxy::broadcastExternalService(tSvcAddrDescTbl &svc_addr_tbl, bool remove, 
                                     FdbMsgCode_t msg_code, const char *svc_name, CFdbMessage *msg)
 {
-    if (svc_name)
+    if (svc_name && (svc_name[0] != '\0'))
     {
         auto it = svc_addr_tbl.find(svc_name);
         if (it != svc_addr_tbl.end())
@@ -261,8 +289,19 @@ void CIntraHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
             tSvcAddrDescTbl added_svc_tbl;
             tSvcAddrDescTbl removed_svc_tbl;
             CSvcAddrUtils::compareSvcTable(svc_address_tbl, mSvcAddrTbl, added_svc_tbl, removed_svc_tbl);
+
+            LOG_I("CIntraHostProxy: public service table is updated. New service:\n");
+            CSvcAddrUtils::printExternalSvcTbl(added_svc_tbl, "    ");
+            LOG_I("Removed service:\n");
+            CSvcAddrUtils::printExternalSvcTbl(removed_svc_tbl, "    ");
+
             broadcastExternalService(added_svc_tbl, false, NFdbBase::NTF_SERVICE_ONLINE);
             broadcastExternalService(removed_svc_tbl, true, NFdbBase::NTF_SERVICE_ONLINE);
+            broadcastExternalService(added_svc_tbl, false, NFdbBase::NTF_SERVICE_ONLINE_MONITOR);
+            broadcastExternalService(removed_svc_tbl, true, NFdbBase::NTF_SERVICE_ONLINE_MONITOR);
+
+            mSvcAddrTbl.clear();
+            CSvcAddrUtils::populateToHostInfo(svc_address_tbl, mSvcAddrTbl);
             break;
         }
         default:
@@ -692,6 +731,7 @@ void CIntraHostProxy::getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl, CFdb
         CBaseSocketFactory::parseUrl(it->second->getNsUrl().c_str(), ns_addr);
         auto host_addr = addr->add_address_list();
         host_addr->fromSocketAddress(ns_addr);
+        host_addr->set_udp_port(FDB_INET_PORT_INVALID);
     }
 
     auto addr = host_tbl.add_address_list();
@@ -718,7 +758,7 @@ void CIntraHostProxy::postSvcTable(NFdbBase::FdbMsgExportSvcAddress &svc_address
 
 void CIntraHostProxy::dumpExportedSvcInfo(NFdbBase::FdbMsgExportSvcAddress &svc_info_tbl)
 {
-    CSvcAddrUtils::populateToHostInfo(svc_info_tbl, mSvcAddrTbl);
+    CSvcAddrUtils::populateFromHostInfo(mSvcAddrTbl, svc_info_tbl);
 }
 
 void CIntraHostProxy::queryPublicService(CBaseJob::Ptr &msg_ref)

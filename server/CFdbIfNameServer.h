@@ -966,11 +966,15 @@ public:
 
     void serialize(CFdbSimpleSerializer &serializer) const
     {
-        serializer << mServiceTbl;
+        serializer << mServiceTbl
+                   << mExportedSvcTbl
+                   ;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
-        deserializer >> mServiceTbl;
+        deserializer >> mServiceTbl
+                     >> mExportedSvcTbl
+                     ;
     }
 private:
     CFdbParcelableArray<FdbMsgServiceInfo> mServiceTbl;
