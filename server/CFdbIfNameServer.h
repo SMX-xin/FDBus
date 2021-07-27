@@ -33,7 +33,7 @@ enum FdbNsMsgCode
     REQ_QUERY_SERVICE_INTER_MACHINE = 4,
 
     REQ_QUERY_HOST_LOCAL = 5,
-    REQ_NS_QUERY_PUBLIC_SERVICE = 6,
+    REQ_NS_QUERY_EXPORTABLE_SERVICE = 6,
 
     NTF_SERVICE_ONLINE = 0,
     NTF_SERVICE_ONLINE_INTER_MACHINE = 1,
@@ -59,7 +59,7 @@ enum FdbHsMsgCode
     REQ_POST_DOMAIN_SVC_ADDRESS = 8,
     REQ_REGISTER_EXTERNAL_DOMAIN = 9,
     REQ_UNREGISTER_EXTERNAL_DOMAIN = 10,
-    REQ_HS_QUERY_PUBLIC_SERVICE = 11,
+    REQ_HS_QUERY_EXPORTABLE_SERVICE = 11,
 
     NTF_HOST_ONLINE = 0,
     NTF_HEART_BEAT = 1,
@@ -429,9 +429,10 @@ public:
         : mFlag(0)
     {
     }
-#define FDB_NS_LOCAL_ONLY (1 << 0)
-#define FDB_NS_ALLOW_TCP_NORMAL     (1 << 1)
-#define FDB_NS_ALLOW_TCP_SECURE     (1 << 2)
+#define FDB_NS_LOCAL_ONLY               (1 << 0)
+#define FDB_NS_ALLOW_TCP_NORMAL         (1 << 1)
+#define FDB_NS_ALLOW_TCP_SECURE         (1 << 2)
+#define FDB_NS_ALLOW_EXPORTABLE_ADDR    (1 << 3)
     std::string &name()
     {
         return mName;
@@ -504,6 +505,21 @@ public:
             mFlag &= ~FDB_NS_ALLOW_TCP_SECURE;
         }
     }
+    bool allow_exportable_address() const
+    {
+        return !!(mFlag & FDB_NS_ALLOW_EXPORTABLE_ADDR);
+    }
+    void set_allow_exportable_address(bool enable)
+    {
+        if (enable)
+        {
+            mFlag |= FDB_NS_ALLOW_EXPORTABLE_ADDR;
+        }
+        else
+        {
+            mFlag &= ~FDB_NS_ALLOW_EXPORTABLE_ADDR;
+        }
+    }
 
     uint8_t flag() const
     {
@@ -528,7 +544,7 @@ private:
     uint8_t mFlag;
 };
 
-class FdbMsgExportSvcAddress : public IFdbParcelable
+class FdbMsgExportableSvcAddress : public IFdbParcelable
 {
 public:
     CFdbParcelableArray<FdbMsgAddressList> &svc_address_list()
@@ -669,7 +685,7 @@ public:
     {
         return !!(mOptions & mMaskTokenList);
     }
-    FdbMsgExportSvcAddress &export_svc_address()
+    FdbMsgExportableSvcAddress &export_svc_address()
     {
         return mSvcAddrList;
     }
@@ -702,7 +718,7 @@ private:
     std::string mHostName;
     CFdbParcelableArray<FdbMsgAddressItem> mAddressList;
     FdbMsgTokens mTokenList;
-    FdbMsgExportSvcAddress mSvcAddrList;
+    FdbMsgExportableSvcAddress mSvcAddrList;
     uint8_t mOptions;
         static const uint8_t mMaskTokenList = 1 << 0;
 };
@@ -770,7 +786,7 @@ public:
     FdbMsgDomainAddress()
         : mOptions(0)
     {}
-    FdbMsgExportSvcAddress &export_svc_address()
+    FdbMsgExportableSvcAddress &export_svc_address()
     {
         return mSvcAddrList;
     }
@@ -817,7 +833,7 @@ public:
     }
 private:
     std::string mDomainName;
-    FdbMsgExportSvcAddress mSvcAddrList;
+    FdbMsgExportableSvcAddress mSvcAddrList;
     FdbMsgTokens mTokenList;
     uint8_t mOptions;
         static const uint8_t mMaskTokenList = 1 << 0;
@@ -900,7 +916,7 @@ public:
     {
         return mAddressList.Add();
     }
-    FdbMsgExportSvcAddress &export_svc_address()
+    FdbMsgExportableSvcAddress &export_svc_address()
     {
         return mSvcAddrList;
     }
@@ -917,7 +933,7 @@ public:
     }
 private:
     CFdbParcelableArray<FdbMsgHostAddress> mAddressList;
-    FdbMsgExportSvcAddress mSvcAddrList;
+    FdbMsgExportableSvcAddress mSvcAddrList;
 };
 
 class FdbMsgServiceInfo : public IFdbParcelable
@@ -959,7 +975,7 @@ public:
         return mServiceTbl.Add();
     }
 
-    FdbMsgExportSvcAddress &exported_service_tbl()
+    FdbMsgExportableSvcAddress &exported_service_tbl()
     {
         return mExportedSvcTbl;
     }
@@ -978,7 +994,7 @@ public:
     }
 private:
     CFdbParcelableArray<FdbMsgServiceInfo> mServiceTbl;
-    FdbMsgExportSvcAddress mExportedSvcTbl;
+    FdbMsgExportableSvcAddress mExportedSvcTbl;
 };
 
 class FdbMsgStatisticsData : public IFdbParcelable
@@ -1379,18 +1395,18 @@ private:
     CFdbParcelableArray<FdbMsgEventCacheItem> mCache;
 };
 
-class FdbMsgAllPublicService : public IFdbParcelable
+class FdbMsgAllExportableService : public IFdbParcelable
 {
 public:
-    FdbMsgExportSvcAddress &upstream_table()
+    FdbMsgExportableSvcAddress &upstream_table()
     {
         return mUpstreamTable;
     }
-    FdbMsgExportSvcAddress &local_table()
+    FdbMsgExportableSvcAddress &local_table()
     {
         return mLocalTable;
     }
-    FdbMsgExportSvcAddress &downstream_table()
+    FdbMsgExportableSvcAddress &downstream_table()
     {
         return mDownstreamTable;
     }
@@ -1409,9 +1425,9 @@ public:
                      ; 
     }
 private:
-    FdbMsgExportSvcAddress mUpstreamTable;
-    FdbMsgExportSvcAddress mLocalTable;
-    FdbMsgExportSvcAddress mDownstreamTable;
+    FdbMsgExportableSvcAddress mUpstreamTable;
+    FdbMsgExportableSvcAddress mLocalTable;
+    FdbMsgExportableSvcAddress mDownstreamTable;
 };
 
 }

@@ -46,6 +46,7 @@ bool CBaseHostProxy::connectToHostServer()
         return false;
     }
 
+    LOG_I("CBaseHostProxy: upstream host server %s is connected.\n", mHostUrl.c_str());
     return true;
 }
 

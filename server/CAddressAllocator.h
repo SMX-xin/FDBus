@@ -33,7 +33,7 @@ public:
     virtual void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure) = 0;
     virtual void reset() = 0;
     virtual ~IAddressAllocator() {}
-    virtual bool isPublic() const
+    virtual bool exportable() const
     {
         return false;
     }
@@ -58,13 +58,13 @@ public:
     void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure);
     void reset();
     void setInterfaceIp(const char *ip_addr);
-    void setPublic(bool pub)
+    void setExportable(bool pub)
     {
-        mIsPublic = pub;
+        mExportable = pub;
     }
-    bool isPublic() const
+    bool exportable() const
     {
-        return mIsPublic;
+        return mExportable;
     }
 
 private:
@@ -72,7 +72,7 @@ private:
     int32_t mMaxPort;
     int32_t mPort;
     std::string mInterfaceIp;
-    bool mIsPublic;
+    bool mExportable;
 };
 
 class CUDPPortAllocator

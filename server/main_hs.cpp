@@ -23,8 +23,10 @@ int main(int argc, char **argv)
 {
     int32_t help = 0;
     char *upstream_hosts = 0;
+    char *domain_name = 0;
 	const struct fdb_option core_options[] = {
         { FDB_OPTION_STRING, "upstream", 'u', &upstream_hosts },
+        { FDB_OPTION_STRING, "domain_name", 'n', &domain_name },
         { FDB_OPTION_BOOLEAN, "help", 'h', &help }
     };
 
@@ -37,8 +39,10 @@ int main(int argc, char **argv)
                                            FDB_DEF_TO_STR(FDB_VERSION_BUILD) << std::endl;
         std::cout << "    LIB version " << CFdbContext::getFdbLibVersion() << std::endl;
         std::cout << "Usage: host_server" << std::endl;
-        std::cout << "    Start host server in case of multi-host." << std::endl;
-        std::cout << "    Note that only one instance is needed to run for a multi-domain system." << std::endl;
+        std::cout << "Start host server in case of multi-host." << std::endl;
+        std::cout << "Note that only one instance is needed to run for a multi-domain system." << std::endl;
+        std::cout << "    -u: specify urls of upstream hosts separated by ','" << std::endl;
+        std::cout << "    -n: specify domain name" << std::endl;
         return 0;
     }
 
@@ -46,7 +50,7 @@ int main(int argc, char **argv)
     char **upstream_host_array = upstream_hosts ? strsplit(upstream_hosts, ",", &num_upstream_hosts) : 0;
     FDB_CONTEXT->enableLogger(false);
     FDB_CONTEXT->init();
-    CHostServer *hs = new CHostServer();
+    CHostServer *hs = new CHostServer(domain_name);
     if (!hs)
     {
         return 0;

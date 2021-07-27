@@ -39,7 +39,7 @@ void CInterHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
     {
         case NFdbBase::NTF_EXPORT_SVC_ADDRESS_EXTERNAL:
         {
-            NFdbBase::FdbMsgExportSvcAddress svc_address_tbl;
+            NFdbBase::FdbMsgExportableSvcAddress svc_address_tbl;
             CFdbParcelableParser parser(svc_address_tbl);
             if (!msg->deserialize(parser))
             {
@@ -72,7 +72,7 @@ void CInterHostProxy::onOffline(const CFdbOnlineInfo &info)
     CBaseHostProxy::onOffline(info);
     // clear service table and propagand to related domains
     // TODO: should we do this???
-    NFdbBase::FdbMsgExportSvcAddress svc_address_tbl;
+    NFdbBase::FdbMsgExportableSvcAddress svc_address_tbl;
     mHostServer->updateUpstreamSvcTable(mSvcAddrTbl, svc_address_tbl);
 }
 
@@ -119,7 +119,7 @@ void CInterHostProxy::onReply(CBaseJob::Ptr &msg_ref)
     }
 }
 
-void CInterHostProxy::postSvcTable(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
+void CInterHostProxy::postSvcTable(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl)
 {
     CFdbParcelableBuilder builder(svc_address_tbl);
     send(NFdbBase::REQ_POST_DOMAIN_SVC_ADDRESS, builder);

@@ -27,10 +27,10 @@
 
 #define FDB_HOST_NAME_MAX 1024
 
-class CQueryPublicServiceMsg : public CFdbMessage
+class CQueryExportableServiceMsg : public CFdbMessage
 {
 public:
-    CQueryPublicServiceMsg(FdbMsgCode_t code, CBaseJob::Ptr &req)
+    CQueryExportableServiceMsg(FdbMsgCode_t code, CBaseJob::Ptr &req)
         : CFdbMessage(code)
         , mReq(req)
     {}
@@ -124,9 +124,9 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
         msg->decodeStatus(id, reason);
         LOG_I("CIntraHostProxy: onReply(): status is received: msg code: %d, id: %d, reason: %s\n",
               msg->code(), id, reason.c_str());
-        if (msg->code() == NFdbBase::REQ_HS_QUERY_PUBLIC_SERVICE)
+        if (msg->code() == NFdbBase::REQ_HS_QUERY_EXPORTABLE_SERVICE)
         {
-            auto query_msg = castToMessage<CQueryPublicServiceMsg *>(msg_ref);
+            auto query_msg = castToMessage<CQueryExportableServiceMsg *>(msg_ref);
             auto reply_msg = castToMessage<CFdbMessage *>(query_msg->mReq);
             reply_msg->status(query_msg->mReq, id, reason.c_str());
         }
@@ -182,9 +182,9 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
             }
         }
         break;
-        case NFdbBase::REQ_HS_QUERY_PUBLIC_SERVICE:
+        case NFdbBase::REQ_HS_QUERY_EXPORTABLE_SERVICE:
         {
-            auto query_msg = castToMessage<CQueryPublicServiceMsg *>(msg_ref);
+            auto query_msg = castToMessage<CQueryExportableServiceMsg *>(msg_ref);
             auto reply_msg = castToMessage<CFdbMessage *>(query_msg->mReq);
             reply_msg->reply(query_msg->mReq, query_msg->getPayloadBuffer(), query_msg->getPayloadSize());
         }
@@ -207,6 +207,10 @@ void CIntraHostProxy::broadcastOneExtService(CFdbSvcAddress &exported_addr, bool
     CFdbToken::tTokenList tokens;
     addr_list.dumpTokens(tokens);
     addr_list.token_list().clear_tokens();
+    // TODO if more than one addresses are exported by service, it is not possible
+    // to broadcast all of them to clients. Usually a client only connects to
+    // the service via single address (or two: one normal and one secure). Thereby
+    // we should only keep one in the address list.
     if (msg)
     {
         if (msg_code == NFdbBase::NTF_SERVICE_ONLINE)
@@ -280,7 +284,7 @@ void CIntraHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
         }
         case NFdbBase::NTF_EXPORT_SVC_ADDRESS_INTERNAL:
         {
-            NFdbBase::FdbMsgExportSvcAddress svc_address_tbl;
+            NFdbBase::FdbMsgExportableSvcAddress svc_address_tbl;
             CFdbParcelableParser parser(svc_address_tbl);
             if (!msg->deserialize(parser))
             {
@@ -541,20 +545,17 @@ void CIntraHostProxy::onHostOnlineNotify(CFdbMessage *msg)
                 }
                 if (proxy->connectToNameServer())
                 {
+                    LOG_I("CIntraHostProxy: name server %s is connected.\n", ns_url.c_str());
                     mNameProxyTbl[ns_ip] = proxy;
                     for (auto filter_it = registered_service_tbl.begin();
                                 filter_it != registered_service_tbl.end(); ++filter_it)
                     {
                         proxy->addServiceListener(filter_it->c_str());
-                        LOG_I("CIntraHostProxy: registry of %s is forwarded due to host %s online.\n",
-                              filter_it->c_str(), ns_ip.c_str());
                     }
                     for (auto filter_it = monitored_service_tbl.begin();
                                 filter_it != monitored_service_tbl.end(); ++filter_it)
                     {
                         proxy->addServiceMonitorListener(filter_it->c_str());
-                        LOG_I("CIntraHostProxy: registry of %s is forwarded due to host %s online.\n",
-                              filter_it->c_str(), ns_ip.c_str());
                     }
                 }
                 else
@@ -750,20 +751,20 @@ void CIntraHostProxy::getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl, CFdb
     }
 }
 
-void CIntraHostProxy::postSvcTable(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
+void CIntraHostProxy::postSvcTable(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl)
 {
     CFdbParcelableBuilder builder(svc_address_tbl);
     send(NFdbBase::REQ_POST_LOCAL_SVC_ADDRESS, builder);
 }
 
-void CIntraHostProxy::dumpExportedSvcInfo(NFdbBase::FdbMsgExportSvcAddress &svc_info_tbl)
+void CIntraHostProxy::dumpExportedSvcInfo(NFdbBase::FdbMsgExportableSvcAddress &svc_info_tbl)
 {
     CSvcAddrUtils::populateFromHostInfo(mSvcAddrTbl, svc_info_tbl);
 }
 
-void CIntraHostProxy::queryPublicService(CBaseJob::Ptr &msg_ref)
+void CIntraHostProxy::queryExportableService(CBaseJob::Ptr &msg_ref)
 {
-    invoke(new CQueryPublicServiceMsg(NFdbBase::REQ_HS_QUERY_PUBLIC_SERVICE, msg_ref), 0, 0,
+    invoke(new CQueryExportableServiceMsg(NFdbBase::REQ_HS_QUERY_EXPORTABLE_SERVICE, msg_ref), 0, 0,
                                       FDB_QUERY_MAX_TIMEOUT);
 }
 

@@ -30,7 +30,7 @@ namespace NFdbBase {
     class FdbMsgHostRegisterAck;
     class FdbMsgHostAddress;
     class FdbMsgHostAddressList;
-    class FdbMsgExportSvcAddress;
+    class FdbMsgExportableSvcAddress;
     class FdbMsgAddressList;
 }
 class CFdbMessage;
@@ -39,14 +39,18 @@ class CInterHostProxy;
 class CHostServer : public CBaseServer
 {
 public:
-    CHostServer();
+    CHostServer(const char *domain_name = 0);
     ~CHostServer();
     void broadcastToLocalHost(CFdbMessage *msg = 0);
     void broadcastToDownstreamHost(CFdbMessage *msg = 0);
-    void buildAddrTblForUpstreamHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
+    void buildAddrTblForUpstreamHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
     void updateUpstreamSvcTable(tSvcAddrDescTbl &svc_desc_tbl,
-                                NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
+                                NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
     void online(char **upstream_host_array, int32_t num_upstream_hosts);
+    const std::string &domainName()
+    {
+        return mDomainName;
+    }
 protected:
     void onSubscribe(CBaseJob::Ptr &msg_ref);
     void onInvoke(CBaseJob::Ptr &msg_ref);
@@ -82,6 +86,7 @@ private:
     tHostProxyTbl mHostProxyTbl;
     CFdbMessageHandle<CHostServer> mMsgHdl;
     CFdbSubscribeHandle<CHostServer> mSubscribeHdl;
+    std::string mDomainName;
 
     void onRegisterLocalHostReq(CBaseJob::Ptr &msg_ref);
     void onRegisterExternalDomainReq(CBaseJob::Ptr &msg_ref);
@@ -92,7 +97,7 @@ private:
     void onExternalHostReady(CBaseJob::Ptr &msg_ref);
     void onPostLocalSvcAddress(CBaseJob::Ptr &msg_ref);
     void onPostDomainSvcAddress(CBaseJob::Ptr &msg_ref);
-    void onQueryPublicService(CBaseJob::Ptr &msg_ref);
+    void onQueryExportableService(CBaseJob::Ptr &msg_ref);
 
     void onHostOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribeItem *sub_item);
     void onLocalSvcOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribeItem *sub_item);
@@ -119,15 +124,15 @@ private:
                     NFdbBase::FdbMsgHostAddress &host_addr);
     NFdbBase::FdbMsgHostAddress *populateHostAddressList(
                                     NFdbBase::FdbMsgHostAddressList &addr_list, CLocalHostInfo &info);
-    void updateLocalSvcTable(CLocalHostInfo &host_info, NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
-    void populateLocalHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
-    void populateUpstreamHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
-    void populateDownstreamHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
-    void buildAddrTblForLocalHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
-    void buildAddrTblForDownstreamHost(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
+    void updateLocalSvcTable(CLocalHostInfo &host_info, NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
+    void populateLocalHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
+    void populateUpstreamHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
+    void populateDownstreamHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
+    void buildAddrTblForLocalHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
+    void buildAddrTblForDownstreamHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
     void postToUpstreamHost();
     void updateDomainSvcTable(CExternalDomainInfo &domain_info,
-                              NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
+                              NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
     void broadcastOnLocalSvcTableChanged();
     void broadcastOnDomainSvcTableChanged();
     void broadcastOnUpstreamSvcTableChanged();

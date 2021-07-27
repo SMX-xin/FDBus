@@ -50,6 +50,7 @@ public:
 #define FDB_EP_ALLOW_TCP_NORMAL         (1 << 23)
 #define FDB_EP_ALLOW_TCP_SECURE         (1 << 24)
 #define FDB_EP_VALID_SVC_NAME           (1 << 25)
+#define FDB_EP_ALLOW_EXPORTABLE_INET    (1 << 26)
 
     CBaseEndpoint(const char *name = 0, CBaseWorker *worker = 0, CFdbBaseContext *context = 0,
                   EFdbEndpointRole role = FDB_OBJECT_ROLE_UNKNOWN);
@@ -248,6 +249,21 @@ public:
     bool TCPSecureEnabled() const
     {
         return !!(mFlag & FDB_EP_ALLOW_TCP_SECURE) && mSSLContext;
+    }
+    void enableExportableInet(bool enable)
+    {
+        if (enable)
+        {
+            mFlag |= FDB_EP_ALLOW_EXPORTABLE_INET;
+        }
+        else
+        {
+            mFlag &= ~FDB_EP_ALLOW_EXPORTABLE_INET;
+        }
+    }
+    bool exportableInetEnabled() const
+    {
+        return !!(mFlag & FDB_EP_ALLOW_EXPORTABLE_INET);
     }
 
     bool validSvcName() const

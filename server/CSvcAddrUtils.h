@@ -18,24 +18,31 @@
 #define __CSVCADDRESSUTILS_H__
 
 #include <map>
+#include <list>
 #include <common_base/CSocketImp.h>
 #include <common_base/CFdbToken.h>
 
 namespace NFdbBase {
-    class FdbMsgExportSvcAddress;
+    class FdbMsgExportableSvcAddress;
     class FdbMsgAddressList;
 }
 
-struct CFdbSvcAddress
+struct CFdbSocketAddrTbl
 {
-    CFdbSvcAddress()
+    CFdbSocketAddrTbl()
         : mUDPPort(FDB_INET_PORT_INVALID)
     {}
     CFdbSocketAddr mAddress;
+    int32_t mUDPPort;
+};
+
+typedef std::list<CFdbSocketAddrTbl> tSocketAddrTbl;
+struct CFdbSvcAddress
+{
+    tSocketAddrTbl mAddrTbl;
     std::string mSvcName;
     std::string mEndpointName;
     std::string mHostName;
-    int32_t mUDPPort;
     CFdbToken::tTokenList mTokens;
 };
 // mapping between service name and service address
@@ -46,9 +53,9 @@ class CSvcAddrUtils
 public:
     static void populateFromHostInfo(CFdbSvcAddress &exported_addr, NFdbBase::FdbMsgAddressList &export_addr_list,
                                      bool remove = false);
-    static void populateFromHostInfo(tSvcAddrDescTbl &svc_addr_tbl, NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
-    static void populateToHostInfo(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl, tSvcAddrDescTbl &svc_addr_tbl);
-    static void compareSvcTable(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl, tSvcAddrDescTbl &mSvcAddrTbl,
+    static void populateFromHostInfo(tSvcAddrDescTbl &svc_addr_tbl, NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
+    static void populateToHostInfo(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl, tSvcAddrDescTbl &svc_addr_tbl);
+    static void compareSvcTable(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl, tSvcAddrDescTbl &mSvcAddrTbl,
                                 tSvcAddrDescTbl &added_svc_tbl, tSvcAddrDescTbl &removed_svc_tbl);
     static void printExternalSvc(const CFdbSvcAddress &svc, const char *prefix);
     static void printExternalSvcTbl(const tSvcAddrDescTbl &svc_tbl, const char *prefix);

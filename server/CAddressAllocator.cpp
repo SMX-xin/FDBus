@@ -78,7 +78,7 @@ CTCPAddressAllocator::CTCPAddressAllocator()
     : mMinPort(CNsConfig::getTCPPortMin())
     , mMaxPort(CNsConfig::getTCPPortMax())
     , mPort(mMinPort)
-    , mIsPublic(false)
+    , mExportable(false)
 {
 }
 

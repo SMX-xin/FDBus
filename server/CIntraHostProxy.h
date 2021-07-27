@@ -30,7 +30,7 @@ class CFdbSession;
 namespace NFdbBase {
     class FdbMsgServiceTable;
     class FdbMsgHostAddressList;
-    class FdbMsgExportSvcAddress;
+    class FdbMsgExportableSvcAddress;
     class FdbMsgHostAddress;
 }
 
@@ -61,11 +61,11 @@ public:
     {
         return mSelfIp;
     }
-    void postSvcTable(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
+    void postSvcTable(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
     void broadcastExternalService(bool remove,FdbMsgCode_t msg_code,
                                   const char *svc_name = 0, CFdbMessage *msg = 0);
-    void dumpExportedSvcInfo(NFdbBase::FdbMsgExportSvcAddress &svc_info_tbl);
-    void queryPublicService(CBaseJob::Ptr &msg_ref);
+    void dumpExportedSvcInfo(NFdbBase::FdbMsgExportableSvcAddress &svc_info_tbl);
+    void queryExportableService(CBaseJob::Ptr &msg_ref);
 protected:
     void onReply(CBaseJob::Ptr &msg_ref);
     void onBroadcast(CBaseJob::Ptr &msg_ref);

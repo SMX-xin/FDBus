@@ -25,7 +25,7 @@
 
 static int32_t ls_verbose = 0;
 static int32_t ls_follow = 0;
-static int32_t ls_public_service = 0;
+static int32_t ls_exportable_service = 0;
 
 class CNameServerProxy : public CBaseClient
 {
@@ -106,24 +106,24 @@ protected:
                     }
                 }
 
-                printPublicSvcTable(svc_tbl.exported_service_tbl(), "");
+                printExportableSvcTable(svc_tbl.exported_service_tbl(), "");
             }
             break;
-            case NFdbBase::REQ_NS_QUERY_PUBLIC_SERVICE:
+            case NFdbBase::REQ_NS_QUERY_EXPORTABLE_SERVICE:
             {
-                NFdbBase::FdbMsgAllPublicService public_service;
-                CFdbParcelableParser parser(public_service);
+                NFdbBase::FdbMsgAllExportableService exp_service;
+                CFdbParcelableParser parser(exp_service);
                 if (!msg->deserialize(parser))
                 {
-                    LOG_E("CNameServerProxy: unable to decode NFdbBase::FdbMsgAllPublicService.\n");
+                    LOG_E("CNameServerProxy: unable to decode NFdbBase::FdbMsgAllExportableService.\n");
                     quit();
                 }
                 std::cout << "[domain(local) services]" << std::endl;
-                printPublicSvcTable(public_service.local_table(), "    ");
+                printExportableSvcTable(exp_service.local_table(), "    ");
                 std::cout << "[upstream services]" << std::endl;
-                printPublicSvcTable(public_service.upstream_table(), "    ");
+                printExportableSvcTable(exp_service.upstream_table(), "    ");
                 std::cout << "[downstream services]" << std::endl;
-                printPublicSvcTable(public_service.downstream_table(), "    ");
+                printExportableSvcTable(exp_service.downstream_table(), "    ");
             }
             break;
             default:
@@ -198,10 +198,10 @@ protected:
         {
             return;
         }
-        if (ls_public_service)
+        if (ls_exportable_service)
         {
             ls_follow = false;
-            invoke(NFdbBase::REQ_NS_QUERY_PUBLIC_SERVICE, (const void *)0, 0, 0, info.mQOS);
+            invoke(NFdbBase::REQ_NS_QUERY_EXPORTABLE_SERVICE, (const void *)0, 0, 0, info.mQOS);
         }
         else if (ls_follow)
         {
@@ -220,9 +220,9 @@ private:
     {
         exit(0);
     }
-    void printPublicSvcTable(NFdbBase::FdbMsgExportSvcAddress &public_service, const char *prefix)
+    void printExportableSvcTable(NFdbBase::FdbMsgExportableSvcAddress &exp_service, const char *prefix)
     {
-        auto &addr_list_tbl = public_service.svc_address_list();
+        auto &addr_list_tbl = exp_service.svc_address_list();
         std::string prev_host_name;
         for (auto svc_it = addr_list_tbl.vpool().begin(); svc_it != addr_list_tbl.vpool().end(); ++svc_it)
         {
@@ -261,7 +261,7 @@ int main(int argc, char **argv)
 	const struct fdb_option core_options[] = {
             { FDB_OPTION_BOOLEAN, "follow", 'f', &ls_follow },
             { FDB_OPTION_BOOLEAN, "verbose", 'v', &ls_verbose },
-            { FDB_OPTION_BOOLEAN, "public", 'p', &ls_public_service },
+            { FDB_OPTION_BOOLEAN, "exportable", 'e', &ls_exportable_service },
             { FDB_OPTION_BOOLEAN, "help", 'h', &help }
     };
 

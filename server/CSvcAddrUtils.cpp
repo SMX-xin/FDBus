@@ -30,14 +30,17 @@ void CSvcAddrUtils::populateFromHostInfo(CFdbSvcAddress &exported_addr,
 
     if (!remove)
     {
-        auto export_addr_item = export_addr_list.add_address_list();
-        export_addr_item->fromSocketAddress(exported_addr.mAddress);
-        export_addr_item->set_udp_port(exported_addr.mUDPPort);
+        for (auto it = exported_addr.mAddrTbl.begin(); it != exported_addr.mAddrTbl.end(); ++it)
+        {
+            auto export_addr_item = export_addr_list.add_address_list();
+            export_addr_item->fromSocketAddress(it->mAddress);
+            export_addr_item->set_udp_port(it->mUDPPort);
+        }
     }
 }
 
 void CSvcAddrUtils::populateFromHostInfo(tSvcAddrDescTbl &svc_addr_tbl,
-                                      NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl)
+                                      NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl)
 {
     for (auto svc_it = svc_addr_tbl.begin(); svc_it != svc_addr_tbl.end(); ++svc_it)
     {
@@ -45,7 +48,7 @@ void CSvcAddrUtils::populateFromHostInfo(tSvcAddrDescTbl &svc_addr_tbl,
     }
 }
 
-void CSvcAddrUtils::populateToHostInfo(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl,
+void CSvcAddrUtils::populateToHostInfo(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl,
                                      tSvcAddrDescTbl &svc_addr_tbl)
 {
     auto &addr_tbl = svc_address_tbl.svc_address_list();
@@ -59,21 +62,23 @@ void CSvcAddrUtils::populateToHostInfo(NFdbBase::FdbMsgExportSvcAddress &svc_add
 
 void CSvcAddrUtils::populateToHostInfo(NFdbBase::FdbMsgAddressList &addr_list, CFdbSvcAddress &exported_addr)
 {
+    exported_addr.mSvcName = addr_list.service_name();
+    exported_addr.mEndpointName = addr_list.endpoint_name();
+    exported_addr.mHostName = addr_list.host_name();
+    addr_list.dumpTokens(exported_addr.mTokens);
+
     for (auto addr_it = addr_list.address_list().vpool().begin();
          addr_it != addr_list.address_list().vpool().end(); ++addr_it)
     {
         auto &addr_item = *addr_it;
-        addr_item.toSocketAddress(exported_addr.mAddress);
-        exported_addr.mSvcName = addr_list.service_name();
-        exported_addr.mEndpointName = addr_list.endpoint_name();
-        exported_addr.mHostName = addr_list.host_name();
-        exported_addr.mUDPPort = addr_item.udp_port();
-        addr_list.dumpTokens(exported_addr.mTokens);
-        break; // Only one address is needed; skip others
+        exported_addr.mAddrTbl.resize(exported_addr.mAddrTbl.size() + 1);
+        auto &sock_addr = exported_addr.mAddrTbl.back();
+        addr_item.toSocketAddress(sock_addr.mAddress);
+        sock_addr.mUDPPort = addr_item.udp_port();
     }
 }
 
-void CSvcAddrUtils::compareSvcTable(NFdbBase::FdbMsgExportSvcAddress &new_address_tbl,
+void CSvcAddrUtils::compareSvcTable(NFdbBase::FdbMsgExportableSvcAddress &new_address_tbl,
                                     tSvcAddrDescTbl &current_svc_tbl,
                                     tSvcAddrDescTbl &added_svc_tbl,
                                     tSvcAddrDescTbl &removed_svc_tbl)
@@ -117,11 +122,15 @@ void CSvcAddrUtils::compareSvcTable(NFdbBase::FdbMsgExportSvcAddress &new_addres
 
 void CSvcAddrUtils::printExternalSvc(const CFdbSvcAddress &svc, const char *prefix)
 {
-    LOG_I("%ssvc: %s, endpoint: %s, host: %s, url: %s, udp_port: %d, token: %s\n", prefix,
-          svc.mSvcName.c_str(), svc.mEndpointName.c_str(), svc.mHostName.c_str(), svc.mAddress.mUrl.c_str(), svc.mUDPPort);
+    LOG_I("%ssvc: %s, endpoint: %s, host: %s, token:\n", prefix,
+          svc.mSvcName.c_str(), svc.mEndpointName.c_str(), svc.mHostName.c_str());
     for (auto it = svc.mTokens.begin(); it != svc.mTokens.end(); ++it)
     {
         LOG_I("%s    %s\n", prefix, it->c_str());
+    }
+    for (auto it = svc.mAddrTbl.begin(); it != svc.mAddrTbl.end(); ++it)
+    {
+        LOG_I("%s        url: %s, udp_port: %d\n", prefix, it->mAddress.mUrl.c_str(), it->mUDPPort);
     }
 }
 
@@ -142,9 +151,27 @@ void CSvcAddrUtils::clearDuplicateService(tSvcAddrDescTbl &original, const tSvcA
         ++orig_it;
         for (auto dup_it = duplicate.begin(); dup_it != duplicate.end(); ++dup_it)
         {
+            bool same_service = false;
             auto dup_svc = dup_it->second;
-            if ((orig_svc.mSvcName == dup_svc.mSvcName) &&
-                (orig_svc.mAddress.mUrl == dup_svc.mAddress.mUrl))
+            if (orig_svc.mSvcName == dup_svc.mSvcName)
+            {
+                for (auto orig_sock_it = orig_svc.mAddrTbl.begin(); orig_sock_it != orig_svc.mAddrTbl.end(); ++orig_sock_it)
+                {
+                    for (auto dup_sock_it = dup_svc.mAddrTbl.begin(); dup_sock_it != dup_svc.mAddrTbl.end(); ++dup_sock_it)
+                    {
+                        if (orig_sock_it->mAddress.mUrl == dup_sock_it->mAddress.mUrl)
+                        {   // if any address in list equal, the two services are regarded as the same
+                            same_service = true;
+                            break;
+                        }
+                    }
+                    if (same_service)
+                    {
+                        break;
+                    }
+                }
+            }
+            if (same_service)
             {
                 original.erase(the_it);
                 break;
