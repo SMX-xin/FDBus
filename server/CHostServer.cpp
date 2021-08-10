@@ -25,11 +25,16 @@
 #include "CFdbIfNameServer.h"
 #include "CInterHostProxy.h"
 
-CHostServer::CHostServer(const char *domain_name)
-    : CBaseServer(CNsConfig::getHostServerName())
+CHostServer::CHostServer(const char *domain_name, int32_t max_domain_exportable_level,
+                         int32_t min_upstream_exportable_level)
+    : CBaseServer(domain_name ? domain_name : "Unknown-Domain")
     , mHeartBeatTimer(this)
 {
-    enableExportableInet(true);
+    mMaxDomainExportableLevel = (max_domain_exportable_level < 0) ?
+                                FDB_EXPORTABLE_DOMAIN : max_domain_exportable_level;
+    mMinUpstreamExportableLevel = (min_upstream_exportable_level < 0) ?
+                                  FDB_EXPORTABLE_DOMAIN : min_upstream_exportable_level;
+    setExportableLevel(FDB_EXPORTABLE_SITE);
     mHostSecurity.importSecurity();
 
     mMsgHdl.registerCallback(NFdbBase::REQ_REGISTER_LOCAL_HOST, &CHostServer::onRegisterLocalHostReq);
@@ -47,7 +52,6 @@ CHostServer::CHostServer(const char *domain_name)
     mSubscribeHdl.registerCallback(NFdbBase::NTF_EXPORT_SVC_ADDRESS_INTERNAL, &CHostServer::onLocalSvcOnlineReg);
     mSubscribeHdl.registerCallback(NFdbBase::NTF_EXPORT_SVC_ADDRESS_EXTERNAL, &CHostServer::onExternalSvcOnlineReg);
     mHeartBeatTimer.attach(mContext, false);
-    mDomainName = domain_name ? domain_name : "Unknown-Domain";
 }
 
 CHostServer::~CHostServer()
@@ -56,7 +60,9 @@ CHostServer::~CHostServer()
 
 void CHostServer::online(char **upstream_host_array, int32_t num_upstream_hosts)
 {
-    bind();
+    std::string hs_url = FDB_URL_SVC;
+    hs_url += CNsConfig::getHostServerName();
+    bind(hs_url.c_str());
     for (int32_t i = 0; i < num_upstream_hosts; ++i)
     {
         const char *url = upstream_host_array[i];
@@ -159,6 +165,7 @@ void CHostServer::onRegisterLocalHostReq(CBaseJob::Ptr &msg_ref)
 
     NFdbBase::FdbMsgHostRegisterAck ack;
     populateTokens(info.mTokens, ack);
+    ack.set_domain_name(name());
     CFdbParcelableBuilder builder(ack);
     msg->reply(msg_ref, builder);
 
@@ -190,6 +197,7 @@ void CHostServer::onRegisterExternalDomainReq(CBaseJob::Ptr &msg_ref)
 
     NFdbBase::FdbMsgHostRegisterAck ack;
     populateTokens(info.mTokens, ack);
+    ack.set_domain_name(name());
     CFdbParcelableBuilder builder(ack);
     msg->reply(msg_ref, builder);
 
@@ -224,7 +232,6 @@ void CHostServer::onLocalHostReady(CBaseJob::Ptr &msg_ref)
             it->toSocketAddress(addr_desc);
         }
 
-        info.mSvcAddrTbl.clear();
         updateLocalSvcTable(info, host_addr.export_svc_address());
 
         broadcastSingleHost(msg->session(), true, info);
@@ -250,7 +257,6 @@ void CHostServer::onExternalHostReady(CBaseJob::Ptr &msg_ref)
         auto &info = it->second;
         info.mReady = true;
 
-        info.mSvcAddrTbl.clear();
         updateDomainSvcTable(info, domain_addr.export_svc_address());
     }
 }
@@ -279,34 +285,37 @@ void CHostServer::onExternalHostReady(CBaseJob::Ptr &msg_ref)
  */
 
 // table 1-local tbl
-void CHostServer::populateLocalHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl)
+void CHostServer::populateLocalHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl,
+                                    int32_t exportable_level)
 {
     for (auto host_it = mLocalHostTbl.begin(); host_it != mLocalHostTbl.end(); ++host_it)
     {
         if (host_it->second.mReady)
         {
-            CSvcAddrUtils::populateFromHostInfo(host_it->second.mSvcAddrTbl, svc_address_tbl);
+            CSvcAddrUtils::populateFromHostInfo(host_it->second.mSvcAddrTbl, svc_address_tbl, exportable_level);
         }
     }
 }
 
 // table 3-upstream tbl
-void CHostServer::populateUpstreamHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl)
+void CHostServer::populateUpstreamHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl,
+                                       int32_t exportable_level)
 {
     for (auto host_it = mHostProxyTbl.begin(); host_it != mHostProxyTbl.end(); ++host_it)
     {
-        CSvcAddrUtils::populateFromHostInfo(host_it->second->getSvcTable(), svc_address_tbl);
+        CSvcAddrUtils::populateFromHostInfo(host_it->second->getSvcTable(), svc_address_tbl, exportable_level);
     }
 }
 
 // table 2-downstream tbl
-void CHostServer::populateDownstreamHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl)
+void CHostServer::populateDownstreamHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl,
+                                         int32_t exportable_level)
 {
     for (auto host_it = mExternalDomainTbl.begin(); host_it != mExternalDomainTbl.end(); ++host_it)
     {
         if (host_it->second.mReady)
         {
-            CSvcAddrUtils::populateFromHostInfo(host_it->second.mSvcAddrTbl, svc_address_tbl);
+            CSvcAddrUtils::populateFromHostInfo(host_it->second.mSvcAddrTbl, svc_address_tbl, exportable_level);
         }
     }
 }
@@ -314,23 +323,23 @@ void CHostServer::populateDownstreamHost(NFdbBase::FdbMsgExportableSvcAddress &s
 // table 2 & 3
 void CHostServer::buildAddrTblForLocalHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl)
 {
-    populateUpstreamHost(svc_address_tbl);
-    populateDownstreamHost(svc_address_tbl);
+    populateUpstreamHost(svc_address_tbl, mMaxDomainExportableLevel);
+    populateDownstreamHost(svc_address_tbl, mMaxDomainExportableLevel);
 }
 
 // table 1 & 2
 void CHostServer::buildAddrTblForUpstreamHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl)
 {
-    populateDownstreamHost(svc_address_tbl);
-    populateLocalHost(svc_address_tbl);
+    populateDownstreamHost(svc_address_tbl, -mMinUpstreamExportableLevel);
+    populateLocalHost(svc_address_tbl, -mMinUpstreamExportableLevel);
 }
 
 // table 1 & 2 & 3
 void CHostServer::buildAddrTblForDownstreamHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl)
 {
-    populateUpstreamHost(svc_address_tbl);
-    populateDownstreamHost(svc_address_tbl);
-    populateLocalHost(svc_address_tbl);
+    populateUpstreamHost(svc_address_tbl, mMaxDomainExportableLevel);
+    populateDownstreamHost(svc_address_tbl, mMaxDomainExportableLevel);
+    populateLocalHost(svc_address_tbl, mMaxDomainExportableLevel);
 }
 
 void CHostServer::broadcastOnLocalSvcTableChanged()
@@ -344,6 +353,11 @@ void CHostServer::updateLocalSvcTable(CLocalHostInfo &host_info, NFdbBase::FdbMs
 {
     host_info.mSvcAddrTbl.clear();
     CSvcAddrUtils::populateToHostInfo(svc_address_tbl, host_info.mSvcAddrTbl);
+    // for local service, domain name is endpoint name of host server.
+    for (auto it = host_info.mSvcAddrTbl.begin(); it != host_info.mSvcAddrTbl.end(); ++it)
+    {
+        it->second.mHostName = name();
+    }
     broadcastOnLocalSvcTableChanged();
 }
 
@@ -443,9 +457,9 @@ void CHostServer::onPostDomainSvcAddress(CBaseJob::Ptr &msg_ref)
 void CHostServer::onQueryExportableService(CBaseJob::Ptr &msg_ref)
 {
     NFdbBase::FdbMsgAllExportableService exp_service;
-    populateLocalHost(exp_service.local_table());
-    populateUpstreamHost(exp_service.upstream_table());
-    populateDownstreamHost(exp_service.downstream_table());
+    populateLocalHost(exp_service.local_table(), FDB_EXPORTABLE_ANY);
+    populateUpstreamHost(exp_service.upstream_table(), FDB_EXPORTABLE_ANY);
+    populateDownstreamHost(exp_service.downstream_table(), FDB_EXPORTABLE_ANY);
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
     CFdbParcelableBuilder builder(exp_service);
     msg->reply(msg_ref, builder);
@@ -539,16 +553,22 @@ void CHostServer::broadcastSingleHost(FdbSessionId_t sid, bool online, CLocalHos
                 addToken(info, *that_info, *addr);
             }
             buildAddrTblForLocalHost(addr_list.export_svc_address());
-            CFdbParcelableBuilder builder(addr_list);
-            broadcast(session->sid(), FDB_OBJECT_MAIN, NFdbBase::NTF_HOST_ONLINE, builder);
+            if (!addr_list.address_list().empty())
+            {
+                CFdbParcelableBuilder builder(addr_list);
+                broadcast(session->sid(), FDB_OBJECT_MAIN, NFdbBase::NTF_HOST_ONLINE, builder);
+            }
         }
     }
     else
     {
         NFdbBase::FdbMsgHostAddressList addr_list;
         populateHostAddressList(addr_list, info);
-        CFdbParcelableBuilder builder(addr_list);
-        broadcast(NFdbBase::NTF_HOST_ONLINE, builder);
+        if (!addr_list.address_list().empty())
+        {
+            CFdbParcelableBuilder builder(addr_list);
+            broadcast(NFdbBase::NTF_HOST_ONLINE, builder);
+        }
     }
 }
 

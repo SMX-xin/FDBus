@@ -204,4 +204,10 @@ enum EFdbQOS
 
 typedef uint8_t fdb_bool_t;
 
+#define FDB_EXPORTABLE_NODE_INTERNAL    0 // visible inside node (not exportable)
+#define FDB_EXPORTABLE_DOMAIN           1 // visible inside the same domain
+#define FDB_EXPORTABLE_SITE             9 // visible insied a site
+#define FDB_EXPORTABLE_CUSTOM_BEGIN     10 // from here exportable level can be customized
+#define FDB_EXPORTABLE_ANY              INT32_MAX
+
 #endif

@@ -18,33 +18,121 @@
 #include "CFdbIfNameServer.h"
 #include <utils/Log.h>
 
-void CSvcAddrUtils::populateFromHostInfo(CFdbSvcAddress &exported_addr,
-                                       NFdbBase::FdbMsgAddressList &export_addr_list, bool remove)
+void CSvcAddrUtils::setServiceInfo(const CFdbSvcAddress &exported_addr,
+                                   NFdbBase::FdbMsgAddressList &export_addr_list)
 {
     export_addr_list.set_service_name(exported_addr.mSvcName);
     export_addr_list.set_endpoint_name(exported_addr.mEndpointName);
     export_addr_list.set_host_name(exported_addr.mHostName);
+    export_addr_list.set_domain_name(exported_addr.mDomainName);
     export_addr_list.set_pid(0);
     export_addr_list.set_is_local(false);
     export_addr_list.populateTokens(exported_addr.mTokens);
+}
+
+bool CSvcAddrUtils::getExportable(int32_t exportable, int32_t &level, bool &at_least)
+{
+    if (exportable < 0)
+    {
+        at_least = true;
+        level = -exportable;
+    }
+    else if (exportable == 0)
+    {
+        LOG_E("CSvcAddrUtils: exportable level 0 is not allowed!\n");
+        return false;
+    }
+    else
+    {
+        at_least = false;
+        level = exportable;
+    }
+    return true;
+}
+
+bool CSvcAddrUtils::checkExportable(int32_t current, int32_t desired, bool at_least)
+{
+    if (at_least)
+    {
+        if (current < desired)
+        {
+            return false;
+        }
+    }
+    else
+    {
+        if (current > desired)
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+void CSvcAddrUtils::setAddressItem(const CFdbSocketAddrTbl &exported_item,
+                                   NFdbBase::FdbMsgAddressItem *msg_item)
+{
+    msg_item->fromSocketAddress(exported_item.mAddress);
+    msg_item->set_udp_port(exported_item.mUDPPort);
+    msg_item->set_exportable_level(exported_item.mExportableLevel);
+}
+
+void CSvcAddrUtils::populateFromHostInfo(const CFdbSvcAddress &exported_addr,
+                                         NFdbBase::FdbMsgAddressList &export_addr_list,
+                                         int32_t exportable_level, bool remove)
+{
+    setServiceInfo(exported_addr, export_addr_list);
 
     if (!remove)
     {
+        bool at_least;
+        int32_t level;
+        if (!getExportable(exportable_level, level, at_least))
+        {
+            return;
+        }
         for (auto it = exported_addr.mAddrTbl.begin(); it != exported_addr.mAddrTbl.end(); ++it)
         {
-            auto export_addr_item = export_addr_list.add_address_list();
-            export_addr_item->fromSocketAddress(it->mAddress);
-            export_addr_item->set_udp_port(it->mUDPPort);
+            if (!checkExportable(it->mExportableLevel, level, at_least))
+            {
+                continue;
+            }
+  
+            setAddressItem(*it, export_addr_list.add_address_list());
         }
     }
 }
 
-void CSvcAddrUtils::populateFromHostInfo(tSvcAddrDescTbl &svc_addr_tbl,
-                                      NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl)
+void CSvcAddrUtils::populateFromHostInfo(const tSvcAddrDescTbl &svc_addr_tbl,
+                                         NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl,
+                                         int32_t exportable_level)
 {
     for (auto svc_it = svc_addr_tbl.begin(); svc_it != svc_addr_tbl.end(); ++svc_it)
     {
-        populateFromHostInfo(svc_it->second, *svc_address_tbl.add_svc_address_list());
+        auto &exported_addr = svc_it->second;
+        NFdbBase::FdbMsgAddressList *export_addr_list = 0;
+        bool at_least;
+        int32_t level;
+        if (!getExportable(exportable_level, level, at_least))
+        {
+            return;
+        }
+        for (auto it = exported_addr.mAddrTbl.begin(); it != exported_addr.mAddrTbl.end(); ++it)
+        {
+            if (!checkExportable(it->mExportableLevel, level, at_least))
+            {
+                continue;
+            }
+
+            if (!export_addr_list)
+            {
+                export_addr_list = svc_address_tbl.add_svc_address_list();
+                setServiceInfo(exported_addr, *export_addr_list);
+            }
+            
+            setAddressItem(*it, export_addr_list->add_address_list());
+        }
     }
 }
 
@@ -62,9 +150,14 @@ void CSvcAddrUtils::populateToHostInfo(NFdbBase::FdbMsgExportableSvcAddress &svc
 
 void CSvcAddrUtils::populateToHostInfo(NFdbBase::FdbMsgAddressList &addr_list, CFdbSvcAddress &exported_addr)
 {
+    if (addr_list.address_list().vpool().empty())
+    {
+        return;
+    }
     exported_addr.mSvcName = addr_list.service_name();
     exported_addr.mEndpointName = addr_list.endpoint_name();
     exported_addr.mHostName = addr_list.host_name();
+    exported_addr.mDomainName = addr_list.domain_name();
     addr_list.dumpTokens(exported_addr.mTokens);
 
     for (auto addr_it = addr_list.address_list().vpool().begin();
@@ -75,6 +168,7 @@ void CSvcAddrUtils::populateToHostInfo(NFdbBase::FdbMsgAddressList &addr_list, C
         auto &sock_addr = exported_addr.mAddrTbl.back();
         addr_item.toSocketAddress(sock_addr.mAddress);
         sock_addr.mUDPPort = addr_item.udp_port();
+        sock_addr.mExportableLevel = addr_item.exportable_level();
     }
 }
 
@@ -122,15 +216,16 @@ void CSvcAddrUtils::compareSvcTable(NFdbBase::FdbMsgExportableSvcAddress &new_ad
 
 void CSvcAddrUtils::printExternalSvc(const CFdbSvcAddress &svc, const char *prefix)
 {
-    LOG_I("%ssvc: %s, endpoint: %s, host: %s, token:\n", prefix,
-          svc.mSvcName.c_str(), svc.mEndpointName.c_str(), svc.mHostName.c_str());
+    LOG_I("%ssvc: %s, endpoint: %s, host: %s, domain: %s, token:\n", prefix,
+          svc.mSvcName.c_str(), svc.mEndpointName.c_str(), svc.mHostName.c_str(), svc.mDomainName.c_str());
     for (auto it = svc.mTokens.begin(); it != svc.mTokens.end(); ++it)
     {
         LOG_I("%s    %s\n", prefix, it->c_str());
     }
     for (auto it = svc.mAddrTbl.begin(); it != svc.mAddrTbl.end(); ++it)
     {
-        LOG_I("%s        url: %s, udp_port: %d\n", prefix, it->mAddress.mUrl.c_str(), it->mUDPPort);
+        LOG_I("%s        url: %s, udp_port: %d, exp level: %d\n",
+              prefix, it->mAddress.mUrl.c_str(), it->mUDPPort, it->mExportableLevel);
     }
 }
 

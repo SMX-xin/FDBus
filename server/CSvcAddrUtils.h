@@ -25,15 +25,18 @@
 namespace NFdbBase {
     class FdbMsgExportableSvcAddress;
     class FdbMsgAddressList;
+    class FdbMsgAddressItem;
 }
 
 struct CFdbSocketAddrTbl
 {
     CFdbSocketAddrTbl()
         : mUDPPort(FDB_INET_PORT_INVALID)
+        , mExportableLevel(FDB_EXPORTABLE_DOMAIN)
     {}
     CFdbSocketAddr mAddress;
     int32_t mUDPPort;
+    int32_t mExportableLevel;
 };
 
 typedef std::list<CFdbSocketAddrTbl> tSocketAddrTbl;
@@ -43,6 +46,7 @@ struct CFdbSvcAddress
     std::string mSvcName;
     std::string mEndpointName;
     std::string mHostName;
+    std::string mDomainName;
     CFdbToken::tTokenList mTokens;
 };
 // mapping between service name and service address
@@ -51,18 +55,30 @@ typedef std::map<std::string, CFdbSvcAddress> tSvcAddrDescTbl;
 class CSvcAddrUtils
 {
 public:
-    static void populateFromHostInfo(CFdbSvcAddress &exported_addr, NFdbBase::FdbMsgAddressList &export_addr_list,
-                                     bool remove = false);
-    static void populateFromHostInfo(tSvcAddrDescTbl &svc_addr_tbl, NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
-    static void populateToHostInfo(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl, tSvcAddrDescTbl &svc_addr_tbl);
-    static void compareSvcTable(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl, tSvcAddrDescTbl &mSvcAddrTbl,
-                                tSvcAddrDescTbl &added_svc_tbl, tSvcAddrDescTbl &removed_svc_tbl);
+    static void populateFromHostInfo(const CFdbSvcAddress &exported_addr,
+                                     NFdbBase::FdbMsgAddressList &export_addr_list,
+                                     int32_t exportable_level, bool remove = false);
+    static void populateFromHostInfo(const tSvcAddrDescTbl &svc_addr_tbl,
+                                     NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl,
+                                     int32_t exportable_level);
+    static void populateToHostInfo(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl,
+                                   tSvcAddrDescTbl &svc_addr_tbl);
+    static void compareSvcTable(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl,
+                                tSvcAddrDescTbl &mSvcAddrTbl,
+                                tSvcAddrDescTbl &added_svc_tbl,
+                                tSvcAddrDescTbl &removed_svc_tbl);
     static void printExternalSvc(const CFdbSvcAddress &svc, const char *prefix);
     static void printExternalSvcTbl(const tSvcAddrDescTbl &svc_tbl, const char *prefix);
     static void clearDuplicateService(tSvcAddrDescTbl &original, const tSvcAddrDescTbl &duplicate);
 
 private:
     static void populateToHostInfo(NFdbBase::FdbMsgAddressList &addr_list, CFdbSvcAddress &exported_addr);
+    static void setServiceInfo(const CFdbSvcAddress &exported_addr,
+                               NFdbBase::FdbMsgAddressList &export_addr_list);
+    static bool getExportable(int32_t exportable, int32_t &level, bool &at_least);
+    static bool checkExportable(int32_t current, int32_t desired, bool at_least);
+    static void setAddressItem(const CFdbSocketAddrTbl &exported_item,
+                               NFdbBase::FdbMsgAddressItem *msg_item);
 };
 
 #endif

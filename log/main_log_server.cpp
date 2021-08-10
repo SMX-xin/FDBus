@@ -40,7 +40,7 @@ public:
                        gFdbLogConfig.fdb_max_log_file_size * 1024,
                        gFdbLogConfig.fdb_log_compress)
     {
-        enableExportableInet(true);
+        setExportableLevel(FDB_EXPORTABLE_DOMAIN);
         mEnableGlogalLogger = checkLogEnabled(gFdbLogConfig.fdb_disable_global_logger, false);
         mEnableGlobalTrace = checkLogEnabled(gFdbLogConfig.fdb_disable_global_trace, false);
     }

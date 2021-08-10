@@ -25,8 +25,8 @@
 
 class CInterNameProxy;
 class CNameServer;
-class CQueryServiceMsg;
 class CFdbSession;
+
 namespace NFdbBase {
     class FdbMsgServiceTable;
     class FdbMsgHostAddressList;
@@ -37,7 +37,7 @@ namespace NFdbBase {
 class CIntraHostProxy : public CBaseHostProxy
 {
 public:
-    CIntraHostProxy(CNameServer *ns, const char *host_name = "");
+    CIntraHostProxy(CNameServer *ns);
     ~CIntraHostProxy();
 
     void forwardServiceListener(FdbMsgCode_t msg_code
@@ -48,15 +48,14 @@ public:
     {
         return mNameServer;
     }
-    std::string &hostName() /* local */
-    {
-        return mHostName;
-    }
     void deleteNameProxy(CInterNameProxy *proxy);
-    void queryServiceReq(CBaseJob::Ptr &msg_ref);
-    void finalizeServiceQuery(NFdbBase::FdbMsgServiceTable *svc_tbl, CQueryServiceMsg *query);
+    void prepareQueryService(tPendingServiceReqTbl *pending_tbl,
+                             NFdbBase::FdbMsgServiceTable *svc_tbl);
+    bool sendQueryServiceReq(CBaseJob::Ptr &msg_ref,
+                             tPendingServiceReqTbl *pending_tbl,
+                             NFdbBase::FdbMsgServiceTable *svc_tbl);
 
-    void getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl, CFdbSession *session);
+    void getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl);
     std::string &getSelfIp()
     {
         return mSelfIp;
@@ -65,7 +64,7 @@ public:
     void broadcastExternalService(bool remove,FdbMsgCode_t msg_code,
                                   const char *svc_name = 0, CFdbMessage *msg = 0);
     void dumpExportedSvcInfo(NFdbBase::FdbMsgExportableSvcAddress &svc_info_tbl);
-    void queryExportableService(CBaseJob::Ptr &msg_ref);
+    bool sendQueryExportableServiceReq(CFdbMessage *msg);
 protected:
     void onReply(CBaseJob::Ptr &msg_ref);
     void onBroadcast(CBaseJob::Ptr &msg_ref);
@@ -76,7 +75,6 @@ private:
     typedef std::map<std::string, CInterNameProxy *> tNameProxyTbl;
     tNameProxyTbl mNameProxyTbl;
     CNameServer *mNameServer;
-    std::string mHostName;
     std::string mSelfIp;
     tSvcAddrDescTbl mSvcAddrTbl;
 

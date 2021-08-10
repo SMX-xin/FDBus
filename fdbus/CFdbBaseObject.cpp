@@ -942,53 +942,42 @@ void CFdbBaseObject::addNotifyItem(CFdbMsgSubscribeList &msg_list
                                   , FdbMsgCode_t msg_code
                                   , const char *filter)
 {
-    auto item = msg_list.add_subscribe_tbl();
-    item->set_msg_code(msg_code);
-    if (filter)
-    {
-        item->set_filter(filter);
-    }
+    msg_list.addNotifyItem(msg_code, filter);
 }
 
 void CFdbBaseObject::addNotifyGroup(CFdbMsgSubscribeList &msg_list
                                     , FdbEventGroup_t event_group
                                     , const char *filter)
 {
-    addNotifyItem(msg_list, fdbMakeEventGroup(event_group), filter);
+    msg_list.addNotifyGroup(event_group, filter);
 }
 
 void CFdbBaseObject::addUpdateItem(CFdbMsgSubscribeList &msg_list
                                   , FdbMsgCode_t msg_code
                                   , const char *filter)
 {
-    auto item = msg_list.add_subscribe_tbl();
-    item->set_msg_code(msg_code);
-    if (filter)
-    {
-        item->set_filter(filter);
-    }
-    item->set_type(FDB_SUB_TYPE_ON_REQUEST);
+    msg_list.addUpdateItem(msg_code, filter);
 }
 
 void CFdbBaseObject::addUpdateGroup(CFdbMsgSubscribeList &msg_list
                                     , FdbEventGroup_t event_group
                                     , const char *filter)
 {
-    addUpdateItem(msg_list, fdbMakeEventGroup(event_group), filter);
+    msg_list.addUpdateItem(event_group, filter);
 }
 
 void CFdbBaseObject::addTriggerItem(CFdbMsgTriggerList &msg_list
                                      , FdbMsgCode_t msg_code
                                      , const char *filter)
 {
-    addNotifyItem(msg_list, msg_code, filter);
+    msg_list.addTriggerItem(msg_code, filter);
 }
 
  void CFdbBaseObject::addTriggerGroup(CFdbMsgTriggerList &msg_list
                                       , FdbEventGroup_t event_group
                                       , const char *filter)
 {
-    addNotifyGroup(msg_list, event_group, filter);
+    msg_list.addTriggerGroup(event_group, filter);
 }
 
 void CFdbBaseObject::subscribe(CFdbSession *session,

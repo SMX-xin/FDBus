@@ -103,6 +103,7 @@ void CInterHostProxy::onReply(CBaseJob::Ptr &msg_ref)
                 mHostServer->updateSecurityLevel();
                 LOG_I("CIntraHostProxy: tokens of name server is updated.\n");
             }
+            mDomainName = ack.domain_name();
 
             NFdbBase::FdbMsgDomainAddress domain_addr;
             domain_addr.set_domain_name(mHostServer->name());
@@ -122,6 +123,9 @@ void CInterHostProxy::onReply(CBaseJob::Ptr &msg_ref)
 void CInterHostProxy::postSvcTable(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl)
 {
     CFdbParcelableBuilder builder(svc_address_tbl);
-    send(NFdbBase::REQ_POST_DOMAIN_SVC_ADDRESS, builder);
+    if (connected())
+    {
+        send(NFdbBase::REQ_POST_DOMAIN_SVC_ADDRESS, builder);
+    }
 }
 

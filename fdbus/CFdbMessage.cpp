@@ -515,7 +515,7 @@ bool CFdbMessage::get(CBaseJob::Ptr &msg_ref, int32_t timeout)
     if (msg)
     {
         msg->mType = FDB_MT_GET_EVENT;
-        return msg->submit(msg_ref, 0, timeout);
+        return msg->submit(msg_ref, FDB_MSG_TX_SYNC, timeout);
     }
     return false;
 }

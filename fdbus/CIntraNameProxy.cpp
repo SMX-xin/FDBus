@@ -164,7 +164,7 @@ void CIntraNameProxy::registerService(const char *svc_name, CBaseEndpoint *endpo
     msg_svc_name.set_endpoint_name(endpoint->name());
     msg_svc_name.set_allow_tcp_normal(endpoint->enableTCP());
     msg_svc_name.set_allow_tcp_secure(endpoint->TCPSecureEnabled());
-    msg_svc_name.set_allow_exportable_address(endpoint->exportableInetEnabled());
+    msg_svc_name.set_exportable_level(endpoint->exportableLevel());
     CFdbParcelableBuilder builder(msg_svc_name);
     invoke(msg, builder);
 }

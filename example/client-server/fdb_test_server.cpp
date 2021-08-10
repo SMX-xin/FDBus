@@ -314,7 +314,7 @@ int main(int argc, char **argv)
         auto server = new CMediaServer(server_name.c_str(), worker_ptr);
         server->enableWatchdog(true);
         server->enableUDP(true);
-        server->enableExportableInet(true);
+        server->setExportableLevel(FDB_EXPORTABLE_SITE);
         server->bind(url.c_str());
     }
 

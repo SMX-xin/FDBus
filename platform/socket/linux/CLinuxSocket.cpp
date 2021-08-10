@@ -482,7 +482,7 @@ int CLinuxServerSocket::getFd()
     return -1;
 }
 
-bool getLinuxIpAddress(std::map<std::string, std::string> &addr_tbl)
+bool getIpAddressLinux(CFdbInterfaceTable &addr_tbl)
 {
     try
     {
@@ -493,6 +493,21 @@ bool getLinuxIpAddress(std::map<std::string, std::string> &addr_tbl)
         return false;
     }
     return true;
+}
+
+bool sameSubnetLinux(const char *ip1, const char *ip2, const char *mask)
+{
+    bool match = false;
+    try
+    {
+        match = sckt::sameSubnet(ip1, ip2, mask);
+    }
+    catch (...)
+    {
+        return false;
+    }
+
+    return match;
 }
 
 CUDPTransportSocket::CUDPTransportSocket(sckt::UDPSocket *imp)

@@ -27,6 +27,7 @@ THE SOFTWARE. */
 //          cross platfrom C++ Sockets wrapper
 //
 
+#include <common_base/CBaseSocketFactory.h>
 #include <iostream>
 #include "sckt.hpp"
 
@@ -44,6 +45,16 @@ THE SOFTWARE. */
 #include <windows.h>
 #include <stdio.h>
 #include <mstcpip.h>
+#include <iphlpapi.h>
+#include <stdlib.h>
+#include <ws2tcpip.h>
+#include <Ws2ipdef.h>
+
+#pragma comment(lib, "IPHLPAPI.lib")
+
+#define MALLOC(x) HeapAlloc(GetProcessHeap(), 0, (x))
+#define FREE(x) HeapFree(GetProcessHeap(), 0, (x))
+
 #define snprintf _snprintf
 
 #define M_INVALID_SOCKET INVALID_SOCKET
@@ -455,7 +466,8 @@ void TCPServerSocket::Open(const IPAddress& ip, bool disableNaggle){
         len = sizeof(sock_addr);
         if (getsockname(CastToSocket(socket), (struct sockaddr*)&sock_addr, &len) != -1)
         {
-            self_ip = inet_ntoa(sock_addr.sin_addr);
+            char str[INET_ADDRSTRLEN];
+            self_ip = inet_ntop(AF_INET, &sock_addr.sin_addr, str, sizeof(str));
             self_port = ntohs(sock_addr.sin_port);
         }
     }
@@ -564,13 +576,15 @@ void TCPSocket::Open(const IPAddress& ip, Options *options, bool disableNaggle){
         socklen_t len = sizeof(sock_addr);
         if (getpeername(CastToSocket(socket), (struct sockaddr*)&sock_addr, &len) != -1)
         {
-            peer_ip = inet_ntoa(sock_addr.sin_addr);
+            char str[INET_ADDRSTRLEN];
+            peer_ip = inet_ntop(AF_INET, &sock_addr.sin_addr, str, sizeof(str));
             peer_port = ntohs(sock_addr.sin_port);
         }
         len = sizeof(sock_addr);
         if (getsockname(CastToSocket(socket), (struct sockaddr*)&sock_addr, &len) != -1)
         {
-            self_ip = inet_ntoa(sock_addr.sin_addr);
+            char str[INET_ADDRSTRLEN];
+            self_ip = inet_ntop(AF_INET, &sock_addr.sin_addr, str, sizeof(str));
             self_port = ntohs(sock_addr.sin_port);
         }
     }
@@ -653,13 +667,15 @@ void TCPServerSocket::Accept(TCPSocket &sock, Options *options){
         socklen_t len = sizeof(sock_addr);
         if (getpeername(CastToSocket(sock.socket), (struct sockaddr*)&sock_addr, &len) != -1)
         {
-            sock.peer_ip = inet_ntoa(sock_addr.sin_addr);
+            char str[INET_ADDRSTRLEN];
+            sock.peer_ip = inet_ntop(AF_INET, &sock_addr.sin_addr, str, sizeof(str));
             sock.peer_port = ntohs(sock_addr.sin_port);
         }
         len = sizeof(sock_addr);
         if (getsockname(CastToSocket(sock.socket), (struct sockaddr*)&sock_addr, &len) != -1)
         {
-            sock.self_ip = inet_ntoa(sock_addr.sin_addr);
+            char str[INET_ADDRSTRLEN];
+            sock.self_ip = inet_ntop(AF_INET, &sock_addr.sin_addr, str, sizeof(str));
             sock.self_port = ntohs(sock_addr.sin_port);
         }
 
@@ -975,26 +991,45 @@ bool SocketSet::CheckSockets(uint timeoutMillis){
     return false;
 };
 
-void sckt::getIpAddress(std::map<std::string, std::string> &addr_tbl)
+void sckt::getIpAddress(CFdbInterfaceTable &addr_tbl)
 {
 #ifdef __WIN32__
-    char ac[80];
-    if (gethostname(ac, sizeof(ac)) == SOCKET_ERROR) {
-        throw sckt::Exc("Error when getting local host name.");
+    PIP_ADAPTER_INFO pAdapterInfo;
+    PIP_ADAPTER_INFO pAdapter = NULL;
+    DWORD dwRetVal = 0;
+
+    ULONG ulOutBufLen = sizeof (IP_ADAPTER_INFO);
+    pAdapterInfo = (IP_ADAPTER_INFO *) MALLOC(sizeof (IP_ADAPTER_INFO));
+    if (pAdapterInfo == NULL) {
+        printf("Error allocating memory needed to call GetAdaptersinfo\n");
+        return;
     }
 
-    struct hostent *phe = gethostbyname(ac);
-    if (phe == 0) {
-        throw sckt::Exc("Yow! Bad host lookup.");
+    if (GetAdaptersInfo(pAdapterInfo, &ulOutBufLen) == ERROR_BUFFER_OVERFLOW) {
+        FREE(pAdapterInfo);
+        pAdapterInfo = (IP_ADAPTER_INFO *) MALLOC(ulOutBufLen);
+        if (pAdapterInfo == NULL) {
+            printf("Error allocating memory needed to call GetAdaptersinfo\n");
+            return;
+        }
     }
 
-    for (int i = 0; phe->h_addr_list[i] != 0; ++i) {
-        struct in_addr addr;
-        char if_name[16];
-        snprintf(if_name, sizeof(if_name), "%d", i);
-        memcpy(&addr, phe->h_addr_list[i], sizeof(struct in_addr));
-        addr_tbl[if_name] = inet_ntoa(addr);
+    if ((dwRetVal = GetAdaptersInfo(pAdapterInfo, &ulOutBufLen)) == NO_ERROR) {
+        pAdapter = pAdapterInfo;
+        while (pAdapter) {
+            addr_tbl.mAddrTbl.resize(addr_tbl.mAddrTbl.size() + 1);
+            auto &if_desc = addr_tbl.mAddrTbl.back();
+            if_desc.mIfName = pAdapter->AdapterName;
+            if_desc.mIpAddr = pAdapter->IpAddressList.IpAddress.String;
+            if_desc.mMask = pAdapter->IpAddressList.IpMask.String;
+            pAdapter = pAdapter->Next;
+        }
+    } else {
+        printf("GetAdaptersInfo failed with error: %d\n", dwRetVal);
+
     }
+    if (pAdapterInfo)
+        FREE(pAdapterInfo);
 #else
     int sock_fd;
     struct ifreq buf[MAXINTERFACES];
@@ -1020,27 +1055,61 @@ void sckt::getIpAddress(std::map<std::string, std::string> &addr_tbl)
     {
         if(ioctl(sock_fd, SIOCGIFFLAGS, (char *)&buf[interface_num]) < 0)
         {
-            printf("Get the active flag word of the device");
             continue;
         }
-        if(buf[interface_num].ifr_flags & IFF_PROMISC)
-            printf("Interface is in promiscuous mode\n");
 
         if(!(buf[interface_num].ifr_flags & IFF_UP))
         {
-            // interface is not up.
             continue;
         }
+        addr_tbl.mAddrTbl.resize(addr_tbl.mAddrTbl.size() + 1);
+        auto &if_desc = addr_tbl.mAddrTbl.back();
+        if_desc.mIfName = buf[interface_num].ifr_name;
 
         if(ioctl(sock_fd, SIOCGIFADDR, (char *)&buf[interface_num]) < 0)
         {
             // fail to get address
             continue;
         }
-        addr = inet_ntoa(((struct sockaddr_in*)(&buf[interface_num].ifr_addr))->sin_addr);
-        addr_tbl[buf[interface_num].ifr_name] = addr;
+        char str[INET_ADDRSTRLEN];
+        addr = inet_ntop(AF_INET, &((struct sockaddr_in*)(&buf[interface_num].ifr_addr))->sin_addr,
+                         str, sizeof(str));
+        if (addr)
+        {
+            if_desc.mIpAddr = addr;
+        }
+
+        if(ioctl(sock_fd, SIOCGIFNETMASK, (char *)&buf[interface_num]) < 0)
+        {
+            // fail to get address
+            continue;
+        }
+        char str[INET_ADDRSTRLEN];
+        addr = inet_ntop(AF_INET, &((struct sockaddr_in*)(&buf[interface_num].ifr_netmask))->sin_addr,
+                         str, sizeof(str));
+        if (addr)
+        {
+            if_desc.mMask = addr;
+        }
     }
 
     close(sock_fd);
 #endif
+}
+
+bool sckt::sameSubnet(const char *ip1, const char *ip2, const char *mask)
+{
+    struct in_addr in_mask;
+    struct in_addr in_ip1;
+    struct in_addr in_ip2;
+
+    if ((inet_pton(AF_INET, ip1, &in_ip1) == 1) &&
+        (inet_pton(AF_INET, ip2, &in_ip2) == 1) &&
+        (inet_pton(AF_INET, mask, &in_mask) == 1))
+    {
+        auto subnet1 = in_ip1.s_addr & in_mask.s_addr;
+        auto subnet2 = in_ip2.s_addr & in_mask.s_addr;
+        return subnet1 == subnet2;
+    }
+    return false;
 }

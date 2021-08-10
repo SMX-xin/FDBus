@@ -674,9 +674,10 @@ bool CFdbSession::bound(const CFdbSocketAddr &addr)
                 already_connected = true;
             }
         }
-        else
+        else if ((session_addr.mAddr == addr.mAddr) &&
+            (session_addr.mSecure == addr.mSecure))
         {
-            if ((session_addr.mAddr == addr.mAddr) &&
+            if ((session_addr.mPort <= FDB_INET_PORT_AUTO) ||
                 (session_addr.mPort == addr.mPort))
             {
                 already_connected = true;

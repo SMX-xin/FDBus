@@ -24,9 +24,13 @@ int main(int argc, char **argv)
     int32_t help = 0;
     char *upstream_hosts = 0;
     char *domain_name = 0;
+    int32_t domain_exportable_level = -1;
+    int32_t upstream_exportable_level = -1;
 	const struct fdb_option core_options[] = {
         { FDB_OPTION_STRING, "upstream", 'u', &upstream_hosts },
         { FDB_OPTION_STRING, "domain_name", 'n', &domain_name },
+        { FDB_OPTION_INTEGER, "domain_level", 'o', &domain_exportable_level },
+        { FDB_OPTION_INTEGER, "upstream_level", 'p', &upstream_exportable_level },
         { FDB_OPTION_BOOLEAN, "help", 'h', &help }
     };
 
@@ -43,6 +47,8 @@ int main(int argc, char **argv)
         std::cout << "Note that only one instance is needed to run for a multi-domain system." << std::endl;
         std::cout << "    -u: specify urls of upstream hosts separated by ','" << std::endl;
         std::cout << "    -n: specify domain name" << std::endl;
+        std::cout << "    -o domain_level: specify the maximum level that should be exported within the domain" << std::endl;
+        std::cout << "    -p upstream_level: specify the minimum level that should be exported to upstream host server" << std::endl;
         return 0;
     }
 
@@ -50,7 +56,7 @@ int main(int argc, char **argv)
     char **upstream_host_array = upstream_hosts ? strsplit(upstream_hosts, ",", &num_upstream_hosts) : 0;
     FDB_CONTEXT->enableLogger(false);
     FDB_CONTEXT->init();
-    CHostServer *hs = new CHostServer(domain_name);
+    CHostServer *hs = new CHostServer(domain_name, domain_exportable_level, upstream_exportable_level);
     if (!hs)
     {
         return 0;

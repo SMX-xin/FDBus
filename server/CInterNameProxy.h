@@ -19,6 +19,7 @@
 
 #include <string>
 #include <set>
+#include <list>
 #include <utils/CBaseNameProxy.h>
 #include "CFdbIfNameServer.h"
 
@@ -26,16 +27,14 @@ class CIntraHostProxy;
 class CQueryServiceMsg : public CFdbMessage
 {
 public:
-    typedef std::list<std::string> tPendingReqTbl;
-    
-    CQueryServiceMsg(tPendingReqTbl *pending_tbl,
+    CQueryServiceMsg(tPendingServiceReqTbl *pending_tbl,
                      NFdbBase::FdbMsgServiceTable *svc_tbl,
                      CBaseJob::Ptr &req,
                      const std::string &host_ip,
                      CIntraHostProxy *host_proxy);
     ~CQueryServiceMsg();
     
-    tPendingReqTbl *mPendingReqTbl;
+    tPendingServiceReqTbl *mPendingReqTbl;
     NFdbBase::FdbMsgServiceTable *mSvcTbl;
     CBaseJob::Ptr mReq;
     std::string mHostIp;
@@ -63,7 +62,7 @@ public:
         return mIpAddress;
     }
     bool connectToNameServer();
-    void queryServiceTbl(CQueryServiceMsg *msg);
+    bool queryServiceTbl(CFdbMessage *msg);
 
     const std::string &getNsUrl() const
     {

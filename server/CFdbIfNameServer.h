@@ -17,10 +17,14 @@
 #ifndef __CFDINTERFACENAMESERVER_H__
 #define __CFDINTERFACENAMESERVER_H__
 
+#include <string>
+#include <list>
 #include <common_base/CFdbSimpleSerializer.h>
 #include <utils/CFdbIfMsgTokens.h>
 #include <common_base/CBaseSysDep.h>
 #include <common_base/CFdbToken.h>
+
+typedef std::list<std::string> tPendingServiceReqTbl;
 
 namespace NFdbBase {
 enum FdbNsMsgCode
@@ -152,6 +156,14 @@ public:
         sckt_addr.mUrl = mTCPIPCUrl;
         sckt_addr.mSecure = mIsSecure;
     }
+    int32_t exportable_level()
+    {
+        return mExportableLevel;
+    }
+    void set_exportable_level(int32_t level)
+    {
+        mExportableLevel = level;
+    }
     void serialize(CFdbSimpleSerializer &serializer) const
     {
         serializer << mTCPIPCAddress
@@ -159,6 +171,7 @@ public:
                    << (uint8_t)mType
                    << mTCPIPCUrl
                    << mIsSecure
+                   << mExportableLevel
                    << mOptions;
         if (mOptions & mMaskHasUDPPort)
         {
@@ -173,6 +186,7 @@ public:
                      >> type
                      >> mTCPIPCUrl
                      >> mIsSecure
+                     >> mExportableLevel
                      >> mOptions;
         mType = (EFdbSocketType)type;
         if (mOptions & mMaskHasUDPPort)
@@ -184,10 +198,10 @@ private:
     std::string mTCPIPCAddress;
     int32_t mTCPPort;
     EFdbSocketType mType;
-
     std::string mTCPIPCUrl;
     int32_t mUDPPort;
     bool mIsSecure;
+    int32_t mExportableLevel;
     uint8_t mOptions;
         static const uint8_t mMaskHasUDPPort = 1 << 0;
 };
@@ -329,7 +343,7 @@ public:
         {
             deserializer >> mTokenList;
         }
-		mPid = (CBASE_tProcId)pid;
+        mPid = (CBASE_tProcId)pid;
     }
 private:
     std::string mServiceName;
@@ -337,7 +351,7 @@ private:
     std::string mEndpointName;
     std::string mDomainName;
     bool mIsLocal;
-	CBASE_tProcId mPid;
+    CBASE_tProcId mPid;
     CFdbParcelableArray<FdbMsgAddressItem> mAddressList;
     FdbMsgTokens mTokenList;
     uint8_t mOptions;
@@ -427,12 +441,12 @@ class FdbMsgServerName : public IFdbParcelable
 public:
     FdbMsgServerName()
         : mFlag(0)
+        , mExportableLevel(FDB_EXPORTABLE_NODE_INTERNAL)
     {
     }
 #define FDB_NS_LOCAL_ONLY               (1 << 0)
 #define FDB_NS_ALLOW_TCP_NORMAL         (1 << 1)
 #define FDB_NS_ALLOW_TCP_SECURE         (1 << 2)
-#define FDB_NS_ALLOW_EXPORTABLE_ADDR    (1 << 3)
     std::string &name()
     {
         return mName;
@@ -505,20 +519,13 @@ public:
             mFlag &= ~FDB_NS_ALLOW_TCP_SECURE;
         }
     }
-    bool allow_exportable_address() const
+    int32_t exportable_level() const
     {
-        return !!(mFlag & FDB_NS_ALLOW_EXPORTABLE_ADDR);
+        return mExportableLevel;
     }
-    void set_allow_exportable_address(bool enable)
+    void set_exportable_level(int32_t level)
     {
-        if (enable)
-        {
-            mFlag |= FDB_NS_ALLOW_EXPORTABLE_ADDR;
-        }
-        else
-        {
-            mFlag &= ~FDB_NS_ALLOW_EXPORTABLE_ADDR;
-        }
+        mExportableLevel = level;
     }
 
     uint8_t flag() const
@@ -530,18 +537,21 @@ public:
     {
         serializer << mName
                    << mFlag
-                   << mEndpointName;
+                   << mEndpointName
+                   << mExportableLevel;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
         deserializer >> mName
                      >> mFlag
-                     >> mEndpointName;
+                     >> mEndpointName
+                     >> mExportableLevel;
     }
 private:
     std::string mName;
     std::string mEndpointName;
     uint8_t mFlag;
+    int32_t mExportableLevel;
 };
 
 class FdbMsgExportableSvcAddress : public IFdbParcelable
@@ -845,6 +855,21 @@ public:
     FdbMsgHostRegisterAck()
         : mOptions(0)
     {}
+    std::string &domain_name()
+    {
+        return mDomainName;
+    }
+    void set_domain_name(const char *dn)
+    {
+        if (dn)
+        {
+            mDomainName = dn;
+        }
+    }
+    void set_domain_name(const std::string &dn)
+    {
+        mDomainName = dn;
+    }
     NFdbBase::FdbMsgTokens &token_list()
     {
         mOptions |= mMaskTokenList;
@@ -872,6 +897,7 @@ public:
         }
     }
 private:
+    std::string mDomainName;
     FdbMsgTokens mTokenList;
     uint8_t mOptions;
         static const uint8_t mMaskTokenList = 1 << 0;
@@ -1167,7 +1193,7 @@ public:
         int8_t dog_status;
         uint8_t qos;
         int32_t sid;
-		uint32_t pid;
+        uint32_t pid;
         deserializer >> mPeerName
                      >> mPeerAddress
                      >> mSecurityLevel
@@ -1183,7 +1209,7 @@ public:
         mDogStatus = (FdbMsgDogStatus)dog_status;
         mQOS = (EFdbQOS)qos;
         mSid = (FdbSessionId_t)sid;
-		mPid = (CBASE_tProcId)pid;
+        mPid = (CBASE_tProcId)pid;
     }
 private:
     std::string mPeerName;

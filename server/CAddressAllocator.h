@@ -33,9 +33,9 @@ public:
     virtual void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure) = 0;
     virtual void reset() = 0;
     virtual ~IAddressAllocator() {}
-    virtual bool exportable() const
+    virtual int32_t exportableLevel() const
     {
-        return false;
+        return FDB_EXPORTABLE_NODE_INTERNAL;
     }
     static FdbServerType getSvcType(const char *svc_name);
 };
@@ -57,14 +57,29 @@ public:
     CTCPAddressAllocator();
     void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure);
     void reset();
-    void setInterfaceIp(const char *ip_addr);
-    void setExportable(bool pub)
+    const std::string interfaceIp() const
     {
-        mExportable = pub;
+        return mInterfaceIp;
     }
-    bool exportable() const
+    void setInterfaceIp(const char *ip_addr)
     {
-        return mExportable;
+        mInterfaceIp = ip_addr;
+    }
+    void setExportableLevel(int32_t level)
+    {
+        mExportableLevel = level;
+    }
+    int32_t exportableLevel() const
+    {
+        return mExportableLevel;
+    }
+    void setMask(const char *mask)
+    {
+        mMask = mask;
+    }
+    const std::string &mask() const
+    {
+        return mMask;
     }
 
 private:
@@ -72,6 +87,8 @@ private:
     int32_t mMaxPort;
     int32_t mPort;
     std::string mInterfaceIp;
+    std::string mMask;
+    int32_t mExportableLevel;
     bool mExportable;
 };
 

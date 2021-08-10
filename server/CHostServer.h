@@ -39,7 +39,9 @@ class CInterHostProxy;
 class CHostServer : public CBaseServer
 {
 public:
-    CHostServer(const char *domain_name = 0);
+    CHostServer(const char *domain_name = 0,
+                int32_t max_domain_exportable_level = FDB_EXPORTABLE_DOMAIN,
+                int32_t min_upstream_exportable_level = FDB_EXPORTABLE_DOMAIN);
     ~CHostServer();
     void broadcastToLocalHost(CFdbMessage *msg = 0);
     void broadcastToDownstreamHost(CFdbMessage *msg = 0);
@@ -47,10 +49,6 @@ public:
     void updateUpstreamSvcTable(tSvcAddrDescTbl &svc_desc_tbl,
                                 NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
     void online(char **upstream_host_array, int32_t num_upstream_hosts);
-    const std::string &domainName()
-    {
-        return mDomainName;
-    }
 protected:
     void onSubscribe(CBaseJob::Ptr &msg_ref);
     void onInvoke(CBaseJob::Ptr &msg_ref);
@@ -86,7 +84,10 @@ private:
     tHostProxyTbl mHostProxyTbl;
     CFdbMessageHandle<CHostServer> mMsgHdl;
     CFdbSubscribeHandle<CHostServer> mSubscribeHdl;
-    std::string mDomainName;
+    // The maximum level to be exported inside the domain
+    int32_t mMaxDomainExportableLevel;
+    // The minimum level to be exported outside the domain (to upstream host server)
+    int32_t mMinUpstreamExportableLevel;
 
     void onRegisterLocalHostReq(CBaseJob::Ptr &msg_ref);
     void onRegisterExternalDomainReq(CBaseJob::Ptr &msg_ref);
@@ -125,9 +126,9 @@ private:
     NFdbBase::FdbMsgHostAddress *populateHostAddressList(
                                     NFdbBase::FdbMsgHostAddressList &addr_list, CLocalHostInfo &info);
     void updateLocalSvcTable(CLocalHostInfo &host_info, NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
-    void populateLocalHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
-    void populateUpstreamHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
-    void populateDownstreamHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
+    void populateLocalHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl, int32_t exportable_level);
+    void populateUpstreamHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl, int32_t exportable_level);
+    void populateDownstreamHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl, int32_t exportable_level);
     void buildAddrTblForLocalHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
     void buildAddrTblForDownstreamHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
     void postToUpstreamHost();

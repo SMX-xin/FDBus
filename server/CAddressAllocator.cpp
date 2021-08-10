@@ -78,7 +78,7 @@ CTCPAddressAllocator::CTCPAddressAllocator()
     : mMinPort(CNsConfig::getTCPPortMin())
     , mMaxPort(CNsConfig::getTCPPortMax())
     , mPort(mMinPort)
-    , mExportable(false)
+    , mExportableLevel(FDB_EXPORTABLE_DOMAIN)
 {
 }
 
@@ -121,13 +121,6 @@ void CTCPAddressAllocator::reset()
     mPort = mMinPort;
 }
 
-void CTCPAddressAllocator::setInterfaceIp(const char *ip_addr)
-{
-    if (mInterfaceIp.empty())
-    {
-        mInterfaceIp = ip_addr;
-    }
-}
 CUDPPortAllocator::CUDPPortAllocator()
     : mMinPort(CNsConfig::getTCPPortMin())
     , mMaxPort(CNsConfig::getTCPPortMax())

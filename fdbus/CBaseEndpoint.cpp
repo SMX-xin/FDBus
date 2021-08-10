@@ -55,6 +55,7 @@ CBaseEndpoint::CBaseEndpoint(const char *name, CBaseWorker *worker, CFdbBaseCont
     , mKeepAliveInterval(0)
     , mKeepAliveRetries(0)
     , mSSLContext(0)
+    , mExportableLevel(FDB_EXPORTABLE_NODE_INTERNAL)
 {
     autoRemove(false);
     mContext = context ? context : FDB_CONTEXT;

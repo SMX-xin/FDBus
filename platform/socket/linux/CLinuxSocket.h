@@ -20,7 +20,9 @@
 #include <common_base/CSocketImp.h>
 #include <platform/socket/sckt-0.5/sckt.hpp>
 
-bool getLinuxIpAddress(std::map<std::string, std::string> &addr_tbl);
+struct CFdbInterfaceTable;
+bool getIpAddressLinux(CFdbInterfaceTable &addr_tbl);
+bool sameSubnetLinux(const char *ip1, const char *ip2, const char *mask);
 
 class CTCPTransportSocket : public CSocketImp
 {
