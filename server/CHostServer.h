@@ -104,7 +104,7 @@ private:
     void onLocalSvcOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribeItem *sub_item);
     void onExternalSvcOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribeItem *sub_item);
 
-    void broadcastSingleHost(FdbSessionId_t sid, bool online, CLocalHostInfo &info);
+    void broadcastSingleHost(bool online, CLocalHostInfo &info);
 
     class CHeartBeatTimer : public CMethodLoopTimer<CHostServer>
     {
@@ -123,7 +123,7 @@ private:
                         NFdbBase::FdbMsgHostRegisterAck &list);
     void addToken(const CLocalHostInfo &this_host, const CLocalHostInfo &that_host,
                     NFdbBase::FdbMsgHostAddress &host_addr);
-    NFdbBase::FdbMsgHostAddress *populateHostAddressList(
+    NFdbBase::FdbMsgHostAddress *populateHostAddressList(CFdbSession *session,
                                     NFdbBase::FdbMsgHostAddressList &addr_list, CLocalHostInfo &info);
     void updateLocalSvcTable(CLocalHostInfo &host_info, NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
     void populateLocalHost(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl, int32_t exportable_level);

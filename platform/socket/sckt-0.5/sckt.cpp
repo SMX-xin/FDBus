@@ -1035,7 +1035,7 @@ void sckt::getIpAddress(CFdbInterfaceTable &addr_tbl)
     struct ifreq buf[MAXINTERFACES];
     struct ifconf ifc;
     int interface_num;
-    char *addr;//[ADDR_LEN];
+    const char *addr;//[ADDR_LEN];
 
     if((sock_fd = socket(AF_INET, SOCK_DGRAM, 0)) < 0)
     {
@@ -1076,7 +1076,7 @@ void sckt::getIpAddress(CFdbInterfaceTable &addr_tbl)
                          str, sizeof(str));
         if (addr)
         {
-            if_desc.mIpAddr = addr;
+            if_desc.mIpAddr = const_cast<char *>(addr);
         }
 
         if(ioctl(sock_fd, SIOCGIFNETMASK, (char *)&buf[interface_num]) < 0)
@@ -1084,12 +1084,11 @@ void sckt::getIpAddress(CFdbInterfaceTable &addr_tbl)
             // fail to get address
             continue;
         }
-        char str[INET_ADDRSTRLEN];
         addr = inet_ntop(AF_INET, &((struct sockaddr_in*)(&buf[interface_num].ifr_netmask))->sin_addr,
                          str, sizeof(str));
         if (addr)
         {
-            if_desc.mMask = addr;
+            if_desc.mMask = const_cast<char *>(addr);
         }
     }
 

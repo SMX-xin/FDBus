@@ -105,7 +105,7 @@ void CHostServer::onOffline(const CFdbOnlineInfo &info)
         LOG_I("CHostServer: host is dropped: name: %s, ip: %s, ns: %s\n", host.mHostName.c_str(),
                                                                           host.mIpAddress.c_str(),
                                                                           host.mNsUrl.c_str());
-        broadcastSingleHost(info.mSid, false, host);
+        broadcastSingleHost(false, host);
         mLocalHostTbl.erase(it);
         broadcastOnLocalSvcTableChanged();
     }
@@ -234,7 +234,7 @@ void CHostServer::onLocalHostReady(CBaseJob::Ptr &msg_ref)
 
         updateLocalSvcTable(info, host_addr.export_svc_address());
 
-        broadcastSingleHost(msg->session(), true, info);
+        broadcastSingleHost(true, info);
     }
 }
 
@@ -511,12 +511,23 @@ void CHostServer::addToken(const CLocalHostInfo &this_host,
     }
 }
 
-NFdbBase::FdbMsgHostAddress *CHostServer::populateHostAddressList(
+NFdbBase::FdbMsgHostAddress *CHostServer::populateHostAddressList(CFdbSession *session,
                                     NFdbBase::FdbMsgHostAddressList &addr_list, CLocalHostInfo &info)
 {
     auto addr = addr_list.add_address_list();
     addr->set_host_name(info.mHostName);
+    // TODO: session->hostIp(interface_ip) can also be used!!!
     addr->set_ip_address(info.mIpAddress);
+    if (info.mIpAddress.empty() || (info.mIpAddress == FDB_IP_ALL_INTERFACE))
+    {
+        if (session)
+        {
+            std::string interface_ip;
+            session->hostIp(interface_ip);
+            addr->set_ip_address(interface_ip);
+        }
+    }
+
     for (auto it = info.mAddressTbl.begin(); it != info.mAddressTbl.end(); ++it)
     {
         auto host_addr = addr->add_address_list();
@@ -526,7 +537,7 @@ NFdbBase::FdbMsgHostAddress *CHostServer::populateHostAddressList(
     return addr;
 }
 
-void CHostServer::broadcastSingleHost(FdbSessionId_t sid, bool online, CLocalHostInfo &info)
+void CHostServer::broadcastSingleHost(bool online, CLocalHostInfo &info)
 {
     if (online)
     {
@@ -547,7 +558,7 @@ void CHostServer::broadcastSingleHost(FdbSessionId_t sid, bool online, CLocalHos
             }
 
             NFdbBase::FdbMsgHostAddressList addr_list;
-            auto addr = populateHostAddressList(addr_list, info);
+            auto addr = populateHostAddressList(session, addr_list, info);
             if (that_info)
             {
                 addToken(info, *that_info, *addr);
@@ -563,7 +574,7 @@ void CHostServer::broadcastSingleHost(FdbSessionId_t sid, bool online, CLocalHos
     else
     {
         NFdbBase::FdbMsgHostAddressList addr_list;
-        populateHostAddressList(addr_list, info);
+        populateHostAddressList(0, addr_list, info);
         if (!addr_list.address_list().empty())
         {
             CFdbParcelableBuilder builder(addr_list);
@@ -591,7 +602,7 @@ void CHostServer::onUnregisterLocalHostReq(CBaseJob::Ptr &msg_ref)
             CLocalHostInfo &info = it->second;
             LOG_I("CHostServer: host is unregistered: name: %s, ip: %s, ns: %s\n",
                     info.mHostName.c_str(), info.mIpAddress.c_str(), info.mNsUrl.c_str());
-            broadcastSingleHost(msg->session(), false, info);
+            broadcastSingleHost(false, info);
             mLocalHostTbl.erase(it);
             return;
         }
@@ -644,7 +655,7 @@ void CHostServer::onHostOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribe
         {
             continue;
         }
-        auto addr = populateHostAddressList(addr_list, this_info);
+        auto addr = populateHostAddressList(session, addr_list, this_info);
         if (that_info)
         {
             addToken(this_info, *that_info, *addr);
