@@ -226,7 +226,14 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
         return 0;
     }
 
-    auto session = connected(addr);
+    // Address connection policy:
+    // for the same address, only one secure and one inscure connect;
+    // for different addresses, only one for secure and another for insecure
+    auto session = connectedSession(addr);
+    if (!session)
+    {
+        session = connectedSession(addr.mSecure ? FDB_SEC_SECURE : FDB_SEC_INSECURE);
+    }
     if (session)
     {
         if ((skt_type != FDB_SOCKET_IPC) && (udp_port >= FDB_INET_PORT_AUTO))

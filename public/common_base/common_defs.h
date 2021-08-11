@@ -210,4 +210,12 @@ typedef uint8_t fdb_bool_t;
 #define FDB_EXPORTABLE_CUSTOM_BEGIN     10 // from here exportable level can be customized
 #define FDB_EXPORTABLE_ANY              INT32_MAX
 
+enum EFdbSecureType
+{
+    FDB_SEC_INSECURE,
+    FDB_SEC_SECURE,
+    FDB_SEC_TRY_SECURE,
+    FDB_SEC_NO_CHECK
+};
+
 #endif

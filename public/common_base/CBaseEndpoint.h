@@ -64,9 +64,17 @@ public:
      * Kick out a session (usually called by server to kick out a client)
      */
     void kickOut(FdbSessionId_t sid);
-    uint32_t getSessionCount()
+    uint32_t getSessionCount() const
     {
         return mSecureSessionCnt + mInsecureSessionCnt;
+    }
+    uint32_t getNormalSessionCount() const
+    {
+        return mInsecureSessionCnt;
+    }
+    uint32_t getSecureSessionCount() const
+    {
+        return mSecureSessionCnt;
     }
 
     bool connected(EFdbSecureType sec_type = FDB_SEC_TRY_SECURE)
@@ -413,7 +421,8 @@ private:
     int32_t checkSecurityLevel(const char *token);
     void updateSecurityLevel();
     void updateSessionInfo(CFdbSession *session);
-    CFdbSession *connected(const CFdbSocketAddr &addr);
+    CFdbSession *connectedSession(const CFdbSocketAddr &addr);
+    CFdbSession *connectedSession(EFdbSecureType sec_type);
     CFdbSession *bound(const CFdbSocketAddr &addr);
     virtual const CApiSecurityConfig *getApiSecurityConfig()
     {

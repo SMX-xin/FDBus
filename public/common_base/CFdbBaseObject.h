@@ -33,14 +33,6 @@ enum EFdbEndpointRole
     FDB_OBJECT_ROLE_UNKNOWN
 };
 
-enum EFdbSecureType
-{
-    FDB_SEC_INSECURE,
-    FDB_SEC_SECURE,
-    FDB_SEC_TRY_SECURE,
-    FDB_SEC_NO_CHECK
-};
-
 class CBaseWorker;
 class CFdbSession;
 class CBaseEndpoint;

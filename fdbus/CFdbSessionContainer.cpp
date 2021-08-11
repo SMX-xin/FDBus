@@ -210,13 +210,41 @@ bool CFdbSessionContainer::getUDPSocketInfo(CFdbSocketInfo &info)
     return false;
 }
 
-CFdbSession *CFdbSessionContainer::connected(const CFdbSocketAddr &addr)
+CFdbSession *CFdbSessionContainer::connectedSession(const CFdbSocketAddr &addr)
 {
     for (auto it = mConnectedSessionTable.begin();
             it != mConnectedSessionTable.end(); ++it)
     {
         auto session = *it;
         if (session->connected(addr))
+        {
+            return session;
+        }
+    }
+    return 0;
+}
+
+CFdbSession *CFdbSessionContainer::connectedSession(EFdbSecureType sec_type)
+{
+    for (auto it = mConnectedSessionTable.begin();
+            it != mConnectedSessionTable.end(); ++it)
+    {
+        auto session = *it;
+        if (sec_type == FDB_SEC_INSECURE)
+        {
+            if (!session->isSecure())
+            {
+                return session;
+            }
+        }
+        else if (sec_type == FDB_SEC_SECURE)
+        {
+            if (session->isSecure())
+            {
+                return session;
+            }
+        }
+        else
         {
             return session;
         }

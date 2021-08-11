@@ -1006,13 +1006,28 @@ void CBaseEndpoint::updateSessionInfo(CFdbSession *session)
     sendSideband(session, FDB_SIDEBAND_SESSION_INFO, builder);
 }
 
-CFdbSession *CBaseEndpoint::connected(const CFdbSocketAddr &addr)
+CFdbSession *CBaseEndpoint::connectedSession(const CFdbSocketAddr &addr)
 {
     auto &containers = getContainer();
     for (auto it = containers.begin(); it != containers.end(); ++it)
     {
         auto container = it->second;
-        auto session = container->connected(addr);
+        auto session = container->connectedSession(addr);
+        if (session)
+        {
+            return session;
+        }
+    }
+    return 0;
+}
+
+CFdbSession *CBaseEndpoint::connectedSession(EFdbSecureType sec_type)
+{
+    auto &containers = getContainer();
+    for (auto it = containers.begin(); it != containers.end(); ++it)
+    {
+        auto container = it->second;
+        auto session = container->connectedSession(sec_type);
         if (session)
         {
             return session;
