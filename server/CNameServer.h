@@ -71,7 +71,10 @@ private:
     };
 
 public:
-    CNameServer(const char *host_name, int32_t max_domain_exportable_level = FDB_EXPORTABLE_DOMAIN);
+    CNameServer(const char *host_name,
+                int32_t self_exportable_level,
+                int32_t max_domain_exportable_level,
+                int32_t min_upstream_exportable_level);
     ~CNameServer();
     bool online(char **url_host_server_array = 0, uint32_t num_host_servers = 0,
                 char **interface_ips = 0, uint32_t num_interface_ips = 0,
@@ -80,7 +83,7 @@ public:
 
     void notifyRemoteNameServerDrop(const char *host_name);
     void onHostOnline(bool online);
-    void populateNsAddrList(NFdbBase::FdbMsgHostAddress &host_address, const char *peer_addr = 0);
+    void populateNsAddrList(NFdbBase::FdbMsgHostAddress &host_address);
     void populateExportAddrList(NFdbBase::FdbMsgExportableSvcAddress &export_svc_addr_list);
     bool isLocalService(CFdbSvcAddress &exported_addr);
     std::string &hostName() /* local */

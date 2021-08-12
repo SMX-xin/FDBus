@@ -63,14 +63,18 @@ protected:
     }
 };
 
-CNameServer::CNameServer(const char *host_name, int32_t max_domain_exportable_level)
+CNameServer::CNameServer(const char *host_name,
+                         int32_t self_exportable_level,
+                         int32_t max_domain_exportable_level,
+                         int32_t min_upstream_exportable_level)
     : CBaseServer()
-    , mMinUpstreamExportableLevel(FDB_EXPORTABLE_DOMAIN)
 {
     mMaxDomainExportableLevel = (max_domain_exportable_level < 0) ?
                                 FDB_EXPORTABLE_DOMAIN : max_domain_exportable_level;
+    mMinUpstreamExportableLevel = (min_upstream_exportable_level < 0) ?
+                                  FDB_EXPORTABLE_DOMAIN : min_upstream_exportable_level;
+    setExportableLevel((self_exportable_level < 0) ? FDB_EXPORTABLE_DOMAIN : self_exportable_level);
     setNsName(CNsConfig::getNameServerName());
-    setExportableLevel(FDB_EXPORTABLE_DOMAIN);
     mServerSecruity.importSecurity();
     role(FDB_OBJECT_ROLE_NS_SERVER);
 
@@ -203,7 +207,7 @@ void CNameServer::populateAddrList(const tAddressDescTbl &addr_tbl, NFdbBase::Fd
     }
 }
 
-void CNameServer::populateNsAddrList(NFdbBase::FdbMsgHostAddress &host_address, const char *self_addr)
+void CNameServer::populateNsAddrList(NFdbBase::FdbMsgHostAddress &host_address)
 {
     auto it = mRegistryTbl.find(CNsConfig::getNameServerName());
     if (it != mRegistryTbl.end())
@@ -215,10 +219,7 @@ void CNameServer::populateNsAddrList(NFdbBase::FdbMsgHostAddress &host_address, 
                     (desc_it->mStatus == CFdbAddressDesc::ADDR_BOUND) &&
                     (desc_it->mAddress.mAddr != FDB_LOCAL_HOST))
             {
-                if (!self_addr || (desc_it->mAddress.mAddr == self_addr))
-                {
-                    prepareAddress(*desc_it, host_address, mMaxDomainExportableLevel);
-                }
+                prepareAddress(*desc_it, host_address, mMaxDomainExportableLevel);
             }
         }
     }
@@ -1778,11 +1779,7 @@ void CNameServer::getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl, CFdbSess
 
     addr->set_ip_address(host_ip);
     addr->set_host_name(mHostName);
-    populateNsAddrList(*addr, host_ip.c_str());
-    if (addr->address_list().pool().empty())
-    {   // otherwise fallback to other interfaces
-        populateNsAddrList(*addr);
-    }
+    populateNsAddrList(*addr);
 }
 
 bool CNameServer::sameSubnet(const char *ip_addr)

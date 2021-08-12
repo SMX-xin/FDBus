@@ -25,7 +25,9 @@
 #include "CFdbIfNameServer.h"
 #include "CInterHostProxy.h"
 
-CHostServer::CHostServer(const char *domain_name, int32_t max_domain_exportable_level,
+CHostServer::CHostServer(const char *domain_name,
+                         int32_t self_exportable_level,
+                         int32_t max_domain_exportable_level,
                          int32_t min_upstream_exportable_level)
     : CBaseServer(domain_name ? domain_name : "Unknown-Domain")
     , mHeartBeatTimer(this)
@@ -34,7 +36,7 @@ CHostServer::CHostServer(const char *domain_name, int32_t max_domain_exportable_
                                 FDB_EXPORTABLE_DOMAIN : max_domain_exportable_level;
     mMinUpstreamExportableLevel = (min_upstream_exportable_level < 0) ?
                                   FDB_EXPORTABLE_DOMAIN : min_upstream_exportable_level;
-    setExportableLevel(FDB_EXPORTABLE_SITE);
+    setExportableLevel((self_exportable_level < 0) ? FDB_EXPORTABLE_SITE : self_exportable_level);
     mHostSecurity.importSecurity();
 
     mMsgHdl.registerCallback(NFdbBase::REQ_REGISTER_LOCAL_HOST, &CHostServer::onRegisterLocalHostReq);

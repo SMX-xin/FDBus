@@ -39,9 +39,10 @@ class CInterHostProxy;
 class CHostServer : public CBaseServer
 {
 public:
-    CHostServer(const char *domain_name = 0,
-                int32_t max_domain_exportable_level = FDB_EXPORTABLE_DOMAIN,
-                int32_t min_upstream_exportable_level = FDB_EXPORTABLE_DOMAIN);
+    CHostServer(const char *domain_name,
+                int32_t self_exportable_level,
+                int32_t max_domain_exportable_level,
+                int32_t min_upstream_exportable_level);
     ~CHostServer();
     void broadcastToLocalHost(CFdbMessage *msg = 0);
     void broadcastToDownstreamHost(CFdbMessage *msg = 0);

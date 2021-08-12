@@ -28,6 +28,8 @@ int main(int argc, char **argv)
     char *interface_names = 0;
     int32_t help = 0;
     int32_t domain_exportable_level = -1;
+    int32_t upstream_exportable_level = -1;
+    int32_t self_exportable_level = -1;
     char *watchdog_params = 0;
     const struct fdb_option core_options[] = {
         { FDB_OPTION_STRING, "url", 'u', &url_host_servers },
@@ -36,6 +38,8 @@ int main(int argc, char **argv)
         { FDB_OPTION_STRING, "interface name list", 'm', &interface_names },
         { FDB_OPTION_STRING, "watchdog", 'd', &watchdog_params },
         { FDB_OPTION_INTEGER, "domain_level", 'o', &domain_exportable_level },
+        { FDB_OPTION_INTEGER, "upstream_level", 'p', &upstream_exportable_level },
+        { FDB_OPTION_INTEGER, "self_level", 'l', &self_exportable_level },
         { FDB_OPTION_BOOLEAN, "help", 'h', &help }
     };
 
@@ -47,14 +51,16 @@ int main(int argc, char **argv)
                                            FDB_DEF_TO_STR(FDB_VERSION_MINOR) "."
                                            FDB_DEF_TO_STR(FDB_VERSION_BUILD) << std::endl;
         std::cout << "    LIB version " << CFdbContext::getFdbLibVersion() << std::endl;
-        std::cout << "Usage: name_server[ -n host_name][ -u host_url1,host_url2...][ -i ip1,ip2...][ -m if_name1,if_name2...]" << std::endl;
+        std::cout << "Usage: name_server[ -n host_name][ -u host_url1,host_url2...][ -i ip1,ip2...][ -m if_name1,if_name2...][-l exportable level][-p upstream exportable level][-o domain exportable level]" << std::endl;
         std::cout << "Service naming server" << std::endl;
         std::cout << "    -n host_name: host name of this machine" << std::endl;
         std::cout << "    -u host_url1,host_url2...: the URL of host servers to be connected" << std::endl;
         std::cout << "    -i ip1,ip2...: interfaces to listen on in form of IP address" << std::endl;
         std::cout << "    -m if_name1,if_name2...: interfaces to listen on in form of interface name" << std::endl;
-        std::cout << "    -d interval,retries: enable watchdog and specify interval between feeding dog in ms (interval)" << std::endl;
+        std::cout << "    -l self_level: specify exportable level of name server" << std::endl;
         std::cout << "    -o domain_level: specify the maximum level that should be exported within the domain" << std::endl;
+        std::cout << "    -p upstream_level: specify the minimum level that should be exported to upstream host server" << std::endl;
+        std::cout << "    -d interval,retries: enable watchdog and specify interval between feeding dog in ms (interval)" << std::endl;
         std::cout << "         and maximum number of retries (retries). If '0' is given, default value will be used." << std::endl;
         return 0;
     }
@@ -86,7 +92,10 @@ int main(int argc, char **argv)
     FDB_CONTEXT->enableNameProxy(false);
     FDB_CONTEXT->enableLogger(false);
     FDB_CONTEXT->init();
-    CNameServer *ns = new CNameServer(host_name, domain_exportable_level);
+    CNameServer *ns = new CNameServer(host_name,
+                                      self_exportable_level,
+                                      domain_exportable_level,
+                                      upstream_exportable_level);
     if (watchdog_enabled)
     {
         std::cout << "Starting watchdog with interval " << wd_interval << " and retries " << wd_retries << std::endl;

@@ -347,6 +347,7 @@ void printHelp(bool is_viewer)
     {
         std::cout << "    -o: disable terminal output" << std::endl;
         std::cout << "    -C: compress logs to zip file" << std::endl;
+        std::cout << "    -y: exportable level" << std::endl;
     }
     std::cout << "    -c: specify size of raw data to be clipped for fdbus logging" << std::endl;
     std::cout << "    -e: specify a list of endpoints separated by ',' as white list for fdbus logging" << std::endl;
@@ -419,6 +420,7 @@ bool initLogConfig(int argc, char **argv, bool is_viewer)
     // for logsvc
     gFdbLogConfig.fdb_disable_std_output = 0;
     gFdbLogConfig.fdb_log_compress = 0;
+    gFdbLogConfig.fdb_exportable_level = -1;
 
     // for logviewer
     gFdbLogConfig.fdb_config_mode = CFG_MODE_NONE;
@@ -456,6 +458,7 @@ bool initLogConfig(int argc, char **argv, bool is_viewer)
         // for logsvc
         { FDB_OPTION_BOOLEAN, "output", 'o', &gFdbLogConfig.fdb_disable_std_output },
         { FDB_OPTION_BOOLEAN, "output", 'C', &gFdbLogConfig.fdb_log_compress },
+        { FDB_OPTION_INTEGER, "exportable level", 'y', &gFdbLogConfig.fdb_exportable_level },
 
         // for logviewer
         { FDB_OPTION_BOOLEAN, "inc_cfg_mode", 'x', &increment_config_mode },

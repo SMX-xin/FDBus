@@ -139,11 +139,7 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
             host_addr.set_ip_address(host_ip);
             host_addr.set_host_name(mNameServer->hostName());
             // The interface connecting to host server takes precedence
-            mNameServer->populateNsAddrList(host_addr, host_ip);
-            if (host_addr.address_list().pool().empty())
-            {   // otherwise fallback to other interfaces
-                mNameServer->populateNsAddrList(host_addr);
-            }
+            mNameServer->populateNsAddrList(host_addr);
             mNameServer->populateExportAddrList(host_addr.export_svc_address());
 
             CFdbParcelableBuilder builder(host_addr);
