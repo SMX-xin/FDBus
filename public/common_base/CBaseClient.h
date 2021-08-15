@@ -130,6 +130,7 @@ protected:
         const std::string *mServiceName;
         const std::string *mEndpointName;
         const std::string *mHostName;
+        const std::string *mDomainName;
         bool mIsLocal;
     };
     virtual bool connectionEnabled(const CConnectionInfo &conn_info)

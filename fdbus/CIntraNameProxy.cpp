@@ -231,6 +231,7 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
             CConnectionInfo conn_info = {&msg_addr_list.service_name(),
                                          &msg_addr_list.endpoint_name(),
                                          &msg_addr_list.host_name(),
+                                         &msg_addr_list.domain_name(),
                                          msg_addr_list.is_local()};
             if (client->connectionEnabled(conn_info))
             {

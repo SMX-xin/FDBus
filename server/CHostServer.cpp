@@ -358,7 +358,7 @@ void CHostServer::updateLocalSvcTable(CLocalHostInfo &host_info, NFdbBase::FdbMs
     // for local service, domain name is endpoint name of host server.
     for (auto it = host_info.mSvcAddrTbl.begin(); it != host_info.mSvcAddrTbl.end(); ++it)
     {
-        it->second.mHostName = name();
+        it->second.mDomainName = name();
     }
     broadcastOnLocalSvcTableChanged();
 }

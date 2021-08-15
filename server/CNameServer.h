@@ -49,6 +49,12 @@ private:
 #define INVALID_ALLOC_ID        (~0)
     struct CFdbAddressDesc
     {
+        enum eAddressStatus
+        {
+            ADDR_FREE,
+            ADDR_PENDING,
+            ADDR_BOUND,
+        };
         CFdbAddressDesc(int32_t level = FDB_EXPORTABLE_NODE_INTERNAL)
             : mStatus(ADDR_FREE)
             , mUDPPort(FDB_INET_PORT_INVALID)
@@ -56,12 +62,6 @@ private:
             , mExportableLevel(level)
         {
         }
-        enum eAddressStatus
-        {
-            ADDR_FREE,
-            ADDR_PENDING,
-            ADDR_BOUND,
-        };
         eAddressStatus mStatus;
         CFdbSocketAddr mAddress;
         // Actually it doesn't make sense to have UDP port for server
@@ -82,7 +82,7 @@ public:
     void populateServerTable(CFdbSession *session, NFdbBase::FdbMsgServiceTable &svc_tbl, bool is_local);
 
     void notifyRemoteNameServerDrop(const char *host_name);
-    void onHostOnline(bool online);
+    void onHostOnline(bool online, CIntraHostProxy *host_proxy);
     void populateNsAddrList(NFdbBase::FdbMsgHostAddress &host_address);
     void populateExportAddrList(NFdbBase::FdbMsgExportableSvcAddress &export_svc_addr_list);
     bool isLocalService(CFdbSvcAddress &exported_addr);
@@ -160,6 +160,7 @@ private:
     int32_t mMaxDomainExportableLevel;
     // The minimum level to be exported outside the domain (to upstream host server)
     int32_t mMinUpstreamExportableLevel;
+    std::string mDomainName;
 
     void populateAddrList(const tAddressDescTbl &addr_tbl, NFdbBase::FdbMsgAddressList &list,
                           EFdbSocketType type, int32_t max_exported_level);
@@ -184,6 +185,7 @@ private:
                          CAllocatedAddress &allocated_addr, bool secure);
     
     IAddressAllocator *getTCPAllocator(const std::string &ip_address);
+    IAddressAllocator *getTCPAllocator(tTCPAllocatorTbl &allocator_tbl, const std::string &ip_address);
     void allocateTCPAddress(IAddressAllocator &allocator, FdbServerType svc_type,
                             CSvcRegistryEntry &addr_tbl, tSocketAddrTbl &sckt_addr_tbl);
     void allocateTCPAddress(CSvcRegistryEntry &addr_tbl, tSocketAddrTbl &sckt_addr_tbl);
@@ -206,7 +208,7 @@ private:
     void setHostInfo(CFdbSession *session, NFdbBase::FdbMsgServiceInfo *msg_svc_info, const char *svc_name);
     void broadServiceAddress(tRegistryTbl::iterator &reg_it, CFdbMessage *msg, FdbMsgCode_t msg_code);
     bool bindNsAddress(tAddressDescTbl &addr_tbl);
-    bool rebindToAddress(CFdbAddressDesc *addr_desc, const char *svc_name, const char *endpoint_name);
+    bool rebindToAddress(CFdbAddressDesc *addr_desc, const std::string &svc_name, const char *endpoint_name);
     void populateTokensRemote(const CFdbToken::tTokenList &tokens,
                                NFdbBase::FdbMsgAddressList &addr_list,
                                CFdbSession *session);
@@ -229,6 +231,7 @@ private:
                                 CFdbSession *session);
     void broadcastSvcAddrLocal(const CFdbToken::tTokenList &tokens,
                                 NFdbBase::FdbMsgAddressList &addr_list);
+    bool hasPendingAddress(const CSvcRegistryEntry &entry);
 
     int32_t getSecurityLevel(CFdbSession *session, const char *svc_name);
 
@@ -247,6 +250,10 @@ private:
                         bool is_local, CBASE_tProcId pid);
     
     void importNetInterface(const char *net_interface, bool is_server_name);
+    void prepareAddressesToNotify(std::string &best_local_url, CSvcRegistryEntry &reg_entry,
+                                  NFdbBase::FdbMsgAddressList &local_addr_list,
+                                  NFdbBase::FdbMsgAddressList &remote_tcp_addr_list,
+                                  NFdbBase::FdbMsgAddressList &all_addr_list);
 
     friend class CInterNameProxy;
     friend class CIntraHostProxy;

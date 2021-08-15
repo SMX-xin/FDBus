@@ -987,6 +987,11 @@ void CBaseEndpoint::updateSessionInfo(CFdbSession *session)
             //  is the same as that of TCP socket
             session->container()->bindUDPSocket(sinfo_connected.mConn->mSelfAddress.mAddr.c_str());
         }
+        else if (!session->container()->getUDPSession())
+        {   // if udp session is destroyed due to CFdbUDPSession::onError(),
+            // rebind to the UDP port.
+            session->container()->bindUDPSocket(0);
+        }
 
         CFdbSocketInfo socket_info;
         if (session->container()->getUDPSocketInfo(socket_info) &&

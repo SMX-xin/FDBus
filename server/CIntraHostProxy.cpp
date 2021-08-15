@@ -71,7 +71,7 @@ void CIntraHostProxy::onOnline(const CFdbOnlineInfo &info)
 
 void CIntraHostProxy::onOffline(const CFdbOnlineInfo &info)
 {
-    mNameServer->onHostOnline(false);
+    mNameServer->onHostOnline(false, this);
     
     NFdbBase::FdbMsgHostAddressList host_list;
     mNameServer->getHostTbl(host_list, getSession(info.mSid));
@@ -104,15 +104,6 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
     {
         case NFdbBase::REQ_REGISTER_LOCAL_HOST:
         {
-            // onHostOnline() should be called before sending REQ_LOCAL_HOST_READY
-            // because it will bind TCP addresses for name server, thereby
-            // mNameServer->populateNsAddrList() can get a list of address of name server
-            // However, mNameServer->populateExportAddrList() may not be able to
-            // retrieve exported service address since the TCP address is not bound.
-            // But once the addresses is retrieved, they will be sent to host server
-            // in postSvcTable() from CNameServer:: onRegisterServiceReq()
-            mNameServer->onHostOnline(true);
-
             NFdbBase::FdbMsgHostRegisterAck ack;
             CFdbParcelableParser parser(ack);
             if (!msg->deserialize(parser))
@@ -125,6 +116,15 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
                 LOG_I("CIntraHostProxy: tokens of name server is updated.\n");
             }
             mDomainName = ack.domain_name();
+
+            // onHostOnline() should be called before sending REQ_LOCAL_HOST_READY
+            // because it will bind TCP addresses for name server, thereby
+            // mNameServer->populateNsAddrList() can get a list of address of name server
+            // However, mNameServer->populateExportAddrList() may not be able to
+            // retrieve exported service address since the TCP address is not bound.
+            // But once the addresses is retrieved, they will be sent to host server
+            // in postSvcTable() from CNameServer:: onRegisterServiceReq()
+            mNameServer->onHostOnline(true, this);
 
             const char *host_ip;
             if (mSelfIp.empty() || (mSelfIp == FDB_LOCAL_HOST))

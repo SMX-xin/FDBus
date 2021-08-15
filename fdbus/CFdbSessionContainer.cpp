@@ -117,6 +117,11 @@ bool CFdbSessionContainer::bindUDPSocket(const char *ip_address, int32_t udp_por
     {
         udp_port = mPendingUDPPort;
     }
+    else
+    {
+        mPendingUDPPort = udp_port;
+    }
+
     if (!mSocket || (udp_port == FDB_INET_PORT_INVALID))
     {
         return false;
@@ -130,12 +135,12 @@ bool CFdbSessionContainer::bindUDPSocket(const char *ip_address, int32_t udp_por
     if (mUDPSocket)
     {
         const CFdbSocketAddr &udp_addr = mUDPSocket->getAddress();
-        if (udp_addr.mPort == udp_port)
-        {
-            return true;
-        }
         if (mUDPSession)
         {
+            if (udp_addr.mPort == udp_port)
+            {
+                return true;
+            }
             delete mUDPSession;
             mUDPSession = 0;
         }
@@ -181,7 +186,6 @@ bool CFdbSessionContainer::bindUDPSocket(const char *ip_address, int32_t udp_por
             }
 
             const CFdbSocketAddr &newly_addr = socket_imp->getAddress();
-            mPendingUDPPort = newly_addr.mPort;
             return true;
         }
         else

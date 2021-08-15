@@ -882,7 +882,8 @@ public:
 
     void serialize(CFdbSimpleSerializer &serializer) const
     {
-        serializer << mOptions;
+        serializer << mDomainName
+                   << mOptions;
         if (mOptions & mMaskTokenList)
         {
             serializer << mTokenList;
@@ -890,7 +891,8 @@ public:
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
-        deserializer >> mOptions;
+        deserializer >> mDomainName
+                     >> mOptions;
         if (mOptions & mMaskTokenList)
         {
             deserializer >> mTokenList;

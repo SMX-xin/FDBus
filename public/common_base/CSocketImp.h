@@ -37,6 +37,7 @@ struct CFdbSocketAddr
         , mPort(FDB_INET_PORT_INVALID)
         , mSecure(false)
     {}
+    void buildUrl();
     std::string mUrl;
     EFdbSocketType mType;
     std::string mAddr;

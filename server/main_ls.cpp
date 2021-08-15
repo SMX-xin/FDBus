@@ -14,6 +14,7 @@
  * limitations under the License.
  */
 
+#include <string>
 #include <common_base/CFdbContext.h>
 #include <common_base/CBaseClient.h>
 #include <server/CFdbIfNameServer.h>
@@ -26,6 +27,7 @@
 static int32_t ls_verbose = 0;
 static int32_t ls_follow = 0;
 static int32_t ls_exportable_service = 0;
+static std::string host_of_ns;
 
 class CNameServerProxy : public CBaseClient
 {
@@ -40,6 +42,14 @@ public:
         disconnect();
     }
 protected:
+    bool connectionEnabled(const CBaseClient::CConnectionInfo &conn_info)
+    {
+        if (host_of_ns.empty())
+        {
+            return conn_info.mIsLocal;
+        }
+        return *conn_info.mHostName == host_of_ns;
+    }
     void onReply(CBaseJob::Ptr &msg_ref)
     {
         auto msg = castToMessage<CFdbMessage *>(msg_ref);
@@ -264,11 +274,13 @@ private:
 int main(int argc, char **argv)
 {
     int32_t help = 0;
-	const struct fdb_option core_options[] = {
-            { FDB_OPTION_BOOLEAN, "follow", 'f', &ls_follow },
-            { FDB_OPTION_BOOLEAN, "verbose", 'v', &ls_verbose },
-            { FDB_OPTION_BOOLEAN, "exportable", 'e', &ls_exportable_service },
-            { FDB_OPTION_BOOLEAN, "help", 'h', &help }
+    char *host = 0;
+    const struct fdb_option core_options[] = {
+        { FDB_OPTION_BOOLEAN, "follow", 'f', &ls_follow },
+        { FDB_OPTION_BOOLEAN, "verbose", 'v', &ls_verbose },
+        { FDB_OPTION_BOOLEAN, "exportable", 'e', &ls_exportable_service },
+        { FDB_OPTION_STRING, "host", 's', &host },
+        { FDB_OPTION_BOOLEAN, "help", 'h', &help }
     };
 
     fdb_parse_options(core_options, ARRAY_LENGTH(core_options), &argc, argv);
@@ -284,7 +296,12 @@ int main(int argc, char **argv)
         std::cout << "    -f: keep monitoring service name" << std::endl;
         std::cout << "    -v: verbose mode" << std::endl;
         std::cout << "    -p: show public service" << std::endl;
+        std::cout << "    -s host name: specify the host whose information will be retrieved" << std::endl;
         return 0;
+    }
+    if (host)
+    {
+        host_of_ns = host;
     }
 
     FDB_CONTEXT->enableLogger(false);

@@ -259,3 +259,16 @@ void CBaseSocketFactory::buildUrl(std::string &url, const char *svc_name)
     url = url + ":" + svc_name;
 }
 
+void CFdbSocketAddr::buildUrl()
+{
+    if (mType == FDB_SOCKET_IPC)
+    {
+        mUrl = FDB_URL_IPC;
+        mUrl = mUrl + ":" + mAddr;
+    }
+    else
+    {
+        CBaseSocketFactory::buildUrl(mUrl, mAddr.c_str(), mPort, mSecure);
+    }
+}
+

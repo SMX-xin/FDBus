@@ -16,6 +16,7 @@
 
 #include "CInterNameProxy.h"
 #include <stdio.h>
+#include <vector>
 #include "CNameServer.h"
 #include <common_base/CFdbContext.h>
 #include <common_base/CFdbMessage.h>
@@ -232,6 +233,7 @@ void CNameServer::setServiceInfo(NFdbBase::FdbMsgAddressList &addr_list,
     addr_list.set_service_name(svc_name);
     addr_list.set_endpoint_name(endpoint_name);
     addr_list.set_host_name(mHostName);
+    addr_list.set_domain_name(mDomainName);
     addr_list.set_is_local(is_local);
     addr_list.set_pid(pid);
 }
@@ -557,6 +559,122 @@ void CNameServer::broadcastSvcAddrLocal(const CFdbToken::tTokenList &tokens,
     }
 }
 
+bool CNameServer::hasPendingAddress(const CSvcRegistryEntry &entry)
+{
+    for (auto it = entry.mAddrTbl.begin(); it != entry.mAddrTbl.end(); ++it)
+    {
+        if (it->mStatus == CFdbAddressDesc::ADDR_PENDING)
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+void CNameServer::prepareAddressesToNotify(std::string &best_local_url, CSvcRegistryEntry &reg_entry,
+                                           NFdbBase::FdbMsgAddressList &local_addr_list,
+                                           NFdbBase::FdbMsgAddressList &remote_tcp_addr_list,
+                                           NFdbBase::FdbMsgAddressList &all_addr_list)
+{
+    setServiceInfo(local_addr_list, reg_entry, true, 0);
+    setServiceInfo(remote_tcp_addr_list, reg_entry, false, 0);
+    setServiceInfo(all_addr_list, reg_entry, true, 0);
+
+    CFdbAddressDesc *best_local_ipc = 0;
+    typedef std::vector<CFdbAddressDesc *> tTcpDescriptors;
+    tTcpDescriptors best_local_host_tcp;
+    tTcpDescriptors best_all_interface_tcp;
+
+    for (auto it = reg_entry.mAddrTbl.begin(); it != reg_entry.mAddrTbl.end(); ++it)
+    {
+        auto &desc = *it;
+        prepareAddress(desc, all_addr_list, FDB_EXPORTABLE_ANY);
+        if (desc.mAddress.mType == FDB_SOCKET_IPC)
+        {
+            best_local_ipc = &desc;
+        }
+        else
+        {
+            if (desc.mAddress.mAddr == FDB_LOCAL_HOST)
+            {
+                best_local_host_tcp.push_back(&desc);
+            }
+            else
+            {
+                prepareAddress(desc, remote_tcp_addr_list, mMaxDomainExportableLevel);
+                if (desc.mAddress.mAddr == FDB_IP_ALL_INTERFACE)
+                {
+                    best_all_interface_tcp.push_back(&desc);
+                }
+            }
+        }
+    }
+
+    std::string best_ipc_url;
+    std::string best_tcp_normal_url;
+    std::string best_tcp_secure_url;
+    if (best_local_ipc)
+    {
+        prepareAddress(*best_local_ipc, local_addr_list, FDB_EXPORTABLE_NODE_INTERNAL);
+        best_ipc_url = best_local_ipc->mAddress.mUrl;
+    }
+    else if (!best_local_host_tcp.empty())
+    {
+        for (auto it = best_local_host_tcp.begin(); it != best_local_host_tcp.end(); ++it)
+        {
+            auto desc = *it; // get pointer
+            prepareAddress(*desc, local_addr_list, FDB_EXPORTABLE_NODE_INTERNAL);
+            if (desc->mAddress.mSecure)
+            {
+                best_tcp_secure_url = desc->mAddress.mUrl;
+            }
+            else
+            {
+                best_tcp_normal_url = desc->mAddress.mUrl;
+            }
+        }
+    }
+    else
+    {
+        for (auto it = best_all_interface_tcp.begin(); it != best_all_interface_tcp.end(); ++it)
+        {
+            auto desc = *(*it); // deep copy
+            desc.mAddress.mAddr = FDB_LOCAL_HOST;
+            desc.mAddress.buildUrl();
+            prepareAddress(desc, local_addr_list, FDB_EXPORTABLE_DOMAIN);
+            if (desc.mAddress.mSecure)
+            {
+                if (best_tcp_secure_url.empty())
+                {
+                    best_tcp_secure_url = desc.mAddress.mUrl;
+                }
+            }
+            else
+            {
+                if (best_tcp_normal_url.empty())
+                {
+                    best_tcp_normal_url = desc.mAddress.mUrl;
+                }
+            }
+        }
+    }
+
+    all_addr_list.token_list().clear_tokens(); // never broadcast token to monitors!!!
+
+    if (!best_ipc_url.empty())
+    {
+        best_local_url = best_ipc_url;
+    }
+    else if (!best_tcp_secure_url.empty())
+    {
+        best_local_url = best_tcp_secure_url;
+    }
+    else if (!best_tcp_normal_url.empty())
+    {
+        best_local_url = best_tcp_normal_url;
+    }
+}
+
 void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
 {
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
@@ -594,33 +712,6 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
     auto &addr_tbl = reg_it->second;
     addr_tbl.mSid = msg->session();
     tAddressDescTbl new_addr_tbl;
-    NFdbBase::FdbMsgAddressList broadcast_ipc_addr_list;
-    setServiceInfo(broadcast_ipc_addr_list, addr_tbl, true, 0);
-    
-    NFdbBase::FdbMsgAddressList broadcast_local_tcp_addr_list;
-    setServiceInfo(broadcast_local_tcp_addr_list, addr_tbl, true, 0);
-
-    NFdbBase::FdbMsgAddressList broadcast_remote_tcp_addr_list;
-    setServiceInfo(broadcast_remote_tcp_addr_list, addr_tbl, true, 0);
-
-    NFdbBase::FdbMsgAddressList broadcast_all_addr_list;
-    setServiceInfo(broadcast_all_addr_list, addr_tbl, true, 0);
-
-    bool is_host_server = svc_name == CNsConfig::getHostServerName();
-    std::string hs_ipc_url;
-    std::string best_normal_hs_tcp_url;
-    std::string best_secure_hs_tcp_url;
-    std::string fallback_normal_hs_tcp_url;
-    std::string fallback_secure_hs_tcp_url;
-    bool bind_exported_address = false;
-
-    std::string host_ip;
-    auto session = msg->getSession();
-    if (session)
-    {
-        session->hostIp(host_ip);
-    }
-    
     for (auto msg_it = addrs.pool().begin(); msg_it != addrs.pool().end(); ++msg_it)
     {
         CFdbAddressDesc *desc = 0;
@@ -672,61 +763,14 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
         {
             if (desc->mStatus != CFdbAddressDesc::ADDR_BOUND)
             {
-                if (!rebindToAddress(desc, svc_name.c_str(), addr_tbl.mEndpointName.c_str()))
+                if (!rebindToAddress(desc, svc_name, addr_tbl.mEndpointName.c_str()))
                 {
                     if (desc_it != addr_tbl.mAddrTbl.end())
                     {
                         addr_tbl.mAddrTbl.erase(desc_it);
                     }
                 }
-                continue;
             }
-
-            if (desc->mAddress.mType == FDB_SOCKET_IPC)
-            {
-                prepareAddress(*desc, broadcast_ipc_addr_list, FDB_EXPORTABLE_NODE_INTERNAL);
-                if (is_host_server && hs_ipc_url.empty())
-                {
-                    hs_ipc_url = desc->mAddress.mUrl;
-                }
-            }
-            else
-            {
-                if (desc->mExportableLevel > FDB_EXPORTABLE_NODE_INTERNAL)
-                {
-                    bind_exported_address = true;
-                }
-                prepareAddress(*desc, broadcast_remote_tcp_addr_list, mMaxDomainExportableLevel);
-                prepareAddress(*desc, broadcast_local_tcp_addr_list, FDB_EXPORTABLE_NODE_INTERNAL);
-                if (is_host_server)
-                {
-                    if ((host_ip == desc->mAddress.mAddr) || (desc->mAddress.mAddr == FDB_IP_ALL_INTERFACE))
-                    {
-                        if (desc->mAddress.mSecure)
-                        {
-                            CBaseSocketFactory::buildUrl(best_secure_hs_tcp_url, host_ip.c_str(),
-                                                     desc->mAddress.mPort, desc->mAddress.mSecure);
-                        }
-                        else
-                        {
-                            CBaseSocketFactory::buildUrl(best_normal_hs_tcp_url, host_ip.c_str(),
-                                                     desc->mAddress.mPort, desc->mAddress.mSecure);
-                        }
-                    }
-                    else
-                    {
-                        if (desc->mAddress.mSecure)
-                        {
-                            fallback_secure_hs_tcp_url = desc->mAddress.mUrl;
-                        }
-                        else
-                        {
-                            fallback_normal_hs_tcp_url = desc->mAddress.mUrl;
-                        }
-                    }
-                }
-            }
-            prepareAddress(*desc, broadcast_all_addr_list, FDB_EXPORTABLE_ANY);
         }
     }
     if (!new_addr_tbl.empty())
@@ -734,9 +778,8 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
         addr_tbl.mAddrTbl.insert(addr_tbl.mAddrTbl.end(), new_addr_tbl.begin(), new_addr_tbl.end());
     }
 
-    if (addr_tbl.mAddrTbl.empty())
+    if (hasPendingAddress(addr_tbl))
     {
-        mRegistryTbl.erase(reg_it);
         LOG_I("CNameServer: Service %s: registry fails.\n", svc_name.c_str());
         return;
     }
@@ -744,114 +787,67 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
     {
         LOG_I("CNameServer: Service %s (%s) is registered.\n", svc_name.c_str(), addr_tbl.mEndpointName.c_str());
     }
-    
-    if (is_host_server)
+
+    std::string best_local_url;
+    NFdbBase::FdbMsgAddressList local_addr_list;
+    NFdbBase::FdbMsgAddressList remote_tcp_addr_list;
+    NFdbBase::FdbMsgAddressList all_addr_list;
+    prepareAddressesToNotify(best_local_url, addr_tbl, local_addr_list, 
+                             remote_tcp_addr_list, all_addr_list);
+
+    if (svc_name == CNsConfig::getHostServerName())
     {
-        std::string hs_url;
-        /* perfer ipc over tcp for host server connection */
-        if (!hs_ipc_url.empty())
+        if (best_local_url.empty())
         {
-            hs_url = hs_ipc_url;
-        }
-        else if (!best_secure_hs_tcp_url.empty())
-        {
-            hs_url = best_secure_hs_tcp_url;
-        }
-        else if (!fallback_secure_hs_tcp_url.empty())
-        {
-            hs_url = fallback_secure_hs_tcp_url;
-        }
-        else if (!best_normal_hs_tcp_url.empty())
-        {
-            hs_url = best_normal_hs_tcp_url;
-        }
-        else if (!fallback_normal_hs_tcp_url.empty())
-        {
-            hs_url = fallback_normal_hs_tcp_url;
+            LOG_E("CNameServer: Unable to retrieve address of host server!\n");
         }
         else
         {
-            addr_tbl.mAddrTbl.resize(addr_tbl.mAddrTbl.size() + 1);
-            auto &desc = addr_tbl.mAddrTbl.back();
-            CAllocatedAddress allocated_addr;
-#if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
-            allocateAddress(mLocalAllocator, FDB_SVC_HOST_SERVER, allocated_addr, TCPSecureEnabled());
-#else
-            allocateAddress(mIPCAllocator, FDB_SVC_HOST_SERVER, allocated_addr, false);
-#endif
-            desc.mAddress = allocated_addr.mSocketAddr;
-            desc.mExportableLevel = allocated_addr.mExportableLevel;
+            connectToHostServer(best_local_url.c_str(), true);
         }
-        connectToHostServer(hs_url.c_str(), true);
     }
 
-    if (!broadcast_all_addr_list.address_list().empty())
+    if (!all_addr_list.address_list().empty())
     {
-        broadcast_all_addr_list.token_list().clear_tokens(); // never broadcast token to monitors!!!
-        broadcast_all_addr_list.set_is_local(true);
+        all_addr_list.set_is_local(true);
         {
-        CFdbParcelableBuilder builder(broadcast_all_addr_list);
+        CFdbParcelableBuilder builder(all_addr_list);
         broadcast(NFdbBase::NTF_SERVICE_ONLINE_MONITOR,
                   builder, svc_name.c_str());
         }
-        broadcast_all_addr_list.set_is_local(false);
+        all_addr_list.set_is_local(false);
         {
-        CFdbParcelableBuilder builder(broadcast_all_addr_list);
+        CFdbParcelableBuilder builder(all_addr_list);
         broadcast(NFdbBase::NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE,
                   builder, svc_name.c_str());
         }
     }
-    if (broadcast_ipc_addr_list.address_list().empty())
+    if (!local_addr_list.address_list().empty())
     {
-        /* If ipc is bound or connecting, no longer bind to tcp */
-        bool ipc_bound = false;
-        for (auto addr_it = addr_tbl.mAddrTbl.begin();
-                addr_it != addr_tbl.mAddrTbl.end(); ++addr_it)
-        {
-            if ((addr_it->mAddress.mType == FDB_SOCKET_IPC) &&
-                    (addr_it->mStatus != CFdbAddressDesc::ADDR_FREE))
-            {
-                ipc_bound = true;
-                break;
-            }
-        }
-        if (!ipc_bound)
-        {
-            broadcast_local_tcp_addr_list.set_is_local(true);
-            broadcastSvcAddrLocal(reg_it->second.mTokens, broadcast_local_tcp_addr_list);
-        }
+        broadcastSvcAddrLocal(reg_it->second.mTokens, local_addr_list);
     }
-    else
+    if (!remote_tcp_addr_list.address_list().empty())
     {
-        broadcast_ipc_addr_list.set_is_local(true);
-        broadcastSvcAddrLocal(reg_it->second.mTokens, broadcast_ipc_addr_list);
-    }
-    
-    if (!broadcast_remote_tcp_addr_list.address_list().empty())
-    {
-        broadcast_remote_tcp_addr_list.set_is_local(false);
         // send all tokens to the local name server, which will send appropiate
         // token to local clients according to security level
-        broadcastSvcAddrRemote(reg_it->second.mTokens, broadcast_remote_tcp_addr_list);
+        broadcastSvcAddrRemote(reg_it->second.mTokens, remote_tcp_addr_list);
     }
 
-    if (bind_exported_address)
+    NFdbBase::FdbMsgExportableSvcAddress export_addr_tbl;
+    populateExportAddrList(export_addr_tbl);
+    for (auto it = mHostProxyTbl.begin(); it != mHostProxyTbl.end(); ++it)
     {
-        NFdbBase::FdbMsgExportableSvcAddress export_addr_tbl;
-        populateExportAddrList(export_addr_tbl);
-        for (auto it = mHostProxyTbl.begin(); it != mHostProxyTbl.end(); ++it)
-        {
-            auto proxy = it->second;
-            proxy->postSvcTable(export_addr_tbl);
-        }
+        auto proxy = it->second;
+        proxy->postSvcTable(export_addr_tbl);
     }
 }
 
-bool CNameServer::rebindToAddress(CFdbAddressDesc *addr_desc, const char *svc_name, const char *endpoint_name)
+bool CNameServer::rebindToAddress(CFdbAddressDesc *addr_desc, const std::string &svc_name,
+                                  const char *endpoint_name)
 {
     if (addr_desc->mRebindCount >= CNsConfig::getAddressBindRetryCnt())
     {
-        LOG_E("CNameServer: Service %s: fail to bind address.\n", svc_name);
+        LOG_E("CNameServer: Service %s: fail to bind address.\n", svc_name.c_str());
         addr_desc->mRebindCount = 0;
         return false;
     }
@@ -861,6 +857,7 @@ bool CNameServer::rebindToAddress(CFdbAddressDesc *addr_desc, const char *svc_na
 
     // allocate another address
     IAddressAllocator *allocator;
+    tTCPAllocatorTbl allocator_tbl;
     if (addr_desc->mAddress.mType == FDB_SOCKET_IPC)
     {
 #if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
@@ -873,9 +870,15 @@ bool CNameServer::rebindToAddress(CFdbAddressDesc *addr_desc, const char *svc_na
     else
     {
         allocator = getTCPAllocator(addr_desc->mAddress.mAddr);
+        if (!allocator && (svc_name == CNsConfig::getHostServerName()))
+        {
+            createTCPAllocator(allocator_tbl);
+            allocator = getTCPAllocator(allocator_tbl, addr_desc->mAddress.mAddr);
+        }
+
         if (!allocator)
         {
-            LOG_E("CNameServer: Service %s: unable to allocate address for IP %s\n", svc_name,
+            LOG_E("CNameServer: Service %s: unable to allocate address for IP %s\n", svc_name.c_str(),
                   addr_desc->mAddress.mAddr.c_str());
             addr_desc->mRebindCount = 0;
             return false;
@@ -884,7 +887,7 @@ bool CNameServer::rebindToAddress(CFdbAddressDesc *addr_desc, const char *svc_na
     }
     CAllocatedAddress allocated_addr;
     CFdbSocketAddr &sckt_addr = allocated_addr.mSocketAddr;
-    bool ret = allocateAddress(*allocator, IAddressAllocator::getSvcType(svc_name), allocated_addr,
+    bool ret = allocateAddress(*allocator, IAddressAllocator::getSvcType(svc_name.c_str()), allocated_addr,
                                addr_desc->mAddress.mSecure);
     addr_desc->mExportableLevel = allocated_addr.mExportableLevel;
     if (ret && CBaseSocketFactory::parseUrl(sckt_addr.mUrl.c_str(), addr_desc->mAddress))
@@ -900,11 +903,11 @@ bool CNameServer::rebindToAddress(CFdbAddressDesc *addr_desc, const char *svc_na
         {
             item->set_udp_port(udp_port);
         }
-        setServiceInfo(addr_list, svc_name, endpoint_name, true, 0);
+        setServiceInfo(addr_list, svc_name.c_str(), endpoint_name, true, 0);
 
         CFdbParcelableBuilder builder(addr_list);
-        broadcast(NFdbBase::NTF_MORE_ADDRESS, builder, svc_name);
-        LOG_E("CNameServer: Service %s: fail to bind address and retry...\n", svc_name);
+        broadcast(NFdbBase::NTF_MORE_ADDRESS, builder, svc_name.c_str());
+        LOG_E("CNameServer: Service %s: fail to bind address and retry...\n", svc_name.c_str());
         return true;
     }
 
@@ -923,7 +926,7 @@ void CNameServer::notifyRemoteNameServerDrop(const char *host_name)
     broadcast(NFdbBase::NTF_SERVICE_ONLINE_MONITOR, builder, svc_name);
 }
 
-void CNameServer::onHostOnline(bool online)
+void CNameServer::onHostOnline(bool online, CIntraHostProxy *host_proxy)
 {
     if (!online)
     {
@@ -933,6 +936,10 @@ void CNameServer::onHostOnline(bool online)
     if (!mTCPAllocators.empty())
     {
         return;
+    }
+    if (host_proxy->local())
+    {
+        mDomainName = host_proxy->domainName();
     }
 
     // allocate TCP address upon online of the first host server
@@ -1168,6 +1175,12 @@ void CNameServer::broadServiceAddress(tRegistryTbl::iterator &reg_it, CFdbMessag
         /* never broadcast name server to remote for normal request! */
         return;
     }
+    auto &addr_tbl = reg_it->second;
+    if (hasPendingAddress(addr_tbl))
+    {
+        return;
+    }
+
     NFdbBase::FdbMsgAddressList addr_list;
     EFdbSocketType skt_type;
     int32_t max_exported_level;
@@ -1184,7 +1197,6 @@ void CNameServer::broadServiceAddress(tRegistryTbl::iterator &reg_it, CFdbMessag
                              FDB_EXPORTABLE_NODE_INTERNAL : mMaxDomainExportableLevel;
     }
 
-    auto &addr_tbl = reg_it->second;
     populateAddrList(addr_tbl.mAddrTbl, addr_list, skt_type, max_exported_level);
     if ((skt_type == FDB_SOCKET_IPC) && addr_list.address_list().empty())
     {   /* for request from local, fallback to TCP connection */
@@ -1389,14 +1401,13 @@ bool CNameServer::allocateAddress(IAddressAllocator &allocator, FdbServerType sv
         {
             return true;
         }
-        if (!findAddress(sckt_addr.mType, sckt_addr.mUrl.c_str()))
+        if (svc_type != FDB_SVC_USER)
         {
             return true;
         }
-        if (svc_type != FDB_SVC_USER)
+        if (!findAddress(sckt_addr.mType, sckt_addr.mUrl.c_str()))
         {
-            LOG_W("NameServer: address %s is already registered.\n", sckt_addr.mUrl.c_str());
-            return false;
+            return true;
         }
     }
 
@@ -1457,10 +1468,11 @@ void CNameServer::createTCPAllocator()
     createTCPAllocator(mTCPAllocators);
 }
 
-IAddressAllocator *CNameServer::getTCPAllocator(const std::string &ip_address)
+IAddressAllocator *CNameServer::getTCPAllocator(tTCPAllocatorTbl &allocator_tbl,
+                                                const std::string &ip_address)
 {
-    auto it = mTCPAllocators.find(ip_address);
-    if (it == mTCPAllocators.end())
+    auto it = allocator_tbl.find(ip_address);
+    if (it == allocator_tbl.end())
     {
 #if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
         // For windows, TCP is also used for local communication
@@ -1472,6 +1484,11 @@ IAddressAllocator *CNameServer::getTCPAllocator(const std::string &ip_address)
         return 0;
     }
     return &it->second;
+}
+
+IAddressAllocator *CNameServer::getTCPAllocator(const std::string &ip_address)
+{
+    return getTCPAllocator(mTCPAllocators, ip_address);
 }
 
 void CNameServer::allocateTCPAddress(IAddressAllocator &allocator, FdbServerType svc_type,
@@ -1596,30 +1613,33 @@ void CNameServer::onBark(CFdbSession * session)
 bool CNameServer::bindNsAddress(tAddressDescTbl &addr_tbl)
 {
     bool success = true;
-    for (auto it = addr_tbl.begin(); it != addr_tbl.end(); ++it)
+    for (auto it = addr_tbl.begin(); it != addr_tbl.end();)
     {
-        if (it->mStatus == CFdbAddressDesc::ADDR_BOUND)
+        auto the_it = it;
+        ++it;
+        if (the_it->mStatus == CFdbAddressDesc::ADDR_BOUND)
         {
             continue;
         }
-        auto url = it->mAddress.mUrl.c_str();
+        auto url = the_it->mAddress.mUrl.c_str();
         auto sk = doBind(url);
         if (sk)
         {
-            it->mStatus = CFdbAddressDesc::ADDR_BOUND;
+            the_it->mStatus = CFdbAddressDesc::ADDR_BOUND;
             CFdbSocketInfo socket_info;
             if (sk->getUDPSocketInfo(socket_info) && FDB_VALID_PORT(socket_info.mAddress->mPort))
             {
-                it->mUDPPort = socket_info.mAddress->mPort;
+                the_it->mUDPPort = socket_info.mAddress->mPort;
             }
             else
             {
-                it->mUDPPort = FDB_INET_PORT_INVALID;
+                the_it->mUDPPort = FDB_INET_PORT_INVALID;
             }
         }
         else
         {
             LOG_E("NameServer: Fail to bind address: %s!\n", url);
+            addr_tbl.erase(the_it);
             success = false;
         }
         
