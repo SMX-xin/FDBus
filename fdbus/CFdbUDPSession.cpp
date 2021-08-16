@@ -32,6 +32,11 @@ CFdbUDPSession::CFdbUDPSession(CFdbSessionContainer *container, CSocketImp *sock
 CFdbUDPSession::~CFdbUDPSession()
 {
     mContainer->mUDPSession = 0;
+    if (mContainer->mUDPSocket)
+    {
+        delete mContainer->mUDPSocket;
+        mContainer->mUDPSocket = 0;
+    }
     if (mSocket)
     {
         delete mSocket;

@@ -95,6 +95,7 @@ struct CFdbLogParams
     // for logsvc
     int32_t fdb_disable_std_output;
     int32_t fdb_log_compress;
+    int32_t fdb_exportable_level;
 
     // for logviewer
     EFdbCfgMode fdb_config_mode;

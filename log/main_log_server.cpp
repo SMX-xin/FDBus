@@ -40,6 +40,14 @@ public:
                        gFdbLogConfig.fdb_max_log_file_size * 1024,
                        gFdbLogConfig.fdb_log_compress)
     {
+        if (gFdbLogConfig.fdb_exportable_level < 0)
+        {
+            setExportableLevel(FDB_EXPORTABLE_DOMAIN);
+        }
+        else
+        {
+            setExportableLevel(gFdbLogConfig.fdb_exportable_level);
+        }
         mEnableGlogalLogger = checkLogEnabled(gFdbLogConfig.fdb_disable_global_logger, false);
         mEnableGlobalTrace = checkLogEnabled(gFdbLogConfig.fdb_disable_global_trace, false);
     }

@@ -36,6 +36,12 @@ public:
         , mReq(req)
     {}
     CBaseJob::Ptr mReq;
+protected:
+    void onAsyncError(Ptr &ref, NFdbBase::FdbMsgStatusCode code, const char *reason)
+    {
+        auto reply_msg = castToMessage<CFdbMessage *>(mReq);
+        reply_msg->status(mReq, code, reason);
+    }
 };
 
 CBaseEndpoint::CBaseEndpoint(const char *name, CBaseWorker *worker, CFdbBaseContext *context,
@@ -49,6 +55,7 @@ CBaseEndpoint::CBaseEndpoint(const char *name, CBaseWorker *worker, CFdbBaseCont
     , mKeepAliveInterval(0)
     , mKeepAliveRetries(0)
     , mSSLContext(0)
+    , mExportableLevel(FDB_EXPORTABLE_NODE_INTERNAL)
 {
     autoRemove(false);
     mContext = context ? context : FDB_CONTEXT;
@@ -917,7 +924,8 @@ void CBaseEndpoint::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
             if (session)
             {
                 invokeSideband(query.sid(), new CQueryPeerSessionMsg(FDB_SIDEBAND_QUERY_SESSION_INFO,
-                                                                     msg_ref, session->qos()), 0, 0, 5000);
+                                                                     msg_ref, session->qos()), 0, 0,
+                                                                     FDB_QUERY_MAX_TIMEOUT);
             }
             else
             {
@@ -933,22 +941,24 @@ void CBaseEndpoint::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
 
 void CBaseEndpoint::onSidebandReply(CBaseJob::Ptr &msg_ref)
 {
-    auto msg = castToMessage<CQueryPeerSessionMsg *>(msg_ref);
-    if (msg->isStatus())
-    {
-        int32_t id;
-        std::string reason;
-        msg->decodeStatus(id, reason);
-        auto reply_msg = castToMessage<CFdbMessage *>(msg->mReq);
-        reply_msg->status(msg->mReq, id, reason.c_str());
-        return;
-    }
+    auto msg = castToMessage<CFdbMessage *>(msg_ref);
     switch (msg->code())
     {
         case FDB_SIDEBAND_QUERY_SESSION_INFO:
         {
-            auto reply_msg = castToMessage<CFdbMessage *>(msg->mReq);
-            reply_msg->reply(msg->mReq, msg->getPayloadBuffer(), msg->getPayloadSize());
+            auto query_msg = castToMessage<CQueryPeerSessionMsg *>(msg_ref);
+            if (query_msg->isStatus())
+            {
+                int32_t id;
+                std::string reason;
+                query_msg->decodeStatus(id, reason);
+                auto reply_msg = castToMessage<CFdbMessage *>(query_msg->mReq);
+                reply_msg->status(query_msg->mReq, id, reason.c_str());
+                return;
+            }
+
+            auto reply_msg = castToMessage<CFdbMessage *>(query_msg->mReq);
+            reply_msg->reply(query_msg->mReq, query_msg->getPayloadBuffer(), query_msg->getPayloadSize());
         }
         break;
         default:
@@ -977,6 +987,11 @@ void CBaseEndpoint::updateSessionInfo(CFdbSession *session)
             //  is the same as that of TCP socket
             session->container()->bindUDPSocket(sinfo_connected.mConn->mSelfAddress.mAddr.c_str());
         }
+        else if (!session->container()->getUDPSession())
+        {   // if udp session is destroyed due to CFdbUDPSession::onError(),
+            // rebind to the UDP port.
+            session->container()->bindUDPSocket(0);
+        }
 
         CFdbSocketInfo socket_info;
         if (session->container()->getUDPSocketInfo(socket_info) &&
@@ -996,13 +1011,28 @@ void CBaseEndpoint::updateSessionInfo(CFdbSession *session)
     sendSideband(session, FDB_SIDEBAND_SESSION_INFO, builder);
 }
 
-CFdbSession *CBaseEndpoint::connected(const CFdbSocketAddr &addr)
+CFdbSession *CBaseEndpoint::connectedSession(const CFdbSocketAddr &addr)
 {
     auto &containers = getContainer();
     for (auto it = containers.begin(); it != containers.end(); ++it)
     {
         auto container = it->second;
-        auto session = container->connected(addr);
+        auto session = container->connectedSession(addr);
+        if (session)
+        {
+            return session;
+        }
+    }
+    return 0;
+}
+
+CFdbSession *CBaseEndpoint::connectedSession(EFdbSecureType sec_type)
+{
+    auto &containers = getContainer();
+    for (auto it = containers.begin(); it != containers.end(); ++it)
+    {
+        auto container = it->second;
+        auto session = container->connectedSession(sec_type);
         if (session)
         {
             return session;

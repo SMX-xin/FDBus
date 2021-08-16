@@ -99,16 +99,19 @@ void CClientSocket::onSessionDeleted(CFdbSession *session)
             }
             if (client->doConnect(url.c_str()))
             {
-                LOG_E("CClientSocket: shutdown but reconnected to %s@%s.\n", client->nsName().c_str(), url.c_str());
+                LOG_E("CClientSocket: client %s shutdown but reconnected to %s@%s.\n",
+                      client->name().c_str(), client->nsName().c_str(), url.c_str());
             }
             else
             {
-                LOG_E("CClientSocket: shutdown fail to reconnect to %s@%s.\n", client->nsName().c_str(), url.c_str());
+                LOG_E("CClientSocket: client %s shutdown fail to reconnect to %s@%s.\n",
+                      client->name().c_str(), client->nsName().c_str(), url.c_str());
             }
         }
         else
         {
-            LOG_E("CClientSocket: %s shutdown but try to request address and connect again...\n", client->nsName().c_str());
+            LOG_E("CClientSocket: client %s shutdown but try to request address of and connect again...\n",
+                  client->name().c_str(), client->nsName().c_str());
         }
     }
     else
@@ -223,7 +226,14 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
         return 0;
     }
 
-    auto session = connected(addr);
+    // Address connection policy:
+    // for the same address, only one secure and one inscure connect;
+    // for different addresses, only one for secure and another for insecure
+    auto session = connectedSession(addr);
+    if (!session)
+    {
+        session = connectedSession(addr.mSecure ? FDB_SEC_SECURE : FDB_SEC_INSECURE);
+    }
     if (session)
     {
         if ((skt_type != FDB_SOCKET_IPC) && (udp_port >= FDB_INET_PORT_AUTO))
@@ -253,15 +263,15 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
             updateSecurityLevel(session);
             if (addConnectedSession(sk, session))
             {
-                LOG_I("CBaseClient: Server %s, address %s is connected.\n",
-                        nsName().c_str(), addr.mAddr.c_str());
+                LOG_I("CBaseClient: Client %s, Server %s, address %s is connected.\n",
+                        name().c_str(), nsName().c_str(), addr.mAddr.c_str());
                 activateReconnect(true);
                 return sk;
             }
             else
             {
-                LOG_E("CBaseClient: Server %s, fail to connect to %s!\n",
-                        nsName().c_str(), addr.mAddr.c_str());
+                LOG_E("CBaseClient: Client %s, Server %s, fail to connect to %s!\n",
+                        name().c_str(), nsName().c_str(), addr.mAddr.c_str());
                 delete session;
                 deleteSocket(skid);
                 return 0;

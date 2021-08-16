@@ -63,7 +63,8 @@ public:
     bool sendUDPMessage(CFdbMessage *msg);
     bool getUDPSocketInfo(CFdbSocketInfo &info);
 
-    CFdbSession *connected(const CFdbSocketAddr &addr);
+    CFdbSession *connectedSession(const CFdbSocketAddr &addr);
+    CFdbSession *connectedSession(EFdbSecureType sec_type);
     CFdbSession *bound(const CFdbSocketAddr &addr);
 
     void pendingUDPPort(int32_t udp_port)

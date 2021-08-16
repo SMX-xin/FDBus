@@ -14,23 +14,30 @@
  * limitations under the License.
  */
 
-#ifndef _CHOSTPROXY_H_
-#define _CHOSTPROXY_H_
+#ifndef _CINTRAHOSTPROXY_H_
+#define _CINTRAHOSTPROXY_H_
 
 #include <map>
 #include "CBaseHostProxy.h"
-#include "CFdbIfNameServer.h"
 #include <utils/CNsConfig.h>
 #include <common_base/CFdbMsgDispatcher.h>
+#include "CSvcAddrUtils.h"
 
 class CInterNameProxy;
 class CNameServer;
-class CQueryServiceMsg;
 class CFdbSession;
+
+namespace NFdbBase {
+    class FdbMsgServiceTable;
+    class FdbMsgHostAddressList;
+    class FdbMsgExportableSvcAddress;
+    class FdbMsgHostAddress;
+}
+
 class CIntraHostProxy : public CBaseHostProxy
 {
 public:
-    CIntraHostProxy(CNameServer *ns, const char *host_name = "");
+    CIntraHostProxy(CNameServer *ns);
     ~CIntraHostProxy();
 
     void forwardServiceListener(FdbMsgCode_t msg_code
@@ -41,20 +48,23 @@ public:
     {
         return mNameServer;
     }
-    std::string &hostName() /* local */
-    {
-        return mHostName;
-    }
     void deleteNameProxy(CInterNameProxy *proxy);
-    void queryServiceReq(CBaseJob::Ptr &msg_ref);
-    void finalizeServiceQuery(NFdbBase::FdbMsgServiceTable *svc_tbl, CQueryServiceMsg *query);
+    void prepareQueryService(tPendingServiceReqTbl *pending_tbl,
+                             NFdbBase::FdbMsgServiceTable *svc_tbl);
+    bool sendQueryServiceReq(CBaseJob::Ptr &msg_ref,
+                             tPendingServiceReqTbl *pending_tbl,
+                             NFdbBase::FdbMsgServiceTable *svc_tbl);
 
-    void getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl, CFdbSession *session);
+    void getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl);
     std::string &getSelfIp()
     {
         return mSelfIp;
     }
-    void exportSvcAddress(NFdbBase::FdbMsgExportSvcAddress &svc_address_tbl);
+    void postSvcTable(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
+    void broadcastExternalService(bool remove,FdbMsgCode_t msg_code,
+                                  const char *svc_name = 0, CFdbMessage *msg = 0);
+    void dumpExportedSvcInfo(NFdbBase::FdbMsgExportableSvcAddress &svc_info_tbl);
+    bool sendQueryExportableServiceReq(CFdbMessage *msg);
 protected:
     void onReply(CBaseJob::Ptr &msg_ref);
     void onBroadcast(CBaseJob::Ptr &msg_ref);
@@ -65,22 +75,24 @@ private:
     typedef std::map<std::string, CInterNameProxy *> tNameProxyTbl;
     tNameProxyTbl mNameProxyTbl;
     CNameServer *mNameServer;
-    CFdbMessageHandle<CIntraHostProxy> mNotifyHdl;
-    std::string mHostName;
     std::string mSelfIp;
+    tSvcAddrDescTbl mSvcAddrTbl;
 
-    void onHostOnlineNotify(CBaseJob::Ptr &msg_ref);
+    void onHostOnlineNotify(CFdbMessage *msg);
     void onHeartbeatOk(CBaseJob::Ptr &msg_ref);
     void hostOnline(FdbMsgCode_t code);
     void hostOnline();
     void hostOffline();
     void isolate(tNameProxyTbl::iterator &it);
 
-
     bool importTokens(const NFdbBase::FdbMsgHostAddress &host_addr,
                                         CBaseEndpoint *endpoint);
     bool getNsAddress(NFdbBase::FdbMsgHostAddress &host_addr, CFdbSession *session,
                       std::string &ns_ip, std::string &ns_url);
+    void broadcastOneExtService(CFdbSvcAddress &exported_addr, bool remove, 
+                                 FdbMsgCode_t msg_code, CFdbMessage *msg);
+    void broadcastExternalService(tSvcAddrDescTbl &svc_addr_tbl, bool remove, 
+                                  FdbMsgCode_t msg_code, const char *svc_name = 0, CFdbMessage *msg = 0);
 };
 
 #endif

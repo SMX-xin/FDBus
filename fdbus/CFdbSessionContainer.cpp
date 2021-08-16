@@ -117,6 +117,11 @@ bool CFdbSessionContainer::bindUDPSocket(const char *ip_address, int32_t udp_por
     {
         udp_port = mPendingUDPPort;
     }
+    else
+    {
+        mPendingUDPPort = udp_port;
+    }
+
     if (!mSocket || (udp_port == FDB_INET_PORT_INVALID))
     {
         return false;
@@ -130,12 +135,12 @@ bool CFdbSessionContainer::bindUDPSocket(const char *ip_address, int32_t udp_por
     if (mUDPSocket)
     {
         const CFdbSocketAddr &udp_addr = mUDPSocket->getAddress();
-        if (udp_addr.mPort == udp_port)
-        {
-            return true;
-        }
         if (mUDPSession)
         {
+            if (udp_addr.mPort == udp_port)
+            {
+                return true;
+            }
             delete mUDPSession;
             mUDPSession = 0;
         }
@@ -181,7 +186,6 @@ bool CFdbSessionContainer::bindUDPSocket(const char *ip_address, int32_t udp_por
             }
 
             const CFdbSocketAddr &newly_addr = socket_imp->getAddress();
-            mPendingUDPPort = newly_addr.mPort;
             return true;
         }
         else
@@ -210,13 +214,41 @@ bool CFdbSessionContainer::getUDPSocketInfo(CFdbSocketInfo &info)
     return false;
 }
 
-CFdbSession *CFdbSessionContainer::connected(const CFdbSocketAddr &addr)
+CFdbSession *CFdbSessionContainer::connectedSession(const CFdbSocketAddr &addr)
 {
     for (auto it = mConnectedSessionTable.begin();
             it != mConnectedSessionTable.end(); ++it)
     {
         auto session = *it;
         if (session->connected(addr))
+        {
+            return session;
+        }
+    }
+    return 0;
+}
+
+CFdbSession *CFdbSessionContainer::connectedSession(EFdbSecureType sec_type)
+{
+    for (auto it = mConnectedSessionTable.begin();
+            it != mConnectedSessionTable.end(); ++it)
+    {
+        auto session = *it;
+        if (sec_type == FDB_SEC_INSECURE)
+        {
+            if (!session->isSecure())
+            {
+                return session;
+            }
+        }
+        else if (sec_type == FDB_SEC_SECURE)
+        {
+            if (session->isSecure())
+            {
+                return session;
+            }
+        }
+        else
         {
             return session;
         }

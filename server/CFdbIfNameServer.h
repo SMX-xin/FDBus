@@ -17,9 +17,14 @@
 #ifndef __CFDINTERFACENAMESERVER_H__
 #define __CFDINTERFACENAMESERVER_H__
 
+#include <string>
+#include <list>
 #include <common_base/CFdbSimpleSerializer.h>
 #include <utils/CFdbIfMsgTokens.h>
 #include <common_base/CBaseSysDep.h>
+#include <common_base/CFdbToken.h>
+
+typedef std::list<std::string> tPendingServiceReqTbl;
 
 namespace NFdbBase {
 enum FdbNsMsgCode
@@ -32,17 +37,18 @@ enum FdbNsMsgCode
     REQ_QUERY_SERVICE_INTER_MACHINE = 4,
 
     REQ_QUERY_HOST_LOCAL = 5,
+    REQ_NS_QUERY_EXPORTABLE_SERVICE = 6,
 
-    NTF_SERVICE_ONLINE = 6,
-    NTF_SERVICE_ONLINE_INTER_MACHINE = 7,
-    NTF_MORE_ADDRESS = 8,
-    NTF_SERVICE_ONLINE_MONITOR = 9,
-    NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE = 10,
+    NTF_SERVICE_ONLINE = 0,
+    NTF_SERVICE_ONLINE_INTER_MACHINE = 1,
+    NTF_MORE_ADDRESS = 2,
+    NTF_SERVICE_ONLINE_MONITOR = 3,
+    NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE = 4,
 
-    NTF_HOST_ONLINE_LOCAL = 11,
-    NTF_HOST_INFO = 12,
+    NTF_HOST_ONLINE_LOCAL = 5,
+    NTF_HOST_INFO = 6,
 
-    NTF_WATCHDOG = 13
+    NTF_WATCHDOG = 7
 };
 
 enum FdbHsMsgCode
@@ -52,12 +58,17 @@ enum FdbHsMsgCode
     REQ_QUERY_HOST = 2,
     REQ_HEARTBEAT_OK = 3,
     REQ_LOCAL_HOST_READY = 4,
+    REQ_EXTERNAL_HOST_READY = 5,
     REQ_POST_LOCAL_SVC_ADDRESS = 7,
     REQ_POST_DOMAIN_SVC_ADDRESS = 8,
+    REQ_REGISTER_EXTERNAL_DOMAIN = 9,
+    REQ_UNREGISTER_EXTERNAL_DOMAIN = 10,
+    REQ_HS_QUERY_EXPORTABLE_SERVICE = 11,
 
     NTF_HOST_ONLINE = 0,
     NTF_HEART_BEAT = 1,
-    NTF_GLOBAL_SVC_ADDRESS = 2,
+    NTF_EXPORT_SVC_ADDRESS_EXTERNAL = 2,
+    NTF_EXPORT_SVC_ADDRESS_INTERNAL = 3,
 };
 
 class FdbMsgAddressItem : public IFdbParcelable
@@ -145,6 +156,14 @@ public:
         sckt_addr.mUrl = mTCPIPCUrl;
         sckt_addr.mSecure = mIsSecure;
     }
+    int32_t exportable_level()
+    {
+        return mExportableLevel;
+    }
+    void set_exportable_level(int32_t level)
+    {
+        mExportableLevel = level;
+    }
     void serialize(CFdbSimpleSerializer &serializer) const
     {
         serializer << mTCPIPCAddress
@@ -152,6 +171,7 @@ public:
                    << (uint8_t)mType
                    << mTCPIPCUrl
                    << mIsSecure
+                   << mExportableLevel
                    << mOptions;
         if (mOptions & mMaskHasUDPPort)
         {
@@ -166,6 +186,7 @@ public:
                      >> type
                      >> mTCPIPCUrl
                      >> mIsSecure
+                     >> mExportableLevel
                      >> mOptions;
         mType = (EFdbSocketType)type;
         if (mOptions & mMaskHasUDPPort)
@@ -177,10 +198,10 @@ private:
     std::string mTCPIPCAddress;
     int32_t mTCPPort;
     EFdbSocketType mType;
-
     std::string mTCPIPCUrl;
     int32_t mUDPPort;
     bool mIsSecure;
+    int32_t mExportableLevel;
     uint8_t mOptions;
         static const uint8_t mMaskHasUDPPort = 1 << 0;
 };
@@ -228,6 +249,18 @@ public:
     {
         mEndpointName = name;
     }
+    std::string &domain_name()
+    {
+        return mDomainName;
+    }
+    void set_domain_name(const std::string &name)
+    {
+        mDomainName = name;
+    }
+    void set_domain_name(const char *name)
+    {
+        mDomainName = name;
+    }
     bool is_local() const
     {
         return mIsLocal;
@@ -262,11 +295,30 @@ public:
         return !!(mOptions & mMaskTokenList);
     }
 
+    void populateTokens(const CFdbToken::tTokenList &tokens)
+    {
+        mTokenList.clear_tokens();
+        for (auto it = tokens.begin(); it != tokens.end(); ++it)
+        {
+            mTokenList.add_tokens(*it);
+        }
+    }
+
+    void dumpTokens(CFdbToken::tTokenList &tokens)
+    {
+        const auto &t = mTokenList.tokens();
+        for (auto it = t.pool().begin(); it != t.pool().end(); ++it)
+        {
+            tokens.push_back(*it);
+        }
+    }
+
     void serialize(CFdbSimpleSerializer &serializer) const
     {
         serializer << mServiceName
                    << mHostName
                    << mEndpointName
+                   << mDomainName
                    << mIsLocal
                    << (uint32_t)mPid
                    << mAddressList
@@ -282,6 +334,7 @@ public:
         deserializer >> mServiceName
                      >> mHostName
                      >> mEndpointName
+                     >> mDomainName
                      >> mIsLocal
                      >> pid
                      >> mAddressList
@@ -290,14 +343,15 @@ public:
         {
             deserializer >> mTokenList;
         }
-		mPid = (CBASE_tProcId)pid;
+        mPid = (CBASE_tProcId)pid;
     }
 private:
     std::string mServiceName;
     std::string mHostName;
     std::string mEndpointName;
+    std::string mDomainName;
     bool mIsLocal;
-	CBASE_tProcId mPid;
+    CBASE_tProcId mPid;
     CFdbParcelableArray<FdbMsgAddressItem> mAddressList;
     FdbMsgTokens mTokenList;
     uint8_t mOptions;
@@ -387,11 +441,12 @@ class FdbMsgServerName : public IFdbParcelable
 public:
     FdbMsgServerName()
         : mFlag(0)
+        , mExportableLevel(FDB_EXPORTABLE_NODE_INTERNAL)
     {
     }
-#define FDB_NS_LOCAL_ONLY (1 << 0)
-#define FDB_NS_ALLOW_TCP_NORMAL     (1 << 1)
-#define FDB_NS_ALLOW_TCP_SECURE     (1 << 2)
+#define FDB_NS_LOCAL_ONLY               (1 << 0)
+#define FDB_NS_ALLOW_TCP_NORMAL         (1 << 1)
+#define FDB_NS_ALLOW_TCP_SECURE         (1 << 2)
     std::string &name()
     {
         return mName;
@@ -464,6 +519,14 @@ public:
             mFlag &= ~FDB_NS_ALLOW_TCP_SECURE;
         }
     }
+    int32_t exportable_level() const
+    {
+        return mExportableLevel;
+    }
+    void set_exportable_level(int32_t level)
+    {
+        mExportableLevel = level;
+    }
 
     uint8_t flag() const
     {
@@ -474,21 +537,24 @@ public:
     {
         serializer << mName
                    << mFlag
-                   << mEndpointName;
+                   << mEndpointName
+                   << mExportableLevel;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
         deserializer >> mName
                      >> mFlag
-                     >> mEndpointName;
+                     >> mEndpointName
+                     >> mExportableLevel;
     }
 private:
     std::string mName;
     std::string mEndpointName;
     uint8_t mFlag;
+    int32_t mExportableLevel;
 };
 
-class FdbMsgExportSvcAddress : public IFdbParcelable
+class FdbMsgExportableSvcAddress : public IFdbParcelable
 {
 public:
     CFdbParcelableArray<FdbMsgAddressList> &svc_address_list()
@@ -509,6 +575,77 @@ public:
     }
 private:
     CFdbParcelableArray<FdbMsgAddressList> mSvcAddrList;
+};
+
+class FdbMsgHostRegisterReq : public IFdbParcelable
+{
+public:
+    FdbMsgHostRegisterReq()
+        : mOptions(0)
+    {}
+    std::string &ip_address()
+    {
+        return mIpAddress;
+    }
+    void set_ip_address(const std::string &address)
+    {
+        mIpAddress = address;
+    }
+    void set_ip_address(const char *address)
+    {
+        mIpAddress = address;
+    }
+    std::string &host_name()
+    {
+        return mHostName;
+    }
+    void set_host_name(const std::string &name)
+    {
+        mHostName = name;
+    }
+    void set_host_name(const char *name)
+    {
+        mHostName = name;
+    }
+    void set_cred(const char *cred)
+    {
+        mCred = cred;
+        mOptions |= mMaskCred;
+    }
+    std::string &cred()
+    {
+        return mCred;
+    }
+    bool has_cred() const
+    {
+        return !!(mOptions & mMaskCred);
+    }
+    void serialize(CFdbSimpleSerializer &serializer) const
+    {
+        serializer << mIpAddress
+                   << mHostName
+                   << mOptions;
+        if (mOptions & mMaskCred)
+        {
+            serializer << mCred;
+        }
+    }
+    void deserialize(CFdbSimpleDeserializer &deserializer)
+    {
+        deserializer >> mIpAddress
+                     >> mHostName
+                     >> mOptions;
+        if (mOptions & mMaskCred)
+        {
+            deserializer >> mCred;
+        }
+    }
+private:
+    std::string mIpAddress;
+    std::string mHostName;
+    std::string mCred;
+    uint8_t mOptions;
+        static const uint8_t mMaskCred = 1 << 0;
 };
 
 class FdbMsgHostAddress : public IFdbParcelable
@@ -558,20 +695,7 @@ public:
     {
         return !!(mOptions & mMaskTokenList);
     }
-    void set_cred(const char *cred)
-    {
-        mCred = cred;
-        mOptions |= mMaskCred;
-    }
-    std::string &cred()
-    {
-        return mCred;
-    }
-    bool has_cred() const
-    {
-        return !!(mOptions & mMaskCred);
-    }
-    FdbMsgExportSvcAddress &export_svc_address()
+    FdbMsgExportableSvcAddress &export_svc_address()
     {
         return mSvcAddrList;
     }
@@ -586,10 +710,6 @@ public:
         {
             serializer << mTokenList;
         }
-        if (mOptions & mMaskCred)
-        {
-            serializer << mCred;
-        }
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
@@ -602,21 +722,131 @@ public:
         {
             deserializer >> mTokenList;
         }
-        if (mOptions & mMaskCred)
-        {
-            deserializer >> mCred;
-        }
     }
 private:
     std::string mIpAddress;
     std::string mHostName;
     CFdbParcelableArray<FdbMsgAddressItem> mAddressList;
     FdbMsgTokens mTokenList;
-    std::string mCred;
-    FdbMsgExportSvcAddress mSvcAddrList;
+    FdbMsgExportableSvcAddress mSvcAddrList;
     uint8_t mOptions;
         static const uint8_t mMaskTokenList = 1 << 0;
-        static const uint8_t mMaskCred = 1 << 1;
+};
+
+class FdbMsgDomainRegisterReq : public IFdbParcelable
+{
+public:
+    FdbMsgDomainRegisterReq()
+        : mOptions(0)
+    {}
+    std::string &domain_name()
+    {
+        return mDomainName;
+    }
+    void set_domain_name(const std::string &name)
+    {
+        mDomainName = name;
+    }
+    void set_domain_name(const char *name)
+    {
+        mDomainName = name;
+    }
+    void set_cred(const char *cred)
+    {
+        mCred = cred;
+        mOptions |= mMaskCred;
+    }
+    std::string &cred()
+    {
+        return mCred;
+    }
+    bool has_cred() const
+    {
+        return !!(mOptions & mMaskCred);
+    }
+    void serialize(CFdbSimpleSerializer &serializer) const
+    {
+        serializer << mDomainName
+                   << mOptions;
+        if (mOptions & mMaskCred)
+        {
+            serializer << mCred;
+        }
+    }
+    void deserialize(CFdbSimpleDeserializer &deserializer)
+    {
+        deserializer >> mDomainName 
+                     >> mOptions;
+        if (mOptions & mMaskCred)
+        {
+            deserializer >> mCred;
+        }
+    }
+private:
+    std::string mDomainName;
+    std::string mCred;
+    uint8_t mOptions;
+        static const uint8_t mMaskCred = 1 << 0;
+};
+
+
+class FdbMsgDomainAddress : public IFdbParcelable
+{
+public:
+    FdbMsgDomainAddress()
+        : mOptions(0)
+    {}
+    FdbMsgExportableSvcAddress &export_svc_address()
+    {
+        return mSvcAddrList;
+    }
+    std::string &domain_name()
+    {
+        return mDomainName;
+    }
+    void set_domain_name(const std::string &name)
+    {
+        mDomainName = name;
+    }
+    void set_domain_name(const char *name)
+    {
+        mDomainName = name;
+    }
+    FdbMsgTokens &token_list()
+    {
+        mOptions |= mMaskTokenList;
+        return mTokenList;
+    }
+    bool has_token_list() const
+    {
+        return !!(mOptions & mMaskTokenList);
+    }
+    void serialize(CFdbSimpleSerializer &serializer) const
+    {
+        serializer << mDomainName
+                   << mSvcAddrList
+                   << mOptions;
+        if (mOptions & mMaskTokenList)
+        {
+            serializer << mTokenList;
+        }
+    }
+    void deserialize(CFdbSimpleDeserializer &deserializer)
+    {
+        deserializer >> mDomainName 
+                     >> mSvcAddrList
+                     >> mOptions;
+        if (mOptions & mMaskTokenList)
+        {
+            deserializer >> mTokenList;
+        }
+    }
+private:
+    std::string mDomainName;
+    FdbMsgExportableSvcAddress mSvcAddrList;
+    FdbMsgTokens mTokenList;
+    uint8_t mOptions;
+        static const uint8_t mMaskTokenList = 1 << 0;
 };
 
 class FdbMsgHostRegisterAck : public IFdbParcelable
@@ -625,6 +855,21 @@ public:
     FdbMsgHostRegisterAck()
         : mOptions(0)
     {}
+    std::string &domain_name()
+    {
+        return mDomainName;
+    }
+    void set_domain_name(const char *dn)
+    {
+        if (dn)
+        {
+            mDomainName = dn;
+        }
+    }
+    void set_domain_name(const std::string &dn)
+    {
+        mDomainName = dn;
+    }
     NFdbBase::FdbMsgTokens &token_list()
     {
         mOptions |= mMaskTokenList;
@@ -637,7 +882,8 @@ public:
 
     void serialize(CFdbSimpleSerializer &serializer) const
     {
-        serializer << mOptions;
+        serializer << mDomainName
+                   << mOptions;
         if (mOptions & mMaskTokenList)
         {
             serializer << mTokenList;
@@ -645,13 +891,15 @@ public:
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
-        deserializer >> mOptions;
+        deserializer >> mDomainName
+                     >> mOptions;
         if (mOptions & mMaskTokenList)
         {
             deserializer >> mTokenList;
         }
     }
 private:
+    std::string mDomainName;
     FdbMsgTokens mTokenList;
     uint8_t mOptions;
         static const uint8_t mMaskTokenList = 1 << 0;
@@ -696,17 +944,24 @@ public:
     {
         return mAddressList.Add();
     }
+    FdbMsgExportableSvcAddress &export_svc_address()
+    {
+        return mSvcAddrList;
+    }
 
     void serialize(CFdbSimpleSerializer &serializer) const
     {
-        serializer << mAddressList;
+        serializer << mAddressList
+                   << mSvcAddrList;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
-        deserializer >> mAddressList;
+        deserializer >> mAddressList
+                     >> mSvcAddrList;
     }
 private:
     CFdbParcelableArray<FdbMsgHostAddress> mAddressList;
+    FdbMsgExportableSvcAddress mSvcAddrList;
 };
 
 class FdbMsgServiceInfo : public IFdbParcelable
@@ -748,16 +1003,26 @@ public:
         return mServiceTbl.Add();
     }
 
+    FdbMsgExportableSvcAddress &exported_service_tbl()
+    {
+        return mExportedSvcTbl;
+    }
+
     void serialize(CFdbSimpleSerializer &serializer) const
     {
-        serializer << mServiceTbl;
+        serializer << mServiceTbl
+                   << mExportedSvcTbl
+                   ;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
-        deserializer >> mServiceTbl;
+        deserializer >> mServiceTbl
+                     >> mExportedSvcTbl
+                     ;
     }
 private:
     CFdbParcelableArray<FdbMsgServiceInfo> mServiceTbl;
+    FdbMsgExportableSvcAddress mExportedSvcTbl;
 };
 
 class FdbMsgStatisticsData : public IFdbParcelable
@@ -930,7 +1195,7 @@ public:
         int8_t dog_status;
         uint8_t qos;
         int32_t sid;
-		uint32_t pid;
+        uint32_t pid;
         deserializer >> mPeerName
                      >> mPeerAddress
                      >> mSecurityLevel
@@ -946,7 +1211,7 @@ public:
         mDogStatus = (FdbMsgDogStatus)dog_status;
         mQOS = (EFdbQOS)qos;
         mSid = (FdbSessionId_t)sid;
-		mPid = (CBASE_tProcId)pid;
+        mPid = (CBASE_tProcId)pid;
     }
 private:
     std::string mPeerName;
@@ -1156,6 +1421,41 @@ public:
     
 private:
     CFdbParcelableArray<FdbMsgEventCacheItem> mCache;
+};
+
+class FdbMsgAllExportableService : public IFdbParcelable
+{
+public:
+    FdbMsgExportableSvcAddress &upstream_table()
+    {
+        return mUpstreamTable;
+    }
+    FdbMsgExportableSvcAddress &local_table()
+    {
+        return mLocalTable;
+    }
+    FdbMsgExportableSvcAddress &downstream_table()
+    {
+        return mDownstreamTable;
+    }
+    void serialize(CFdbSimpleSerializer &serializer) const
+    {
+        serializer << mUpstreamTable
+                   << mLocalTable
+                   << mDownstreamTable
+                   ; 
+    }
+    void deserialize(CFdbSimpleDeserializer &deserializer)
+    {
+        deserializer >> mUpstreamTable
+                     >> mLocalTable
+                     >> mDownstreamTable
+                     ; 
+    }
+private:
+    FdbMsgExportableSvcAddress mUpstreamTable;
+    FdbMsgExportableSvcAddress mLocalTable;
+    FdbMsgExportableSvcAddress mDownstreamTable;
 };
 
 }

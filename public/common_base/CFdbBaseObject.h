@@ -33,14 +33,6 @@ enum EFdbEndpointRole
     FDB_OBJECT_ROLE_UNKNOWN
 };
 
-enum EFdbSecureType
-{
-    FDB_SEC_INSECURE,
-    FDB_SEC_SECURE,
-    FDB_SEC_TRY_SECURE,
-    FDB_SEC_NO_CHECK
-};
-
 class CBaseWorker;
 class CFdbSession;
 class CBaseEndpoint;
@@ -50,8 +42,55 @@ struct CFdbSessionInfo;
 class CFdbWatchdog;
 class CFdbMsgProcessList;
 
-typedef CFdbMsgTable CFdbMsgSubscribeList;
-typedef CFdbMsgTable CFdbMsgTriggerList;
+class CFdbMsgSubscribeList : public CFdbMsgTable 
+{
+public:
+    void addNotifyItem(FdbMsgCode_t msg_code, const char *filter = 0)
+    {
+        auto item = add_subscribe_tbl();
+        item->set_msg_code(msg_code);
+        if (filter)
+        {
+            item->set_filter(filter);
+        }
+    }
+    void addNotifyGroup(FdbEventGroup_t event_group, const char *filter = 0)
+    {
+        addNotifyItem(fdbMakeEventGroup(event_group), filter);
+    }
+    void addUpdateItem(FdbMsgCode_t msg_code, const char *filter = 0)
+    {
+        auto item = add_subscribe_tbl();
+        item->set_msg_code(msg_code);
+        if (filter)
+        {
+            item->set_filter(filter);
+        }
+        item->set_type(FDB_SUB_TYPE_ON_REQUEST);
+    }
+    void addUpdateGroup(FdbEventGroup_t event_group, const char *filter = 0)
+    {
+        addUpdateItem(fdbMakeEventGroup(event_group), filter);
+    }
+};
+
+class CFdbMsgTriggerList : public CFdbMsgTable 
+{
+public:
+    void addTriggerItem(FdbMsgCode_t msg_code, const char *filter = 0)
+    {
+        auto item = add_subscribe_tbl();
+        item->set_msg_code(msg_code);
+        if (filter)
+        {
+            item->set_filter(filter);
+        }
+    }
+    void addTriggerGroup(FdbEventGroup_t event_group, const char *filter = 0)
+    {
+        addTriggerItem(fdbMakeEventGroup(event_group), filter);
+    }
+};
 
 struct CFdbOnlineInfo
 {

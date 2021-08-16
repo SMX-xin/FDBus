@@ -22,12 +22,14 @@
 class CNotificationCenter : public CBaseServer
 {
 public:
-    CNotificationCenter(const char *name = FDB_NOTIFICATION_CENTER_NAME, char **peer_array = 0, uint32_t num_peers = 0)
+    CNotificationCenter(const char *name, char **peer_array, uint32_t num_peers,
+                        int32_t self_exportable_level)
         : CBaseServer(name ? name : FDB_NOTIFICATION_CENTER_NAME)
     {
         enableEventCache(true);
         enableEventRoute(true);
         enableUDP(true);
+        setExportableLevel((self_exportable_level < 0) ? FDB_EXPORTABLE_DOMAIN : self_exportable_level);
         for (uint32_t i = 0; i < num_peers; ++i)
         {
             addPeerRouter(peer_array[i]);
@@ -40,9 +42,11 @@ int main(int argc, char **argv)
     int32_t help = 0;
     char *server_name = 0;
     char *peers = 0;
+    int32_t self_exportable_level = -1;
     const struct fdb_option core_options[] = {
             { FDB_OPTION_STRING, "server_name", 'n', &server_name },
             { FDB_OPTION_STRING, "peers", 'p', &peers },
+            { FDB_OPTION_INTEGER, "self_exportable_level", 'l', &self_exportable_level },
             { FDB_OPTION_BOOLEAN, "help", 'h', &help }
     };
 
@@ -54,10 +58,11 @@ int main(int argc, char **argv)
                                            FDB_DEF_TO_STR(FDB_VERSION_MINOR) "."
                                            FDB_DEF_TO_STR(FDB_VERSION_BUILD) << std::endl;
         std::cout << "    LIB version " << CFdbContext::getFdbLibVersion() << std::endl;
-        std::cout << "Usage: ntfcenter[ -n service name][ -p peer_name_1[,peer_name_2][,...]]" << std::endl;
+        std::cout << "Usage: ntfcenter[ -n service name][ -p peer_name_1[,peer_name_2][,...]][-l exportable level]" << std::endl;
         std::cout << "FDBus Notification Center" << std::endl;
         std::cout << "    -n: FDBus service name for notification center" << std::endl;
         std::cout << "    -p: Server name of connected notification centers, separated by ','" << std::endl;
+        std::cout << "    -l self_level: specify exportable level of NC" << std::endl;
         return 0;
     }
 
@@ -66,7 +71,7 @@ int main(int argc, char **argv)
 
     FDB_CONTEXT->init();
     
-    CNotificationCenter nc(server_name, peer_array, num_peers);
+    CNotificationCenter nc(server_name, peer_array, num_peers, self_exportable_level);
     nc.bind();
     FDB_CONTEXT->start(FDB_WORKER_EXE_IN_PLACE);
     return 0;

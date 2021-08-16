@@ -207,41 +207,13 @@ int32_t CBaseSocketFactory::buildSvcAddress(const char *host_name, CFdbSocketAdd
     return 0;
 }
 
-bool CBaseSocketFactory::getIpAddress(tIpAddressTbl &addr_tbl)
+bool CBaseSocketFactory::getIpAddress(CFdbInterfaceTable &addr_tbl)
 {
-    return getLinuxIpAddress(addr_tbl);
+    return getIpAddressLinux(addr_tbl);
 }
-
-bool CBaseSocketFactory::getIpAddress(std::string &address, const char *if_name)
+bool CBaseSocketFactory::sameSubnet(const char *ip1, const char *ip2, const char *mask)
 {
-    tIpAddressTbl addr_tbl;
-    if (getLinuxIpAddress(addr_tbl))
-    {
-        tIpAddressTbl::iterator it;
-        if (if_name && (if_name[0] != '\0'))
-        {
-            it = addr_tbl.find(if_name);
-            if (it != addr_tbl.end())
-            {
-                address = it->second;
-                return true;
-            }
-        }
-        else
-        {
-            for (it = addr_tbl.begin(); it != addr_tbl.end(); ++it)
-            {
-                if (!it->second.compare("127.0.0.1"))
-                {
-                    continue;
-                }
-                address = it->second;
-                return true;
-            }
-        }
-    }
-
-    return false;
+    return sameSubnetLinux(ip1, ip2, mask);
 }
 
 void CBaseSocketFactory::buildUrl(std::string &url, const char *ip_addr, const char *port, bool secure)
@@ -285,5 +257,18 @@ void CBaseSocketFactory::buildUrl(std::string &url, const char *svc_name)
 {
     url = FDB_URL_SVC;
     url = url + ":" + svc_name;
+}
+
+void CFdbSocketAddr::buildUrl()
+{
+    if (mType == FDB_SOCKET_IPC)
+    {
+        mUrl = FDB_URL_IPC;
+        mUrl = mUrl + ":" + mAddr;
+    }
+    else
+    {
+        CBaseSocketFactory::buildUrl(mUrl, mAddr.c_str(), mPort, mSecure);
+    }
 }
 

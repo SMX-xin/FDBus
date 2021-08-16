@@ -34,7 +34,7 @@ public:
 class CXServer : public CBaseServer
 {
 public:
-    CXServer(const char *name, CBaseWorker *worker = 0)
+    CXServer(const char *name, int32_t self_exportable_level, CBaseWorker *worker = 0)
         : CBaseServer(name, worker)
     {
         mTimer = new CStatisticTimer(this);
@@ -42,6 +42,7 @@ public:
         enableUDP(true);
         enableAysncRead(true);
         enableAysncWrite(true);
+        setExportableLevel((self_exportable_level < 0) ? FDB_EXPORTABLE_DOMAIN : self_exportable_level);
     }
     void doStatistic(CMethodLoopTimer<CXServer> *timer)
     {
@@ -146,6 +147,25 @@ CStatisticTimer::CStatisticTimer(CXServer *server)
 
 int main(int argc, char **argv)
 {
+    int32_t help = 0;
+    int32_t self_exportable_level = -1;
+    const struct fdb_option core_options[] = {
+        { FDB_OPTION_INTEGER, "self_level", 'l', &self_exportable_level },
+        { FDB_OPTION_BOOLEAN, "help", 'h', &help}
+    };
+    fdb_parse_options(core_options, ARRAY_LENGTH(core_options), &argc, argv);
+    if (help)
+    {
+        std::cout << "FDBus - Fast Distributed Bus" << std::endl;
+        std::cout << "    SDK version " << FDB_DEF_TO_STR(FDB_VERSION_MAJOR) "."
+                                           FDB_DEF_TO_STR(FDB_VERSION_MINOR) "."
+                                           FDB_DEF_TO_STR(FDB_VERSION_BUILD) << std::endl;
+        std::cout << "    LIB version " << CFdbContext::getFdbLibVersion() << std::endl;
+        std::cout << "Usage: fdbxserver[ -l exportable level]" << std::endl;
+        std::cout << "    -l self_level: specify exportable level of name server" << std::endl;
+        return 0;
+    }
+
     FDB_CONTEXT->enableLogger(false);
     /* start fdbus context thread */
     FDB_CONTEXT->start();
@@ -153,7 +173,7 @@ int main(int argc, char **argv)
     fdb_statistic_worker = new CBaseWorker();
     fdb_statistic_worker->start();
 
-    auto server = new CXServer(FDB_XTEST_NAME);
+    auto server = new CXServer(FDB_XTEST_NAME, self_exportable_level);
     server->bind();
 
     /* convert main thread into worker */

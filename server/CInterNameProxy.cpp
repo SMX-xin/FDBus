@@ -44,7 +44,7 @@ private:
     CBaseJob::Ptr mMsgRef;
 };
 
-CQueryServiceMsg::CQueryServiceMsg(tPendingReqTbl *pending_tbl,
+CQueryServiceMsg::CQueryServiceMsg(tPendingServiceReqTbl *pending_tbl,
                                     NFdbBase::FdbMsgServiceTable *svc_tbl,
                                     CBaseJob::Ptr &req,
                                     const std::string &host_ip,
@@ -64,7 +64,7 @@ CQueryServiceMsg::~CQueryServiceMsg()
 
 void CQueryServiceMsg::onAsyncError(Ptr &ref, NFdbBase::FdbMsgStatusCode code, const char *reason)
 {
-    mHostProxy->finalizeServiceQuery(0, this);
+    mHostProxy->nameServer()->finalizeServiceQuery(0, this);
 }
 
 CInterNameProxy::CInterNameProxy(CIntraHostProxy *host_proxy,
@@ -76,7 +76,7 @@ CInterNameProxy::CInterNameProxy(CIntraHostProxy *host_proxy,
     , mNsUrl(ns_url)
     , mHostName(host_name)
 {
-    mName = host_proxy->hostName();
+    mName = host_proxy->nameServer()->hostName();
     mName += "(remote)";
 }
 
@@ -266,7 +266,8 @@ void CInterNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
             if (code == NFdbBase::NTF_SERVICE_ONLINE)
             {
                 CFdbToken::tTokenList tokens;
-                name_server->dumpTokens(tokens, msg_addr_list);
+                msg_addr_list.dumpTokens(tokens);
+                msg_addr_list.token_list().clear_tokens();
                 if (initial_sub_msg)
                 {
                     name_server->broadcastSvcAddrLocal(tokens, msg_addr_list, initial_sub_msg);
@@ -297,14 +298,14 @@ void CInterNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
     }
 }
 
-void CInterNameProxy::queryServiceTbl(CQueryServiceMsg *msg)
+bool CInterNameProxy::queryServiceTbl(CFdbMessage *msg)
 {
-    invoke(msg, 0, 0, 5000);
+    return connected() ? invoke(msg, 0, 0, FDB_QUERY_MAX_TIMEOUT) : false;
 }
 
 void CInterNameProxy::onReply(CBaseJob::Ptr &msg_ref)
 {
-    auto msg = castToMessage<CQueryServiceMsg *>(msg_ref);
+    auto msg = castToMessage<CFdbMessage *>(msg_ref);
     if (!msg)
     {
         LOG_E("CInterNameProxy: reply message cannot be casted to CQueryServiceMsg!\n");
@@ -312,14 +313,15 @@ void CInterNameProxy::onReply(CBaseJob::Ptr &msg_ref)
     }
     if (msg->isStatus())
     {
-        if (msg->isError())
-        {
-            int32_t id;
-            std::string reason;
-            msg->decodeStatus(id, reason);
-            LOG_I("CInterNameProxy: status is received: msg code: %d, id: %d, reason: %s\n", msg->code(), id, reason.c_str());
-        }
+        int32_t id;
+        std::string reason;
+        msg->decodeStatus(id, reason);
+        LOG_I("CInterNameProxy: status is received: msg code: %d, id: %d, reason: %s\n", msg->code(), id, reason.c_str());
 
+        if (msg->code() == NFdbBase::REQ_QUERY_SERVICE_INTER_MACHINE)
+        {
+            mHostProxy->nameServer()->finalizeServiceQuery(0, msg);
+        }
         return;
     }
 
@@ -329,11 +331,14 @@ void CInterNameProxy::onReply(CBaseJob::Ptr &msg_ref)
         {
             NFdbBase::FdbMsgServiceTable svc_tbl;
             CFdbParcelableParser parser(svc_tbl);
-            if (!msg->deserialize(parser))
+            if (msg->deserialize(parser))
             {
-                return;
+                mHostProxy->nameServer()->finalizeServiceQuery(&svc_tbl, msg);
             }
-            mHostProxy->finalizeServiceQuery(&svc_tbl, msg);
+            else
+            {
+                mHostProxy->nameServer()->finalizeServiceQuery(0, msg);
+            }
         }
         break;
         default:

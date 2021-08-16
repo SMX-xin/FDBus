@@ -183,10 +183,10 @@ protected:
 
         /* add all events to subscribe list */
         CFdbMsgSubscribeList subscribe_list;
-        addNotifyItem(subscribe_list, NTF_ELAPSE_TIME, "my_filter");
-        addNotifyItem(subscribe_list, NTF_ELAPSE_TIME, "raw_buffer");
-        addNotifyItem(subscribe_list, NTF_CJSON_TEST);
-        addNotifyGroup(subscribe_list, MEDIA_GROUP_1);
+        subscribe_list.addNotifyItem(NTF_ELAPSE_TIME, "my_filter");
+        subscribe_list.addNotifyItem(NTF_ELAPSE_TIME, "raw_buffer");
+        subscribe_list.addNotifyItem(NTF_CJSON_TEST);
+        subscribe_list.addNotifyGroup(MEDIA_GROUP_1);
         /*
          * register NTF_MANUAL_UPDATE for manual update: it will not
          * update unless update() is called

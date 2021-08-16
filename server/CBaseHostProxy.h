@@ -35,8 +35,21 @@ public:
     {
         return mHostUrl;
     }
+    std::string &domainName()
+    {
+        return mDomainName;
+    }
+    void setDomainName(const char *dn)
+    {
+        if (dn)
+        {
+            mDomainName = dn;
+        }
+    }
+    
 protected:
     std::string mHostUrl;
+    std::string mDomainName;
 
     void onBroadcast(CBaseJob::Ptr &msg_ref);
     void onOnline(const CFdbOnlineInfo &info);

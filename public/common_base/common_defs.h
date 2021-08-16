@@ -20,7 +20,7 @@
 #include <stdint.h>
 
 #define FDB_VERSION_MAJOR 5
-#define FDB_VERSION_MINOR 1
+#define FDB_VERSION_MINOR 3
 #define FDB_VERSION_BUILD 0
 
 #define FDB_INVALID_ID (~0)
@@ -200,6 +200,22 @@ enum EFdbQOS
 #define fdb_false 0
 #define fdb_true (!fdb_false)
 
+#define FDB_QUERY_MAX_TIMEOUT       12000
+
 typedef uint8_t fdb_bool_t;
+
+#define FDB_EXPORTABLE_NODE_INTERNAL    0 // visible inside node (not exportable)
+#define FDB_EXPORTABLE_DOMAIN           1 // visible inside the same domain
+#define FDB_EXPORTABLE_SITE             9 // visible insied a site
+#define FDB_EXPORTABLE_CUSTOM_BEGIN     10 // from here exportable level can be customized
+#define FDB_EXPORTABLE_ANY              INT32_MAX
+
+enum EFdbSecureType
+{
+    FDB_SEC_INSECURE,
+    FDB_SEC_SECURE,
+    FDB_SEC_TRY_SECURE,
+    FDB_SEC_NO_CHECK
+};
 
 #endif

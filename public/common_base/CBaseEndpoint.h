@@ -64,9 +64,17 @@ public:
      * Kick out a session (usually called by server to kick out a client)
      */
     void kickOut(FdbSessionId_t sid);
-    uint32_t getSessionCount()
+    uint32_t getSessionCount() const
     {
         return mSecureSessionCnt + mInsecureSessionCnt;
+    }
+    uint32_t getNormalSessionCount() const
+    {
+        return mInsecureSessionCnt;
+    }
+    uint32_t getSecureSessionCount() const
+    {
+        return mSecureSessionCnt;
     }
 
     bool connected(EFdbSecureType sec_type = FDB_SEC_TRY_SECURE)
@@ -250,6 +258,16 @@ public:
         return !!(mFlag & FDB_EP_ALLOW_TCP_SECURE) && mSSLContext;
     }
 
+    int32_t exportableLevel() const
+    {
+        return mExportableLevel;
+    }
+
+    void setExportableLevel(int32_t level)
+    {
+        mExportableLevel = level;
+    }
+
     bool validSvcName() const
     {
         return !!(mFlag & FDB_EP_VALID_SVC_NAME);
@@ -382,6 +400,7 @@ private:
     std::string mPublicKey;
     std::string mPrivateKey;
     void *mSSLContext;
+    int32_t mExportableLevel;
     
     CFdbSession *preferredPeer(EFdbQOS qos);
     void checkAutoRemove();
@@ -402,7 +421,8 @@ private:
     int32_t checkSecurityLevel(const char *token);
     void updateSecurityLevel();
     void updateSessionInfo(CFdbSession *session);
-    CFdbSession *connected(const CFdbSocketAddr &addr);
+    CFdbSession *connectedSession(const CFdbSocketAddr &addr);
+    CFdbSession *connectedSession(EFdbSecureType sec_type);
     CFdbSession *bound(const CFdbSocketAddr &addr);
     virtual const CApiSecurityConfig *getApiSecurityConfig()
     {
@@ -419,6 +439,7 @@ private:
     friend class CBaseClient;
     friend class CIntraNameProxy;
     friend class CIntraHostProxy;
+    friend class CInterHostProxy;
     friend class CFdbEventRouter;
     friend class CFdbBaseObject;
     friend class CServerSocket;

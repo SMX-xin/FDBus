@@ -17,14 +17,48 @@
 #ifndef _CBASESOCKETFACTORY_H_
 #define _CBASESOCKETFACTORY_H_
 
-#include <map>
+#include <list>
 #include <string>
 #include "CSocketImp.h"
+
+struct CFdbInterfaceTable
+{
+public:
+    struct IfDesc
+    {
+        std::string mIpAddr;
+        std::string mMask;
+        std::string mIfName;
+    };
+    typedef std::list<IfDesc> tIpAddressTbl;
+    tIpAddressTbl mAddrTbl;
+    const IfDesc *findByIp(const char *ip_addr) const
+    {
+        for (auto it = mAddrTbl.begin(); it != mAddrTbl.end(); ++it)
+        {
+            if (it->mIpAddr == ip_addr)
+            {
+                return &(*it);
+            }
+        }
+        return 0;
+    }
+    const IfDesc *findByName(const char *name) const
+    {
+        for (auto it = mAddrTbl.begin(); it != mAddrTbl.end(); ++it)
+        {
+            if (it->mIfName == name)
+            {
+                return &(*it);
+            }
+        }
+        return 0;
+    }
+};
 
 class CBaseSocketFactory
 {
 public:
-    typedef std::map<std::string, std::string> tIpAddressTbl;
     static CClientSocketImp *createClientSocket(CFdbSocketAddr &addr);
     static CClientSocketImp *createClientSocket(const char *url);
     static CServerSocketImp *createServerSocket(CFdbSocketAddr &addr);
@@ -32,12 +66,12 @@ public:
     static CUDPSocketImp *createUDPSocket(CFdbSocketAddr &addr);
     static CUDPSocketImp *createUDPSocket(const char *url);
     static bool parseUrl(const char *url, CFdbSocketAddr &addr);
-    static bool getIpAddress(tIpAddressTbl &addr_tbl);
-    static bool getIpAddress(std::string &address, const char *if_name = 0);
+    static bool getIpAddress(CFdbInterfaceTable &addr_tbl);
     static void buildUrl(std::string &url, const char *ip_addr, const char *port, bool secure);
     static void buildUrl(std::string &url, const char *ip_addr, int32_t port, bool secure);
     static void buildUrl(std::string &url, uint32_t uds_id, const char *ipc_path = 0);
     static void buildUrl(std::string &url, const char *svc_name);
+    static bool sameSubnet(const char *ip1, const char *ip2, const char *mask);
 
 private:
     static int32_t buildINetAddress(const char *host_addr, CFdbSocketAddr &addr);
