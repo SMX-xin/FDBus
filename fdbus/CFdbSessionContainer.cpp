@@ -184,8 +184,6 @@ bool CFdbSessionContainer::bindUDPSocket(const char *ip_address, int32_t udp_por
             {
                 mUDPSession->setUDPDestAddr(mPeerUDPIp.c_str(), mPeerUDPPort);
             }
-
-            const CFdbSocketAddr &newly_addr = socket_imp->getAddress();
             return true;
         }
         else
