@@ -84,6 +84,7 @@ typedef int socklen_t;
 #include <sys/ioctl.h>
 #include <net/if.h>
 #include <stddef.h>
+#include <ifaddrs.h>
 //#include <scm_cred.h>
 
 #define M_INVALID_SOCKET (-1)
@@ -1031,68 +1032,63 @@ void sckt::getIpAddress(CFdbInterfaceTable &addr_tbl)
     if (pAdapterInfo)
         FREE(pAdapterInfo);
 #else
-    int sock_fd;
-    struct ifreq buf[MAXINTERFACES];
-    struct ifconf ifc;
-    int interface_num;
-    const char *addr;//[ADDR_LEN];
+    struct ifaddrs *ifaddr;
+    int family, s;
+    char host[NI_MAXHOST];
 
-    if((sock_fd = socket(AF_INET, SOCK_DGRAM, 0)) < 0)
+    if (getifaddrs(&ifaddr) == -1)
     {
-        throw sckt::Exc("Create socket failed");
+        perror("getifaddrs");
+        return;
     }
-    ifc.ifc_len = sizeof(buf);
-    ifc.ifc_req = buf;
-    if(ioctl(sock_fd, SIOCGIFCONF, (char *)&ifc) < 0)
+
+    /* Walk through linked list, maintaining head pointer so we
+       can free list later. */
+
+    for (struct ifaddrs *ifa = ifaddr; ifa != NULL;
+            ifa = ifa->ifa_next)
     {
-        close(sock_fd);
-        throw sckt::Exc("Get a list of interface addresses failed");
-    }
-    
-    interface_num = (int)(ifc.ifc_len / sizeof(struct ifreq));
-
-    while(interface_num--)
-    {
-        if(ioctl(sock_fd, SIOCGIFFLAGS, (char *)&buf[interface_num]) < 0)
+        if (ifa->ifa_addr == NULL)
+        {
+            continue;
+        }
+        if (!ifa->ifa_name)
         {
             continue;
         }
 
-        if(!(buf[interface_num].ifr_flags & IFF_UP))
+        family = ifa->ifa_addr->sa_family;
+        // TODO: support both IPv4 & IPv6
+        // if ((family == AF_INET) || (family == AF_INET6))
+        if (family == AF_INET)
         {
-            continue;
-        }
-        addr_tbl.mAddrTbl.resize(addr_tbl.mAddrTbl.size() + 1);
-        auto &if_desc = addr_tbl.mAddrTbl.back();
-        if_desc.mIfName = buf[interface_num].ifr_name;
+            addr_tbl.mAddrTbl.resize(addr_tbl.mAddrTbl.size() + 1);
+            auto &if_desc = addr_tbl.mAddrTbl.back();
+            if_desc.mIfName = ifa->ifa_name;
 
-        if(ioctl(sock_fd, SIOCGIFADDR, (char *)&buf[interface_num]) < 0)
-        {
-            // fail to get address
-            continue;
-        }
-        char str[INET_ADDRSTRLEN];
-        addr = inet_ntop(AF_INET, &((struct sockaddr_in*)(&buf[interface_num].ifr_addr))->sin_addr,
-                         str, sizeof(str));
-        if (addr)
-        {
-            if_desc.mIpAddr = const_cast<char *>(addr);
-        }
+            auto size = (family == AF_INET) ? sizeof(struct sockaddr_in) :
+                                              sizeof(struct sockaddr_in6);
+            host[0] = '\0';
+            s = getnameinfo(ifa->ifa_addr, size, host, NI_MAXHOST,
+                            NULL, 0, NI_NUMERICHOST);
+            if (s != 0)
+            {
+                printf("getnameinfo() failed: %s\n", gai_strerror(s));
+            }
+            if_desc.mIpAddr = host;
 
-        if(ioctl(sock_fd, SIOCGIFNETMASK, (char *)&buf[interface_num]) < 0)
-        {
-            // fail to get address
-            continue;
-        }
-        addr = inet_ntop(AF_INET, &((struct sockaddr_in*)(&buf[interface_num].ifr_netmask))->sin_addr,
-                         str, sizeof(str));
-        if (addr)
-        {
-            if_desc.mMask = const_cast<char *>(addr);
+            host[0] = '\0';
+            s = getnameinfo(ifa->ifa_netmask, size, host, NI_MAXHOST,
+                            NULL, 0, NI_NUMERICHOST);
+            if (s != 0)
+            {
+                printf("getnameinfo() failed: %s\n", gai_strerror(s));
+            }
+            if_desc.mMask = host;
         }
     }
 
-    close(sock_fd);
+    freeifaddrs(ifaddr);
 #endif
 }
 

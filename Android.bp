@@ -96,7 +96,6 @@ cc_library_shared {
     export_include_dirs: ["public"],
 
     local_include_dirs: [],
-
 }
 
 //=====================================================================================
@@ -136,7 +135,6 @@ cc_library_shared {
         "frameworks/base/core/jni",
         "frameworks/base/core/jni/include",
     ],
-
 }
 
 //=====================================================================================
@@ -256,7 +254,9 @@ cc_binary {
         "server/main_ns.cpp",
         "server/CNameServer.cpp",
         "server/CInterNameProxy.cpp",
-        "server/CHostProxy.cpp",
+        "server/CIntraHostProxy.cpp",
+        "server/CBaseHostProxy.cpp",
+        "server/CSvcAddrUtils.cpp",
         "security/CServerSecurityConfig.cpp",
     ],
 
@@ -291,6 +291,9 @@ cc_binary {
         "server/main_hs.cpp",
         "server/CHostServer.cpp",
         "security/CHostSecurityConfig.cpp",
+        "server/CInterHostProxy.cpp",
+        "server/CBaseHostProxy.cpp",
+        "server/CSvcAddrUtils.cpp",
     ],
 
     shared_libs: [
@@ -298,7 +301,6 @@ cc_binary {
         "liblog",
         "libutils",
     ],
-
 }
 
 //=====================================================================================
@@ -326,7 +328,6 @@ cc_binary {
         "liblog",
         "libutils",
     ],
-
 }
 
 //=====================================================================================
@@ -354,7 +355,6 @@ cc_binary {
         "liblog",
         "libutils",
     ],
-
 }
 
 //=====================================================================================
@@ -382,7 +382,6 @@ cc_binary {
         "liblog",
         "libutils",
     ],
-
 }
 
 //=====================================================================================
@@ -414,7 +413,6 @@ cc_binary {
         "liblog",
         "libutils",
     ],
-
 }
 
 //=====================================================================================
@@ -445,7 +443,6 @@ cc_binary {
         "liblog",
         "libutils",
     ],
-
 }
 
 //=====================================================================================
@@ -505,7 +502,6 @@ cc_binary {
         "liblog",
         "libutils",
     ],
-
 }
 
 FDB_IDL_EXAMPLE_H = "<" + FDB_IDL_GEN_DIR + "/common.base.Example.pb.h>"
@@ -543,7 +539,6 @@ cc_binary {
     proto: {
         type: "full",
     },
-
 }
 
 //=====================================================================================
@@ -580,7 +575,6 @@ cc_binary {
     proto: {
         type: "full",
     },
-
 }
 
 //=====================================================================================
@@ -607,7 +601,6 @@ cc_binary {
         "liblog",
         "libutils",
     ],
-
 }
 
 //=====================================================================================
@@ -634,7 +627,6 @@ cc_binary {
         "liblog",
         "libutils",
     ],
-
 }
 
 //=====================================================================================
@@ -671,7 +663,6 @@ cc_binary {
     proto: {
         type: "full",
     },
-
 }
 
 //=====================================================================================
@@ -705,5 +696,4 @@ cc_binary {
     proto: {
         type: "full",
     },
-
 }
