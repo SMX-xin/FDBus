@@ -18,9 +18,9 @@
 #include <common_base/CFdbContext.h>
 #include <common_base/CFdbMessage.h>
 #include <common_base/CFdbSession.h>
-#include <common_base/CBaseSocketFactory.h>
 #include "CIntraHostProxy.h"
 #include "CNameServer.h"
+#include "CSvcAddrUtils.h"
 #include <utils/Log.h>
 
 #define FDB_MSG_TYPE_SUBSCRIBE (FDB_MSG_TYPE_SYSTEM + 1)
@@ -157,65 +157,7 @@ void CInterNameProxy::removeServiceMonitorListener(const char *svc_name)
 
 void CInterNameProxy::validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdbSession *session)
 {
-    // empty means dropping, so should broadcast anyway
-    if (!session || msg_addr_list.address_list().pool().empty())
-    {
-        return;
-    }
-
-    // make sure 1) UDS and FDB_LOCAL_HOST is not broadcasted;
-    //           2) FDB_IP_ALL_INTERFACE is replaced with peer address
-    //           3) order of interface:
-    //              identical to peer -> all interface (should be replaced) -> others
-    std::string peer_ip;
-    session->peerIp(peer_ip);
-
-    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem>::tPool &pool =
-                                    msg_addr_list.address_list().vpool();
-    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> best_candidates;
-    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> all_if_candidates;
-    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> fallback_candidates;
-    for (auto it = pool.begin(); it != pool.end(); ++it)
-    {
-        if ((it->address_type() == FDB_SOCKET_IPC) || (it->tcp_ipc_address() == FDB_LOCAL_HOST))
-        {
-        }
-        else if (it->tcp_ipc_address() == peer_ip)
-        {
-            auto item = best_candidates.Add();
-            *item = *it;
-        }
-        else if ((it->tcp_ipc_address() == FDB_IP_ALL_INTERFACE) && !peer_ip.empty())
-        {
-            auto item = all_if_candidates.Add();
-            *item = *it;
-            item->set_tcp_ipc_address(peer_ip);
-            CBaseSocketFactory::buildUrl(item->tcp_ipc_url(), peer_ip.c_str(),
-                                         it->tcp_port(), it->is_secure());
-        }
-        else
-        {
-            auto item = fallback_candidates.Add();
-            *item = *it;
-        }
-    }
-    if (!best_candidates.vpool().empty())
-    {
-        msg_addr_list.address_list().vpool() = best_candidates.vpool();
-    }
-    else if (!all_if_candidates.vpool().empty())
-    {
-        msg_addr_list.address_list().vpool() = all_if_candidates.vpool();
-    }
-    else if (fallback_candidates.vpool().empty())
-    {
-        msg_addr_list.address_list().vpool() = fallback_candidates.vpool();
-    }
-    else
-    {
-        LOG_E("CInterNameProxy: unable to broadcast address for service %s!\n",
-              msg_addr_list.service_name().c_str());
-    }
+    CSvcAddrUtils::validateUrl(msg_addr_list, session);
 }
 
 void CInterNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)

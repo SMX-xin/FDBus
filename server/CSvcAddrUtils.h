@@ -17,16 +17,21 @@
 #ifndef __CSVCADDRESSUTILS_H__
 #define __CSVCADDRESSUTILS_H__
 
-#include <map>
 #include <list>
 #include <common_base/CSocketImp.h>
 #include <common_base/CFdbToken.h>
+#include <common_base/CBaseSocketFactory.h>
+
+class CFdbSession;
 
 namespace NFdbBase {
     class FdbMsgExportableSvcAddress;
     class FdbMsgAddressList;
     class FdbMsgAddressItem;
 }
+
+template <class E>
+class CFdbParcelableArray;
 
 struct CFdbSocketAddrTbl
 {
@@ -50,7 +55,7 @@ struct CFdbSvcAddress
     CFdbToken::tTokenList mTokens;
 };
 // mapping between service name and service address
-typedef std::map<std::string, CFdbSvcAddress> tSvcAddrDescTbl;
+typedef std::list<CFdbSvcAddress> tSvcAddrDescTbl;
 
 class CSvcAddrUtils
 {
@@ -69,7 +74,12 @@ public:
                                 tSvcAddrDescTbl &removed_svc_tbl);
     static void printExternalSvc(const CFdbSvcAddress &svc, const char *prefix);
     static void printExternalSvcTbl(const tSvcAddrDescTbl &svc_tbl, const char *prefix);
-    static void clearDuplicateService(tSvcAddrDescTbl &original, const tSvcAddrDescTbl &duplicate);
+    static void removeDuplicateService(tSvcAddrDescTbl &original, const tSvcAddrDescTbl &duplicate);
+    static void validateUrl(NFdbBase::FdbMsgExportableSvcAddress &msg_addr_tbl, CFdbSession *session);
+    static void validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdbSession *session);
+    static void verifyUrl(CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> &addr_pool,
+                                    CFdbSession *session);
+    static void verifyUrl(NFdbBase::FdbMsgExportableSvcAddress &msg_addr_tbl, CFdbSession *session);
 
 private:
     static void populateToHostInfo(NFdbBase::FdbMsgAddressList &addr_list, CFdbSvcAddress &exported_addr);
@@ -79,6 +89,7 @@ private:
     static bool checkExportable(int32_t current, int32_t desired, bool at_least);
     static void setAddressItem(const CFdbSocketAddrTbl &exported_item,
                                NFdbBase::FdbMsgAddressItem *msg_item);
+    static CFdbInterfaceTable mInterfaceTable;
 };
 
 #endif

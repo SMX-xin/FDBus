@@ -224,17 +224,19 @@ void CIntraHostProxy::broadcastExternalService(tSvcAddrDescTbl &svc_addr_tbl, bo
 {
     if (svc_name && (svc_name[0] != '\0'))
     {
-        auto it = svc_addr_tbl.find(svc_name);
-        if (it != svc_addr_tbl.end())
+        for (auto it = svc_addr_tbl.begin(); it != svc_addr_tbl.end(); ++it)
         {
-            broadcastOneExtService(it->second, remove, msg_code, msg);
+            if (it->mSvcName == svc_name)
+            {
+                broadcastOneExtService(*it, remove, msg_code, msg);
+            }
         }
     }
     else
     {
         for (auto it = svc_addr_tbl.begin(); it != svc_addr_tbl.end(); ++it)
         {
-            broadcastOneExtService(it->second, remove, msg_code, msg);
+            broadcastOneExtService(*it, remove, msg_code, msg);
         }
     }
 }
@@ -333,7 +335,8 @@ bool CIntraHostProxy::getNsAddress(NFdbBase::FdbMsgHostAddress &host_addr, CFdbS
         {
             continue;
         }
-        if ((it->tcp_ipc_address() == FDB_IP_ALL_INTERFACE) && !peer_ip.empty())
+        if ((it->tcp_ipc_address() == FDB_IP_ALL_INTERFACE) &&
+            !peer_ip.empty() && (peer_ip != FDB_LOCAL_HOST))
         {
             if (it->is_secure())
             {

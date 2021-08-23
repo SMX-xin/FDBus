@@ -220,6 +220,8 @@ void CHostServer::onLocalHostReady(CBaseJob::Ptr &msg_ref)
         return;
     }
 
+    auto session = msg->getSession();
+    CSvcAddrUtils::verifyUrl(host_addr.address_list(), session);
     auto it = mLocalHostTbl.find(msg->session());
     if (it != mLocalHostTbl.end())
     {
@@ -234,6 +236,7 @@ void CHostServer::onLocalHostReady(CBaseJob::Ptr &msg_ref)
             it->toSocketAddress(addr_desc);
         }
 
+        CSvcAddrUtils::verifyUrl(host_addr.export_svc_address(), session);
         updateLocalSvcTable(info, host_addr.export_svc_address());
 
         broadcastSingleHost(true, info);
@@ -259,6 +262,7 @@ void CHostServer::onExternalHostReady(CBaseJob::Ptr &msg_ref)
         auto &info = it->second;
         info.mReady = true;
 
+        CSvcAddrUtils::verifyUrl(domain_addr.export_svc_address(), msg->getSession());
         updateDomainSvcTable(info, domain_addr.export_svc_address());
     }
 }
@@ -358,7 +362,7 @@ void CHostServer::updateLocalSvcTable(CLocalHostInfo &host_info, NFdbBase::FdbMs
     // for local service, domain name is endpoint name of host server.
     for (auto it = host_info.mSvcAddrTbl.begin(); it != host_info.mSvcAddrTbl.end(); ++it)
     {
-        it->second.mDomainName = name();
+        it->mDomainName = name();
     }
     broadcastOnLocalSvcTableChanged();
 }
@@ -417,6 +421,7 @@ void CHostServer::onPostLocalSvcAddress(CBaseJob::Ptr &msg_ref)
     auto it = mLocalHostTbl.find(msg->session());
     if (it != mLocalHostTbl.end())
     {
+        CSvcAddrUtils::verifyUrl(svc_address_tbl, msg->getSession());
         updateLocalSvcTable(it->second, svc_address_tbl);
     }
 }
@@ -449,6 +454,8 @@ void CHostServer::onPostDomainSvcAddress(CBaseJob::Ptr &msg_ref)
         return;
     }
 
+    CSvcAddrUtils::verifyUrl(svc_address_tbl, msg->getSession());
+
     auto it = mExternalDomainTbl.find(msg->session());
     if (it != mExternalDomainTbl.end())
     {
@@ -480,7 +487,7 @@ void CHostServer::updateUpstreamSvcTable(tSvcAddrDescTbl &svc_desc_tbl,
     CSvcAddrUtils::populateToHostInfo(svc_address_tbl, svc_desc_tbl);
     for (auto it = mLocalHostTbl.begin(); it != mLocalHostTbl.end(); ++it)
     {
-        CSvcAddrUtils::clearDuplicateService(svc_desc_tbl, it->second.mSvcAddrTbl);
+        CSvcAddrUtils::removeDuplicateService(svc_desc_tbl, it->second.mSvcAddrTbl);
     }
     broadcastOnUpstreamSvcTableChanged();
 }

@@ -16,7 +16,11 @@
 
 #include "CSvcAddrUtils.h"
 #include "CFdbIfNameServer.h"
+#include <common_base/CFdbSession.h>
+#include <common_base/CBaseSocketFactory.h>
 #include <utils/Log.h>
+
+CFdbInterfaceTable CSvcAddrUtils::mInterfaceTable;
 
 void CSvcAddrUtils::setServiceInfo(const CFdbSvcAddress &exported_addr,
                                    NFdbBase::FdbMsgAddressList &export_addr_list)
@@ -110,7 +114,7 @@ void CSvcAddrUtils::populateFromHostInfo(const tSvcAddrDescTbl &svc_addr_tbl,
 {
     for (auto svc_it = svc_addr_tbl.begin(); svc_it != svc_addr_tbl.end(); ++svc_it)
     {
-        auto &exported_addr = svc_it->second;
+        auto &exported_addr = *svc_it;
         NFdbBase::FdbMsgAddressList *export_addr_list = 0;
         bool at_least;
         int32_t level;
@@ -143,7 +147,8 @@ void CSvcAddrUtils::populateToHostInfo(NFdbBase::FdbMsgExportableSvcAddress &svc
     for (auto svc_it = addr_tbl.vpool().begin(); svc_it != addr_tbl.vpool().end(); ++svc_it)
     {
         auto &addr_list = *svc_it;
-        auto &exported_addr = svc_addr_tbl[addr_list.service_name()];
+        svc_addr_tbl.resize(svc_addr_tbl.size() + 1);
+        auto &exported_addr = svc_addr_tbl.back();
         populateToHostInfo(addr_list, exported_addr);
     }
 }
@@ -183,10 +188,19 @@ void CSvcAddrUtils::compareSvcTable(NFdbBase::FdbMsgExportableSvcAddress &new_ad
     for (auto addr_it = addr_tbl.vpool().begin(); addr_it != addr_tbl.vpool().end(); ++addr_it)
     {
         auto &addr_list = *addr_it;
-        auto svc_it = current_svc_tbl.find(addr_list.service_name());
-        if (svc_it == current_svc_tbl.end())
+        bool found = false;
+        for (auto svc_it = current_svc_tbl.begin(); svc_it != current_svc_tbl.end(); ++svc_it)
         {
-            auto &exported_addr = added_svc_tbl[addr_list.service_name()];
+            if (svc_it->mSvcName == addr_list.service_name())
+            {
+                found = true;
+                break;
+            }
+        }
+        if (!found)
+        {
+            added_svc_tbl.resize(added_svc_tbl.size() + 1);
+            auto &exported_addr = added_svc_tbl.back();
             populateToHostInfo(addr_list, exported_addr);
         }
     }
@@ -195,12 +209,11 @@ void CSvcAddrUtils::compareSvcTable(NFdbBase::FdbMsgExportableSvcAddress &new_ad
     // it is regarded as removed
     for (auto svc_it = current_svc_tbl.begin(); svc_it != current_svc_tbl.end(); ++svc_it)
     {
-        auto &exported_addr = svc_it->second;
+        auto &exported_addr = *svc_it;
         bool found = false;
         for (auto addr_it = addr_tbl.vpool().begin(); addr_it != addr_tbl.vpool().end(); ++addr_it)
         {
-            auto &addr_list = *addr_it;
-            if (!exported_addr.mSvcName.compare(addr_list.service_name()))
+            if (addr_it->service_name() == exported_addr.mSvcName)
             {
                 found = true;
                 break;
@@ -208,7 +221,8 @@ void CSvcAddrUtils::compareSvcTable(NFdbBase::FdbMsgExportableSvcAddress &new_ad
         }
         if (!found)
         {
-            auto &removed_addr = removed_svc_tbl[exported_addr.mSvcName];
+            removed_svc_tbl.resize(removed_svc_tbl.size() + 1);
+            auto &removed_addr = removed_svc_tbl.back();
             removed_addr = exported_addr;
         }
     }
@@ -233,28 +247,43 @@ void CSvcAddrUtils::printExternalSvcTbl(const tSvcAddrDescTbl &svc_tbl, const ch
 {
     for (auto it = svc_tbl.begin(); it != svc_tbl.end(); ++it)
     {
-        printExternalSvc(it->second, prefix);
+        printExternalSvc(*it, prefix);
     }
 }
 
-void CSvcAddrUtils::clearDuplicateService(tSvcAddrDescTbl &original, const tSvcAddrDescTbl &duplicate)
+void CSvcAddrUtils::removeDuplicateService(tSvcAddrDescTbl &original, const tSvcAddrDescTbl &duplicate)
 {
     for (auto orig_it = original.begin(); orig_it != original.end();)
     {
-        auto &orig_svc = orig_it->second;
+        auto &orig_svc = *orig_it;
         auto the_it = orig_it;
         ++orig_it;
         for (auto dup_it = duplicate.begin(); dup_it != duplicate.end(); ++dup_it)
         {
             bool same_service = false;
-            auto dup_svc = dup_it->second;
+            auto dup_svc = *dup_it;
             if (orig_svc.mSvcName == dup_svc.mSvcName)
             {
                 for (auto orig_sock_it = orig_svc.mAddrTbl.begin(); orig_sock_it != orig_svc.mAddrTbl.end(); ++orig_sock_it)
                 {
                     for (auto dup_sock_it = dup_svc.mAddrTbl.begin(); dup_sock_it != dup_svc.mAddrTbl.end(); ++dup_sock_it)
                     {
-                        if (orig_sock_it->mAddress.mUrl == dup_sock_it->mAddress.mUrl)
+                        if (dup_sock_it->mAddress.mAddr == FDB_IP_ALL_INTERFACE)
+                        {
+                            if (mInterfaceTable.mAddrTbl.empty())
+                            {
+                                CBaseSocketFactory::getIpAddress(mInterfaceTable);
+                            }
+                            if (mInterfaceTable.findByIp(orig_sock_it->mAddress.mAddr.c_str()))
+                            {
+                                if (orig_sock_it->mAddress.mPort == dup_sock_it->mAddress.mPort)
+                                {
+                                    same_service = true;
+                                    break;
+                                }
+                            }
+                        }
+                        else if (orig_sock_it->mAddress.mUrl == dup_sock_it->mAddress.mUrl)
                         {   // if any address in list equal, the two services are regarded as the same
                             same_service = true;
                             break;
@@ -274,3 +303,119 @@ void CSvcAddrUtils::clearDuplicateService(tSvcAddrDescTbl &original, const tSvcA
         }
     }
 }
+
+void CSvcAddrUtils::validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdbSession *session)
+{
+    // empty means dropping, so should broadcast anyway
+    if (!session || msg_addr_list.address_list().pool().empty())
+    {
+        return;
+    }
+
+    // make sure 1) UDS and FDB_LOCAL_HOST is not broadcasted;
+    //           2) FDB_IP_ALL_INTERFACE is replaced with peer address
+    //           3) order of interface:
+    //              identical to peer -> all interface (should be replaced) -> others
+    std::string peer_ip;
+    session->peerIp(peer_ip);
+
+    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem>::tPool &pool =
+                                    msg_addr_list.address_list().vpool();
+    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> best_candidates;
+    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> all_if_candidates;
+    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> fallback_candidates;
+    for (auto it = pool.begin(); it != pool.end(); ++it)
+    {
+        if ((it->address_type() == FDB_SOCKET_IPC) || (it->tcp_ipc_address() == FDB_LOCAL_HOST))
+        {
+        }
+        else if (it->tcp_ipc_address() == peer_ip)
+        {
+            auto item = best_candidates.Add();
+            *item = *it;
+        }
+        else if ((it->tcp_ipc_address() == FDB_IP_ALL_INTERFACE) && !peer_ip.empty())
+        {
+            auto item = all_if_candidates.Add();
+            *item = *it;
+            item->set_tcp_ipc_address(peer_ip);
+            CBaseSocketFactory::buildUrl(item->tcp_ipc_url(), peer_ip.c_str(),
+                                         it->tcp_port(), it->is_secure());
+        }
+        else
+        {
+            auto item = fallback_candidates.Add();
+            *item = *it;
+        }
+    }
+    if (!best_candidates.vpool().empty())
+    {
+        msg_addr_list.address_list().vpool() = best_candidates.vpool();
+    }
+    else if (!all_if_candidates.vpool().empty())
+    {
+        msg_addr_list.address_list().vpool() = all_if_candidates.vpool();
+    }
+    else if (!fallback_candidates.vpool().empty())
+    {
+        msg_addr_list.address_list().vpool() = fallback_candidates.vpool();
+    }
+    else
+    {
+        LOG_E("CSvcAddrUtils: unable to broadcast address for service %s!\n",
+              msg_addr_list.service_name().c_str());
+    }
+}
+
+void CSvcAddrUtils::validateUrl(NFdbBase::FdbMsgExportableSvcAddress &msg_addr_tbl, CFdbSession *session)
+{
+    auto &addr_tbl = msg_addr_tbl.svc_address_list();
+    for (auto svc_it = addr_tbl.vpool().begin(); svc_it != addr_tbl.vpool().end(); ++svc_it)
+    {
+        validateUrl(*svc_it, session);
+    }
+}
+
+void CSvcAddrUtils::verifyUrl(CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> &addr_pool,
+                                CFdbSession *session)
+{
+    if (!session || addr_pool.pool().empty())
+    {
+        return;
+    }
+
+    std::string peer_ip;
+    session->peerIp(peer_ip);
+    if (peer_ip == FDB_LOCAL_HOST)
+    {
+        return;
+    }
+
+    for (auto it = addr_pool.vpool().begin(); it < addr_pool.vpool().end();)
+    {
+        if ((it->address_type() == FDB_SOCKET_IPC) || (it->tcp_ipc_address() == FDB_LOCAL_HOST))
+        {
+            it = addr_pool.vpool().erase(it);
+        }
+        else
+        {
+            if ((it->tcp_ipc_address() == FDB_IP_ALL_INTERFACE) && !peer_ip.empty())
+            {
+                it->set_tcp_ipc_address(peer_ip);
+                CBaseSocketFactory::buildUrl(it->tcp_ipc_url(), peer_ip.c_str(),
+                                             it->tcp_port(), it->is_secure());
+            }
+            ++it;
+        }
+    }
+}
+
+void CSvcAddrUtils::verifyUrl(NFdbBase::FdbMsgExportableSvcAddress &msg_addr_tbl, CFdbSession *session)
+{
+    auto &addr_tbl = msg_addr_tbl.svc_address_list();
+    for (auto svc_it = addr_tbl.vpool().begin(); svc_it != addr_tbl.vpool().end(); ++svc_it)
+    {
+        verifyUrl(svc_it->address_list(), session);
+    }
+}
+

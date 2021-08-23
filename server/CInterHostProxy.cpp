@@ -17,6 +17,7 @@
 #include "CInterHostProxy.h"
 #include <utils/Log.h>
 #include "CHostServer.h"
+#include "CSvcAddrUtils.h"
 
 CInterHostProxy::CInterHostProxy(CHostServer *hs, const char *host_url)
     : CBaseHostProxy(host_url)
@@ -45,6 +46,7 @@ void CInterHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
             {
                 return;
             }
+            CSvcAddrUtils::validateUrl(svc_address_tbl, msg->getSession());
             mHostServer->updateUpstreamSvcTable(mSvcAddrTbl, svc_address_tbl);
             break;
         }
