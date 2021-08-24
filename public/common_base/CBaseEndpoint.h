@@ -226,11 +226,11 @@ public:
         }
     }
 
-    bool enableTCP() const
+    bool TCPEnabled() const
     {
         return !!(mFlag & FDB_EP_ALLOW_TCP_NORMAL);
     }
-    void TCPEnabled(bool enable)
+    void enableTCP(bool enable)
     {
         if (enable)
         {

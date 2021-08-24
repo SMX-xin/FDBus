@@ -55,16 +55,13 @@ CBaseEndpoint::CBaseEndpoint(const char *name, CBaseWorker *worker, CFdbBaseCont
     , mKeepAliveInterval(0)
     , mKeepAliveRetries(0)
     , mSSLContext(0)
-    , mExportableLevel(FDB_EXPORTABLE_NODE_INTERNAL)
+    , mExportableLevel(FDB_EXPORTABLE_DOMAIN)
 {
     autoRemove(false);
     mContext = context ? context : FDB_CONTEXT;
     mContext->init(); // will not multi-initialization
     enableBlockingMode(false);
     mFlag |= FDB_EP_ALLOW_TCP_NORMAL | FDB_EP_ALLOW_TCP_SECURE | FDB_EP_ENABLE_UDP;
-#if 0
-    createSSL("cacert.pem", "privkey.pem");
-#endif
     mObjId = FDB_OBJECT_MAIN;
     mEndpoint = this;
     registerSelf();
