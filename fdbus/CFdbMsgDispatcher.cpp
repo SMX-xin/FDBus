@@ -110,7 +110,7 @@ bool CFdbEventDispatcher::processMessage(CBaseJob::Ptr &msg_ref, CFdbBaseObject 
         {
             tEvtHandlePtrTbl handles_to_invoke;
             auto &callbacks = it_callbacks->second;
-            if (registered_evt_tbl)
+            if (registered_evt_tbl && !registered_evt_tbl->empty())
             {
                 for (auto it_callback = callbacks.begin(); it_callback != callbacks.end(); ++it_callback)
                 {

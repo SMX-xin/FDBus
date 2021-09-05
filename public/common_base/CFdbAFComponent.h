@@ -52,6 +52,9 @@ public:
                                const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
                                CFdbBaseObject::tConnCallbackFn connect_callback = 0);
 
+    CBaseClient *queryService(const char *bus_name,
+                               CFdbBaseObject::tConnCallbackFn connect_callback = 0);
+
     // create FDBus server, bind bus name, and register callbacks
     // If the server is already created (bound), do not create (or bind) again
     // @bus_name - FDBus server name to be bound
@@ -59,6 +62,9 @@ public:
     // @connect_callback - handle called when client is connected/disconnected
     CBaseServer *offerService(const char *bus_name,
                                const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl,
+                               CFdbBaseObject::tConnCallbackFn connect_callback = 0);
+
+    CBaseServer *offerService(const char *bus_name,
                                CFdbBaseObject::tConnCallbackFn connect_callback = 0);
 
     CFdbEventDispatcher::tRegistryHandleTbl &getEventRegistryTbl()

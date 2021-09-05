@@ -117,7 +117,7 @@ void CFdbAFComponent::callQueryService(CBaseWorker *worker, CMethodJob<CFdbAFCom
     }
     auto handle = client->registerConnNotification(the_job->mConnCallback, mWorker);
     mConnHandleTbl.push_back(handle);
-    client->registerEventHandle(the_job->mEvtTbl, &mEventRegistryTbl);
+    client->doRegisterEventHandle(the_job->mEvtTbl, &mEventRegistryTbl);
     the_job->mClient = client;
 }
 
@@ -133,6 +133,13 @@ CBaseClient *CFdbAFComponent::queryService(const char *bus_name,
     auto job = new CQueryServiceJob(this, bus_name, evt_tbl, connect_callback, client);
     mContext->sendSyncEndeavor(job);
     return client;
+}
+
+CBaseClient *CFdbAFComponent::queryService(const char *bus_name,
+                                            CFdbBaseObject::tConnCallbackFn connect_callback)
+{
+    CFdbEventDispatcher::CEvtHandleTbl dummy_evt_tbl;
+    return queryService(bus_name, dummy_evt_tbl, connect_callback);
 }
 
 bool CFdbAFComponent::addEvtHandle(CFdbEventDispatcher::CEvtHandleTbl &hdl_table, FdbMsgCode_t code,
@@ -206,7 +213,7 @@ void CFdbAFComponent::callOfferService(CBaseWorker *worker, CMethodJob<CFdbAFCom
     }
     auto handle = server->registerConnNotification(the_job->mConnCallback, mWorker);
     mConnHandleTbl.push_back(handle);
-    server->registerMsgHandle(the_job->mMsgTbl);
+    server->doRegisterMsgHandle(the_job->mMsgTbl);
     the_job->mServer = server;
 }
 
@@ -222,6 +229,13 @@ CBaseServer *CFdbAFComponent::offerService(const char *bus_name,
     auto job = new COfferServiceJob(this, bus_name, msg_tbl, connect_callback, server);
     mContext->sendSyncEndeavor(job);
     return server;
+}
+
+CBaseServer *CFdbAFComponent::offerService(const char *bus_name,
+                                            CFdbBaseObject::tConnCallbackFn connect_callback)
+{
+    CFdbMsgDispatcher::CMsgHandleTbl dummy_msg_tbl;
+    return offerService(bus_name, dummy_msg_tbl, connect_callback);
 }
 
 bool CFdbAFComponent::addMsgHandle(CFdbMsgDispatcher::CMsgHandleTbl &hdl_table, FdbMsgCode_t code,

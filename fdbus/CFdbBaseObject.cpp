@@ -169,36 +169,28 @@ bool CFdbBaseObject::send(FdbMsgCode_t code
 bool CFdbBaseObject::publish(FdbMsgCode_t code, IFdbMsgBuilder &data, const char *topic,
                              bool force_update, EFdbQOS qos)
 {
-    auto msg = new CBaseMessage(code, this, FDB_INVALID_ID, qos);
+    auto msg = new CBaseMessage(code, this, topic, FDB_INVALID_ID, FDB_INVALID_ID, qos);
     if (!msg->serialize(data, this))
     {
         delete msg;
         return false;
     }
-    if (topic)
-    {
-        msg->topic(topic);
-    }
     msg->forceUpdate(force_update);
-    return msg->publish();
+    return (mRole == FDB_OBJECT_ROLE_CLIENT) ? msg->publish() : msg->broadcast();
 }
  
 bool CFdbBaseObject::publish(FdbMsgCode_t code, const void *buffer, int32_t size, const char *topic,
                              bool force_update, EFdbQOS qos, const char *log_data)
 {
-    auto msg = new CBaseMessage(code, this, FDB_INVALID_ID, qos);
+    auto msg = new CBaseMessage(code, this, topic, FDB_INVALID_ID, FDB_INVALID_ID, qos);
     msg->setLogData(log_data);
     if (!msg->serialize(buffer, size, this))
     {
         delete msg;
         return false;
     }
-    if (topic)
-    {
-        msg->topic(topic);
-    }
     msg->forceUpdate(force_update);
-    return msg->publish();
+    return (mRole == FDB_OBJECT_ROLE_CLIENT) ? msg->publish() : msg->broadcast();
 }
 
 bool CFdbBaseObject::publishNoQueue(FdbMsgCode_t code, const char *topic, const void *buffer, int32_t size,
@@ -1738,8 +1730,8 @@ bool CFdbBaseObject::subscribeEvents(const CFdbEventDispatcher::tEvtHandleTbl &e
     return subscribe(subscribe_list, new CAFCSubscribeMsg(reg_handle));
 }
 
-bool CFdbBaseObject::registerEventHandle(const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
-                                         CFdbEventDispatcher::tRegistryHandleTbl *reg_handle)
+bool CFdbBaseObject::doRegisterEventHandle(const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
+                                           CFdbEventDispatcher::tRegistryHandleTbl *reg_handle)
 {
     CFdbEventDispatcher::tRegistryHandleTbl handle_tbl;
     mEvtDispather.registerCallback(evt_tbl, &handle_tbl);
@@ -1755,9 +1747,60 @@ bool CFdbBaseObject::registerEventHandle(const CFdbEventDispatcher::CEvtHandleTb
     return true;
 }
 
-bool CFdbBaseObject::registerMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl)
+class CRegisterEventHandleJob : public CMethodJob<CFdbBaseObject>
+{
+public:
+    CRegisterEventHandleJob(CFdbBaseObject *obj,
+                     const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
+                     CFdbEventDispatcher::tRegistryHandleTbl *reg_handle)
+        : CMethodJob<CFdbBaseObject>(obj, &CFdbBaseObject::callRegisterEventHandle, JOB_FORCE_RUN)
+        , mEvtTbl(evt_tbl)
+        , mRegHandle(reg_handle)
+    {
+    }
+    const CFdbEventDispatcher::CEvtHandleTbl &mEvtTbl;
+    CFdbEventDispatcher::tRegistryHandleTbl *mRegHandle;
+};
+
+void CFdbBaseObject::callRegisterEventHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
+{
+    auto the_job = fdb_dynamic_cast_if_available<CRegisterEventHandleJob *>(job);
+    doRegisterEventHandle(the_job->mEvtTbl, the_job->mRegHandle);
+}
+
+bool CFdbBaseObject::registerEventHandle(const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
+                                         CFdbEventDispatcher::tRegistryHandleTbl *reg_handle)
+{
+    auto job = new CRegisterEventHandleJob(this, evt_tbl, reg_handle);
+    return mEndpoint->context()->sendSyncEndeavor(job);
+}
+
+bool CFdbBaseObject::doRegisterMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl)
 {
     return mMsgDispather.registerCallback(msg_tbl);
+}
+
+class CRegisterMsgHandleJob : public CMethodJob<CFdbBaseObject>
+{
+public:
+    CRegisterMsgHandleJob(CFdbBaseObject *obj, const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl)
+        : CMethodJob<CFdbBaseObject>(obj, &CFdbBaseObject::callRegisterMsgHandle, JOB_FORCE_RUN)
+        , mMsgTbl(msg_tbl)
+    {
+    }
+    const CFdbMsgDispatcher::CMsgHandleTbl &mMsgTbl;
+};
+
+void CFdbBaseObject::callRegisterMsgHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
+{
+    auto the_job = fdb_dynamic_cast_if_available<CRegisterMsgHandleJob *>(job);
+    doRegisterMsgHandle(the_job->mMsgTbl);
+}
+
+bool CFdbBaseObject::registerMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl)
+{
+    auto job = new CRegisterMsgHandleJob(this, msg_tbl);
+    return mEndpoint->context()->sendSyncEndeavor(job);
 }
 
 void CFdbBaseObject::onBroadcast(CBaseJob::Ptr &msg_ref)

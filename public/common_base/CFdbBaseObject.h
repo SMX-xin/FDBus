@@ -953,14 +953,6 @@ public:
 
     virtual void prepareDestroy();
 
-    tRegEntryId registerConnNotification(tConnCallbackFn callback, CBaseWorker *worker);
-    bool registerEventHandle(const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
-                             CFdbEventDispatcher::tRegistryHandleTbl *reg_handle);
-    bool subscribeEvents(const CFdbEventDispatcher::tEvtHandleTbl &events,
-                         CFdbEventDispatcher::tRegistryHandleTbl *reg_handle);
-
-    bool registerMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
-
     void startWatchdog(int32_t interval = 0, int32_t max_retries = 0);
     void stopWatchdog();
     void removeWatchdog();
@@ -973,6 +965,11 @@ public:
     {
         return mFixedSid;
     }
+
+     bool registerEventHandle(const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
+                                CFdbEventDispatcher::tRegistryHandleTbl *reg_handle = 0);
+
+     bool registerMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
 protected:
     std::string mName;
     CBaseEndpoint *mEndpoint; // Which endpoint the object belongs to
@@ -1204,6 +1201,17 @@ private:
     void createWatchdog(int32_t interval = 0, int32_t max_retries = 0);
     void callWatchdogAction(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
 
+    tRegEntryId registerConnNotification(tConnCallbackFn callback, CBaseWorker *worker);
+    bool doRegisterEventHandle(const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
+                               CFdbEventDispatcher::tRegistryHandleTbl *reg_handle);
+    bool subscribeEvents(const CFdbEventDispatcher::tEvtHandleTbl &events,
+                         CFdbEventDispatcher::tRegistryHandleTbl *reg_handle);
+
+    bool doRegisterMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
+
+    void callRegisterMsgHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
+    void callRegisterEventHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
+
     friend class COnOnlineJob;
     friend class CBindObjectJob;
     friend class CConnectObjectJob;
@@ -1225,6 +1233,9 @@ private:
     friend class CSysFdWatch;
     friend class CFdbLogCache;
     friend class CLogServer;
+    friend class CFdbAFComponent;
+    friend class CRegisterEventHandleJob;
+    friend class CRegisterMsgHandleJob;
 };
 
 #endif
