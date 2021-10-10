@@ -20,6 +20,7 @@
 #include <common_base/CFdbMessage.h>
 #include <utils/CFdbIfMessageHeader.h>
 #include <common_base/CApiSecurityConfig.h>
+#include <common_base/CBaseSocketFactory.h>
 #include "CIntraNameProxy.h"
 #include "CFdbWatchdog.h"
 #include <utils/Log.h>
@@ -787,6 +788,7 @@ bool CBaseEndpoint::releaseServiceAddress()
     {
         name_proxy->removeServiceListener(mNsName.c_str());
     }
+    mNsName.clear();
     return true;
 }
 
@@ -1162,63 +1164,20 @@ bool CBaseEndpoint::createSSL(const char *public_key,
                               const char *root_ca,
                               uint32_t verify_type)
 {
-    SSL_CTX *ctx;
-    if (role() == FDB_OBJECT_ROLE_CLIENT)
+    void *ssl_context = CBaseSocketFactory::createSSL(public_key,
+                                                      private_key,
+                                                      root_ca,
+                                                      verify_type,
+                                                      role() == FDB_OBJECT_ROLE_CLIENT);
+    if (!ssl_context)
     {
-        ctx = SSL_CTX_new(SSLv23_client_method());
-    }
-    else
-    {
-        ctx = SSL_CTX_new(SSLv23_server_method());
-    }
-
-    if (!ctx)
-    {
-        ERR_print_errors_fp(stdout);
         return false;
     }
-    if (root_ca)
-    {
-        SSL_CTX_set_verify(ctx, verify_type, 0);
-        if (SSL_CTX_load_verify_locations(ctx, root_ca, 0) <= 0)
-        {
-            ERR_print_errors_fp(stdout);
-            SSL_CTX_free(ctx);
-            return false;
-        }
-    }
-
-    if (public_key)
-    {
-        if (SSL_CTX_use_certificate_file(ctx, public_key, SSL_FILETYPE_PEM) <= 0)
-        {
-            ERR_print_errors_fp(stdout);
-            SSL_CTX_free(ctx);
-            return false;
-        }
-    }
-
-    if (private_key)
-    {
-        if (SSL_CTX_use_PrivateKey_file(ctx, private_key, SSL_FILETYPE_PEM) <= 0)
-        {
-            ERR_print_errors_fp(stdout);
-            SSL_CTX_free(ctx);
-            return false;
-        }
-        if (!SSL_CTX_check_private_key(ctx))
-        {
-            ERR_print_errors_fp(stdout);
-            SSL_CTX_free(ctx);
-            return false;
-        }
-    }
-
     if (mSSLContext)
     {
         SSL_CTX_free((SSL_CTX *)mSSLContext);
     }
-    mSSLContext = (void *)ctx;
+    mSSLContext = ssl_context;
     return true;
 }
 

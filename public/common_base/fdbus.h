@@ -58,5 +58,11 @@
 #include "CFdbSimpleSerializer.h"
 #include "CFdbSession.h"
 #include "CFdbAFComponent.h"
-
+#include "CGenericClientSocket.h"
+#include "CGenericServerSocket.h"
+#include "CGenericUdpSocket.h"
+#include "CGenericSession.h"
+#include "CGenericSocket.h"
+#include "CGenericTcpSession.h"
+#include "CGenericUdpSession.h"
 #endif

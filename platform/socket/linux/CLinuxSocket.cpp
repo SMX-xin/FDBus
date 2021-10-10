@@ -42,12 +42,14 @@ CTCPTransportSocket::CTCPTransportSocket(sckt::TCPSocket *imp, EFdbSocketType ty
     mCred.gid = imp->gid;
     mCred.uid = imp->uid;
     mConn.mPeerIp = imp->peer_ip;
+    mConn.mPeerIpDigit = imp->peer_ip_digit;
     mConn.mPeerPort = imp->peer_port;
 
     // For TCP socket, address of CTCPTransportSocket is the different from CLinuxServerSocket
     // So you SHOULD get address either from session only!!!
     mConn.mSelfAddress.mType = type;
     mConn.mSelfAddress.mAddr = imp->self_ip;
+    mConn.mSelfAddress.mAddrDigit = imp->self_ip_digit;
     mConn.mSelfAddress.mPort = imp->self_port;
 }
 
@@ -89,6 +91,11 @@ int32_t CTCPTransportSocket::send(const uint8_t *data, int32_t size)
     return ret;
 }
 
+int32_t CTCPTransportSocket::send(const uint8_t *data, int32_t size, tFdbIpV4 ip, int32_t port)
+{
+    return send(data, size);
+}
+
 int32_t CTCPTransportSocket::recv(uint8_t *data, int32_t size)
 {
     int32_t ret = -1;
@@ -111,6 +118,16 @@ int32_t CTCPTransportSocket::recv(uint8_t *data, int32_t size)
         }
     }
     return ret;
+}
+
+int32_t CTCPTransportSocket::recv(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port)
+{
+    if (mSocketImp)
+    {
+        ip = mSocketImp->peer_ip_digit;
+        port = mSocketImp->peer_port;
+    }
+    return recv(data, size);
 }
 
 int CTCPTransportSocket::getFd()
@@ -313,7 +330,7 @@ CSocketImp *CLinuxClientSocket::connect(const CSocketParams &params)
             {
                 mConn.mSelfAddress.mAddr = "127.0.0.1";
             }
-            sckt::IPAddress address(mConn.mSelfAddress.mAddr.c_str(), (sckt::u16)mConn.mSelfAddress.mPort);
+            sckt::IPAddress address(mConn.mSelfAddress.mAddr.c_str(), mConn.mSelfAddress.mPort);
             sckt_imp = new sckt::TCPSocket(address, &opt);
         }
 #ifndef __WIN32__
@@ -392,7 +409,7 @@ bool CLinuxServerSocket::bind()
         {
             if (mConn.mSelfAddress.mType == FDB_SOCKET_TCP)
             {
-                sckt::IPAddress address(mConn.mSelfAddress.mAddr.c_str(), (sckt::u16)mConn.mSelfAddress.mPort);
+                sckt::IPAddress address(mConn.mSelfAddress.mAddr.c_str(), mConn.mSelfAddress.mPort);
                 mServerSocketImp = new sckt::TCPServerSocket(address);
                 mConn.mSelfAddress.mPort = mServerSocketImp->self_port; // in case port number is allocated dynamically...
             }
@@ -525,18 +542,34 @@ CUDPTransportSocket::~CUDPTransportSocket()
     }
 }
 
+bool CUDPTransportSocket::setUDPDestAddr(const char *ip_addr, int32_t port)
+{
+    if (!CBaseSocketFactory::parseIp(ip_addr, mPeerUDPIp))
+    {
+        return false;
+    }
+    mPeerUDPIpStr = ip_addr;
+    mPeerUDPPort = port;
+    return true;
+}
+
 int32_t CUDPTransportSocket::send(const uint8_t *data, int32_t size)
 {
-    if (mPeerUDPIp.empty() || !FDB_VALID_PORT(mPeerUDPPort))
+    if (!FDB_VALID_PORT(mPeerUDPPort))
     {
         return -1;
     }
+    return send(data, size, mPeerUDPIp, mPeerUDPPort);
+}
+
+int32_t CUDPTransportSocket::send(const uint8_t *data, int32_t size, tFdbIpV4 ip, int32_t port)
+{
     int32_t ret = -1;
     if (mSocketImp)
     {
         try
         {
-            sckt::IPAddress address(mPeerUDPIp.c_str(), (sckt::u16)mPeerUDPPort);
+            sckt::IPAddress address(ip, port);
             ret = mSocketImp->Send(data, size, address);
         }
         catch(...)
@@ -549,6 +582,13 @@ int32_t CUDPTransportSocket::send(const uint8_t *data, int32_t size)
 
 int32_t CUDPTransportSocket::recv(uint8_t *data, int32_t size)
 {
+    tFdbIpV4 dummy_ip;
+    int32_t dummy_port;
+    return recv(data, size, dummy_ip, dummy_port);
+}
+
+int32_t CUDPTransportSocket::recv(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port)
+{
     int32_t ret = -1;
     if (mSocketImp)
     {
@@ -556,6 +596,8 @@ int32_t CUDPTransportSocket::recv(uint8_t *data, int32_t size)
         {
             sckt::IPAddress sender_ip;
             ret = mSocketImp->Recv(data, size, sender_ip);
+            ip = sender_ip.host;
+            port = sender_ip.port;
         }
         catch(...)
         {
@@ -591,7 +633,7 @@ CSocketImp *CLinuxUDPSocket::bind()
             {
                 mConn.mSelfAddress.mAddr = "127.0.0.1";
             }
-            sckt::IPAddress address(mConn.mSelfAddress.mAddr.c_str(), (sckt::u16)mConn.mSelfAddress.mPort);
+            sckt::IPAddress address(mConn.mSelfAddress.mAddr.c_str(), mConn.mSelfAddress.mPort);
             sckt_imp = new sckt::UDPSocket();
             sckt_imp->Open(address);
         }

@@ -253,7 +253,7 @@ bool CBaseLoopTimer::attach(CBaseWorker *worker, bool enb)
         }
         else
         {
-            if (!worker->sendAsync(new CAttachTimerJob(this, true, enb)))
+            if (!worker->sendSync(new CAttachTimerJob(this, true, enb)))
             {
                 mWorker = 0;
                 return false;
@@ -409,7 +409,7 @@ bool CBaseFdWatch::attach(CBaseWorker *worker, bool enb)
         }
         else
         {
-            if (!mWorker->sendAsync(new CAttachWatchJob(this, true, enb, loop)))
+            if (!mWorker->sendSync(new CAttachWatchJob(this, true, enb, loop)))
             {
                 mWorker = 0;
                 return false;

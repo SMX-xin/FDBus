@@ -46,12 +46,14 @@ typedef uint16_t FdbContextId_t;
 #define FDB_URL_UDP_IND "udp"
 
 #define FDB_URL_TCPS_IND "tcps"
+#define FDB_URL_UDPS_IND "udps"
 
 #define FDB_URL_TCP FDB_URL_TCP_IND "://"
 #define FDB_URL_IPC FDB_URL_IPC_IND "://"
 #define FDB_URL_SVC FDB_URL_SVC_IND "://"
 #define FDB_URL_UDP FDB_URL_UDP_IND "://"
 #define FDB_URL_TCPS FDB_URL_TCPS_IND "://"
+#define FDB_URL_UDPS FDB_URL_UDPS_IND "://"
 
 #define FDB_IP_ALL_INTERFACE "0"
 
@@ -72,6 +74,8 @@ typedef uint16_t FdbContextId_t;
 #define FDB_SECURITY_LEVEL_NONE -1
 
 #define FDB_UDP_PORT            60000
+
+typedef uint32_t tFdbIpV4;
 
 #ifdef __cplusplus
 template <typename T>

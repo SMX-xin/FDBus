@@ -33,16 +33,16 @@ public:
     {
     }
 protected:
-    CBaseClient *createClient();
-    CBaseServer *createServer();
+    CBaseClient *createClient(CBaseWorker *worker);
+    CBaseServer *createServer(CBaseWorker *worker);
 };
 
-CBaseClient *CJniAFComponent::createClient()
+CBaseClient *CJniAFComponent::createClient(CBaseWorker *worker)
 {
     return FDB_createJniClient(mName.c_str());
 }
 
-CBaseServer *CJniAFComponent::createServer()
+CBaseServer *CJniAFComponent::createServer(CBaseWorker *worker)
 {
     return FDB_createJniServer(mName.c_str());
 }

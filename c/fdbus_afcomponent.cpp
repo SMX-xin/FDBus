@@ -33,16 +33,16 @@ public:
     {
     }
 protected:
-    CBaseClient *createClient();
-    CBaseServer *createServer();
+    CBaseClient *createClient(CBaseWorker *worker);
+    CBaseServer *createServer(CBaseWorker *worker);
 };
 
-CBaseClient *CPyAFComponent::createClient()
+CBaseClient *CPyAFComponent::createClient(CBaseWorker *worker)
 {
     return FDB_createCClient(mName.c_str());
 }
 
-CBaseServer *CPyAFComponent::createServer()
+CBaseServer *CPyAFComponent::createServer(CBaseWorker *worker)
 {
     return FDB_createCServer(mName.c_str());
 }

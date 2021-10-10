@@ -364,7 +364,7 @@ void CLogProducer::logFDBus(CFdbMessage *msg, const char *receiver_name,
 bool CLogProducer::checkLogTraceEnabled(EFdbLogLevel log_level, const char *tag)
 {
     if (mTraceDisableGlobal || !mTraceHostEnabled || !checkCacheEnabled()
-        || (log_level < mLogLevel) || (log_level >= FDB_LL_SILENT))
+        || (log_level > mLogLevel) || (log_level >= FDB_LL_SILENT))
     {
         return false;
     }

@@ -96,11 +96,15 @@ template <> struct StaticAssert<true>{};
 typedef unsigned int uint;///< platform native unsigned integer
 typedef unsigned long long int u64;///< 64 bit unsigned integer
 typedef unsigned int u32;///< 32 bit unsigned integer
+typedef int i32;///< 32 bit integer
 typedef unsigned short u16;///< 16 bit unsigned integer
 typedef unsigned char byte;///< 8bit unsigned integer
 
+typedef u32 tIpV4;
+
 M_SCKT_STATIC_ASSERT( sizeof(u64)==8 )
 M_SCKT_STATIC_ASSERT( sizeof(u32)==4 )
+M_SCKT_STATIC_ASSERT( sizeof(i32)==4 )
 M_SCKT_STATIC_ASSERT( sizeof(u16)==2 )
 M_SCKT_STATIC_ASSERT( sizeof(byte)==1 )
 
@@ -146,8 +150,8 @@ bool sameSubnet(const char *ip1, const char *ip2, const char *mask);
 */
 class M_DECLSPEC IPAddress{
 public:
-    u32 host;///< IP address
-    u16 port;///< IP port number
+    tIpV4 host;///< IP address
+    i32 port;///< IP port number
 #ifndef __WIN32__
     std::string ipc_path;
 #endif
@@ -159,7 +163,7 @@ public:
     @param h - IP address. For example, 0x100007f represents "127.0.0.1" IP address value.
     @param p - IP port number.
     */
-    inline IPAddress(u32 h, u16 p) :
+    inline IPAddress(tIpV4 h, i32 p) :
             host(h),
             port(p)
     {};
@@ -176,8 +180,8 @@ public:
     @param h4 - 4th triplet of IP address.
     @param p - IP port number.
     */
-    inline IPAddress(byte h1, byte h2, byte h3, byte h4, u16 p) :
-            host(u32(h1) + (u32(h2)<<8) + (u32(h3)<<16) + (u32(h4)<<24)),
+    inline IPAddress(byte h1, byte h2, byte h3, byte h4, i32 p) :
+            host(tIpV4(h1) + (tIpV4(h2)<<8) + (tIpV4(h3)<<16) + (tIpV4(h4)<<24)),
             port(p)
     {};
     
@@ -186,7 +190,7 @@ public:
     @param ip - IP address null-terminated string. Example: "127.0.0.1".
     @param p - IP port number.
     */
-    inline IPAddress(const char* ip, u16 p) :
+    inline IPAddress(const char* ip, i32 p) :
             host(IPAddress::ParseString(ip)),
             port(p)
     {};
@@ -213,9 +217,8 @@ public:
 #endif
             ;
     }
-private:
     //parse IP address from string
-    static u32 ParseString(const char* ip);
+    static tIpV4 ParseString(const char* ip);
 };
 
 /**
@@ -252,7 +255,7 @@ public:
     @param port - IP port number which will be placed in the resulting IPAddress structure.
     @return filled IPAddress structure.
     */
-    IPAddress GetHostByName(const char *hostName, u16 port);
+    IPAddress GetHostByName(const char *hostName, i32 port);
 private:
     static void InitSockets();
     static void DeinitSockets();
@@ -331,7 +334,9 @@ public:
         : pid(0)
         , gid(0)
         , uid(0)
+        , peer_ip_digit(0)
         , peer_port(0)
+        , self_ip_digit(0)
         , self_port(0)
         , socket_type(SCKT_SOCKET_INET)
     {
@@ -362,7 +367,9 @@ public:
         : pid(0)
         , gid(0)
         , uid(0)
+        , peer_ip_digit(0)
         , peer_port(0)
+        , self_ip_digit(0)
         , self_port(0)
         , socket_type(SCKT_SOCKET_INET)
     {
@@ -420,9 +427,11 @@ public:
     uid_t uid;
 #endif
     std::string peer_ip;
-    u16 peer_port;
+    tIpV4 peer_ip_digit;
+    i32 peer_port;
     std::string self_ip;
-    u16 self_port;
+    tIpV4 self_ip_digit;
+    i32 self_port;
     SocketType socket_type;
     
 private:
@@ -444,6 +453,7 @@ public:
     TCPServerSocket() :
             disableNaggle(false)
           , socket_type(SCKT_SOCKET_INET)
+          , self_ip_digit(0)
           , self_port(0)
     {};
     
@@ -458,6 +468,7 @@ public:
     TCPServerSocket(const TCPServerSocket& s) :
             disableNaggle(s.disableNaggle)
           , socket_type(s.socket_type)
+          , self_ip_digit(0)
           , self_port(0)
     {
         //NOTE: that operator= calls destructor, so this->socket should be invalid, base class constructor takes care about it.
@@ -484,6 +495,7 @@ public:
     */
     TCPServerSocket(const IPAddress& ip, bool disableNaggle = false) :
           socket_type(SCKT_SOCKET_INET)
+        , self_ip_digit(0)
         , self_port(0)
     {
         this->Open(ip, disableNaggle);
@@ -510,7 +522,8 @@ public:
     */
     void Accept(TCPSocket &sock, Options *options);
     std::string self_ip;
-    u16 self_port;
+    tIpV4 self_ip_digit;
+    i32 self_port;
 };
 
 class M_DECLSPEC UDPSocket : public Socket{
@@ -536,12 +549,12 @@ public:
     void Open(const IPAddress& ip);
     
     //returns number of bytes sent, should be less or equal to size.
-    uint Send(const byte* buf, u16 size, IPAddress destinationIP);
+    uint Send(const byte* buf, i32 size, IPAddress destinationIP);
     
     //returns number of bytes received, 0 if connection was gracefully closed (???).
-    uint Recv(byte* buf, u16 maxSize, IPAddress &out_SenderIP);
+    uint Recv(byte* buf, i32 maxSize, IPAddress &out_SenderIP);
 
-    u16 self_port;
+    i32 self_port;
 };
 
 

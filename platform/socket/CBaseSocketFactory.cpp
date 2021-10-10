@@ -20,6 +20,10 @@
 #include <common_base/CBaseSocketFactory.h>
 #include <common_base/common_defs.h>
 #include <utils/CNsConfig.h>
+#ifdef CONFIG_SSL
+#include <openssl/ssl.h>
+#include <openssl/err.h>
+#endif
 
 CClientSocketImp *CBaseSocketFactory::createClientSocket(CFdbSocketAddr &addr)
 {
@@ -148,6 +152,15 @@ bool CBaseSocketFactory::parseUrl(const char *url, CFdbSocketAddr &addr)
             return false;
         }
     }
+    else if (protocol == FDB_URL_UDPS_IND)
+    {
+        addr.mType = FDB_SOCKET_UDP;
+        addr.mSecure = true;
+        if (buildINetAddress(addr_str.c_str(), addr))
+        {
+            return false;
+        }
+    }
     else
     {
         return false;
@@ -236,6 +249,28 @@ void CBaseSocketFactory::buildUrl(std::string &url, const char *ip_addr, int32_t
     buildUrl(url, ip_addr, port_string, secure);
 }
 
+void CBaseSocketFactory::buildUrl(std::string &url, uint32_t ip_addr, int32_t port, bool secure,
+                                  EFdbSocketType type)
+{
+    if (type == FDB_SOCKET_TCP)
+    {
+        url = secure ? FDB_URL_TCPS : FDB_URL_TCP;
+    }
+    else if (type == FDB_SOCKET_UDP)
+    {
+        url = secure ? FDB_URL_UDPS : FDB_URL_UDP;
+    }
+    url += std::to_string((uint8_t)((ip_addr >> 0) & 0xff));
+    url += ".";
+    url += std::to_string((uint8_t)((ip_addr >> 8) & 0xff));
+    url += ".";
+    url += std::to_string((uint8_t)((ip_addr >> 16) & 0xff));
+    url += ".";
+    url += std::to_string((uint8_t)((ip_addr >> 24) & 0xff));
+    url += ":";
+    url += std::to_string((uint16_t)port);
+}
+
 void CBaseSocketFactory::buildUrl(std::string &url, uint32_t uds_id, const char *ipc_path)
 {
     if (ipc_path)
@@ -272,3 +307,126 @@ void CFdbSocketAddr::buildUrl()
     }
 }
 
+#ifdef CONFIG_SSL
+void *CBaseSocketFactory::createSSL(const char *public_key,
+                                    const char *private_key,
+                                    const char *root_ca,
+                                    uint32_t verify_type,
+                                    bool is_client)
+{
+    SSL_CTX *ctx;
+    if (is_client)
+    {
+        ctx = SSL_CTX_new(SSLv23_client_method());
+    }
+    else
+    {
+        ctx = SSL_CTX_new(SSLv23_server_method());
+    }
+
+    if (!ctx)
+    {
+        ERR_print_errors_fp(stdout);
+        return 0;
+    }
+    if (root_ca)
+    {
+        SSL_CTX_set_verify(ctx, verify_type, 0);
+        if (SSL_CTX_load_verify_locations(ctx, root_ca, 0) <= 0)
+        {
+            ERR_print_errors_fp(stdout);
+            SSL_CTX_free(ctx);
+            return 0;
+        }
+    }
+
+    if (public_key)
+    {
+        if (SSL_CTX_use_certificate_file(ctx, public_key, SSL_FILETYPE_PEM) <= 0)
+        {
+            ERR_print_errors_fp(stdout);
+            SSL_CTX_free(ctx);
+            return 0;
+        }
+    }
+
+    if (private_key)
+    {
+        if (SSL_CTX_use_PrivateKey_file(ctx, private_key, SSL_FILETYPE_PEM) <= 0)
+        {
+            ERR_print_errors_fp(stdout);
+            SSL_CTX_free(ctx);
+            return 0;
+        }
+        if (!SSL_CTX_check_private_key(ctx))
+        {
+            ERR_print_errors_fp(stdout);
+            SSL_CTX_free(ctx);
+            return 0;
+        }
+    }
+    return (void *)ctx;
+}
+#else
+void *CBaseSocketFactory::createSSL(const char *public_key,
+                                    const char *private_key,
+                                    const char *root_ca,
+                                    uint32_t verify_type,
+                                    bool is_client)
+{
+    return 0;
+}
+#endif
+
+bool CBaseSocketFactory::parseIp(const char* ip, tFdbIpV4 &int_ip){
+    if(!ip || (ip[0] == '\0'))
+    {
+        int_ip = 0;
+        return true;
+    }
+    if ((ip[0] == '0') && (ip[1] == '\0'))
+    {
+        int_ip = 0;
+        return true;
+    }
+
+    tFdbIpV4 h = 0;//parsed host
+    const char *curp = ip;
+    for(uint32_t t=0; t<4; ++t){
+        uint32_t dights[3];
+        uint32_t numDgts;
+        for(numDgts=0; numDgts<3; ++numDgts){
+            if( *curp == '.' || *curp == 0 ){
+                if(numDgts==0)
+                    return false;
+                break;
+            }else{
+                if(*curp < '0' || *curp > '9')
+                    return false;
+                dights[numDgts] = uint32_t(*curp)-uint32_t('0');
+            }
+            ++curp;
+        }
+
+        if(t<3 && *curp != '.')//unexpected delimiter or unexpected end of string
+            return false;
+        else if(t==3 && *curp != 0)
+            return false;
+
+        uint32_t xxx=0;
+        for(uint32_t i=0; i<numDgts; ++i){
+            uint32_t ord = 1;
+            for(uint32_t j=1; j<numDgts-i; ++j)
+               ord*=10;
+            xxx+=dights[i]*ord;
+        }
+        if(xxx > 255)
+            return false;
+
+        h |= (xxx<<(8*t));
+
+        ++curp;
+    }
+    int_ip = h;
+    return true;
+};

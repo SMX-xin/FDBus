@@ -29,4 +29,25 @@ add_executable(fdbappfwtest
     ${IDL_GEN_ROOT}/idl-gen/common.base.Example.pb.cc
 )
 
-install(TARGETS fdbobjtest fdbjobtest fdbclienttest fdbservertest fdbntfcentertest fdbappfwtest RUNTIME DESTINATION usr/bin)
+add_executable(generic-socket-server
+    ${PACKAGE_SOURCE_ROOT}/example/generic-socket/generic-socket-server.cpp
+)
+
+add_executable(generic-socket-client
+    ${PACKAGE_SOURCE_ROOT}/example/generic-socket/generic-socket-client.cpp
+)
+
+add_executable(generic-socket-udp
+    ${PACKAGE_SOURCE_ROOT}/example/generic-socket/generic-socket-udp.cpp
+)
+
+install(TARGETS fdbobjtest
+                fdbjobtest
+                fdbclienttest
+                fdbservertest
+                fdbntfcentertest
+                fdbappfwtest
+                generic-socket-server
+                generic-socket-client
+                generic-socket-udp
+                RUNTIME DESTINATION usr/bin)

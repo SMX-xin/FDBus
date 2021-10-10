@@ -143,7 +143,7 @@ void Library::DeinitSockets(){
 #endif
 };
 
-IPAddress Library::GetHostByName(const char *hostName, u16 port){
+IPAddress Library::GetHostByName(const char *hostName, i32 port){
     if(!hostName)
         throw sckt::Exc("Sockets::GetHostByName(): pointer passed as argument is 0");
     
@@ -326,57 +326,18 @@ IPAddress::IPAddress() :
 {};
 
 //static
-sckt::u32 IPAddress::ParseString(const char* ip){
-    if(!ip || (ip[0] == '\0'))
-        return 0;
-    if ((ip[0] == '0') && (ip[1] == '\0'))
-        return 0;
-    
+sckt::tIpV4 IPAddress::ParseString(const char* ip){
     //subfunctions
     struct sf{
         static void ThrowInvalidIP(){
             throw sckt::Exc("IPAddress::ParseString(): string is not a valid IP address");
         };
     };
-    
-    u32 h = 0;//parsed host
-    const char *curp = ip;
-    for(uint t=0; t<4; ++t){
-        uint dights[3];
-        uint numDgts;
-        for(numDgts=0; numDgts<3; ++numDgts){
-            if( *curp == '.' || *curp == 0 ){
-                if(numDgts==0)
-                    sf::ThrowInvalidIP();
-                break;
-            }else{
-                if(*curp < '0' || *curp > '9')
-                    sf::ThrowInvalidIP();
-                dights[numDgts] = uint(*curp)-uint('0');
-            }
-            ++curp;
-        }
-        
-        if(t<3 && *curp != '.')//unexpected delimiter or unexpected end of string
-            sf::ThrowInvalidIP();
-        else if(t==3 && *curp != 0)
-            sf::ThrowInvalidIP();
-        
-        uint xxx=0;
-        for(uint i=0; i<numDgts; ++i){
-            uint ord = 1;
-            for(uint j=1; j<numDgts-i; ++j)
-               ord*=10;
-            xxx+=dights[i]*ord;
-        }
-        if(xxx > 255)
-            sf::ThrowInvalidIP();
-        
-        h |= (xxx<<(8*t));
-        
-        ++curp;
-    }
-    return h;
+
+    sckt::tIpV4 int_ip;
+    if (!CBaseSocketFactory::parseIp(ip, int_ip))
+        sf::ThrowInvalidIP();
+    return int_ip;
 };
 
 /* Open a TCP network server socket
@@ -469,6 +430,7 @@ void TCPServerSocket::Open(const IPAddress& ip, bool disableNaggle){
         {
             char str[INET_ADDRSTRLEN];
             self_ip = inet_ntop(AF_INET, &sock_addr.sin_addr, str, sizeof(str));
+            self_ip_digit = sock_addr.sin_addr.s_addr;
             self_port = ntohs(sock_addr.sin_port);
         }
     }
@@ -579,6 +541,7 @@ void TCPSocket::Open(const IPAddress& ip, Options *options, bool disableNaggle){
         {
             char str[INET_ADDRSTRLEN];
             peer_ip = inet_ntop(AF_INET, &sock_addr.sin_addr, str, sizeof(str));
+            peer_ip_digit = sock_addr.sin_addr.s_addr;
             peer_port = ntohs(sock_addr.sin_port);
         }
         len = sizeof(sock_addr);
@@ -586,6 +549,7 @@ void TCPSocket::Open(const IPAddress& ip, Options *options, bool disableNaggle){
         {
             char str[INET_ADDRSTRLEN];
             self_ip = inet_ntop(AF_INET, &sock_addr.sin_addr, str, sizeof(str));
+            self_ip_digit = sock_addr.sin_addr.s_addr;
             self_port = ntohs(sock_addr.sin_port);
         }
     }
@@ -670,6 +634,7 @@ void TCPServerSocket::Accept(TCPSocket &sock, Options *options){
         {
             char str[INET_ADDRSTRLEN];
             sock.peer_ip = inet_ntop(AF_INET, &sock_addr.sin_addr, str, sizeof(str));
+            sock.peer_ip_digit = sock_addr.sin_addr.s_addr;
             sock.peer_port = ntohs(sock_addr.sin_port);
         }
         len = sizeof(sock_addr);
@@ -677,6 +642,7 @@ void TCPServerSocket::Accept(TCPSocket &sock, Options *options){
         {
             char str[INET_ADDRSTRLEN];
             sock.self_ip = inet_ntop(AF_INET, &sock_addr.sin_addr, str, sizeof(str));
+            sock.self_ip_digit = sock_addr.sin_addr.s_addr;
             sock.self_port = ntohs(sock_addr.sin_port);
         }
 
@@ -849,7 +815,7 @@ void UDPSocket::Open(const IPAddress& ip){
     this->isReady = false;
 };
 
-sckt::uint UDPSocket::Send(const sckt::byte* buf, u16 size, IPAddress destinationIP){
+sckt::uint UDPSocket::Send(const sckt::byte* buf, i32 size, IPAddress destinationIP){
     sockaddr_in sockAddr;
     int sockLen = sizeof(sockAddr);
     
@@ -864,7 +830,7 @@ sckt::uint UDPSocket::Send(const sckt::byte* buf, u16 size, IPAddress destinatio
     return res;
 };
 
-sckt::uint UDPSocket::Recv(sckt::byte* buf, u16 maxSize, IPAddress &out_SenderIP){
+sckt::uint UDPSocket::Recv(sckt::byte* buf, i32 maxSize, IPAddress &out_SenderIP){
     sockaddr_in sockAddr;
     
 #ifdef __WIN32__
@@ -878,7 +844,7 @@ sckt::uint UDPSocket::Recv(sckt::byte* buf, u16 maxSize, IPAddress &out_SenderIP
     if(res == M_SOCKET_ERROR)
         throw sckt::Exc("UDPSocket::Recv(): recvfrom() failed");
     
-    out_SenderIP.host = ntohl(sockAddr.sin_addr.s_addr);
+    out_SenderIP.host = sockAddr.sin_addr.s_addr;
     out_SenderIP.port = ntohs(sockAddr.sin_port);
     return res;
 };

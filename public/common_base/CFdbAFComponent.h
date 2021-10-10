@@ -50,10 +50,12 @@ public:
     // @connect_callback - handle called when server is connected/disconnected
     CBaseClient *queryService(const char *bus_name,
                                const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
-                               CFdbBaseObject::tConnCallbackFn connect_callback = 0);
+                               CFdbBaseObject::tConnCallbackFn connect_callback = 0,
+                               CBaseWorker *worker = 0);
 
     CBaseClient *queryService(const char *bus_name,
-                               CFdbBaseObject::tConnCallbackFn connect_callback = 0);
+                               CFdbBaseObject::tConnCallbackFn connect_callback = 0,
+                               CBaseWorker *worker = 0);
 
     // create FDBus server, bind bus name, and register callbacks
     // If the server is already created (bound), do not create (or bind) again
@@ -62,10 +64,12 @@ public:
     // @connect_callback - handle called when client is connected/disconnected
     CBaseServer *offerService(const char *bus_name,
                                const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl,
-                               CFdbBaseObject::tConnCallbackFn connect_callback = 0);
+                               CFdbBaseObject::tConnCallbackFn connect_callback = 0,
+                               CBaseWorker *worker = 0);
 
     CBaseServer *offerService(const char *bus_name,
-                               CFdbBaseObject::tConnCallbackFn connect_callback = 0);
+                               CFdbBaseObject::tConnCallbackFn connect_callback = 0,
+                               CBaseWorker *worker = 0);
 
     CFdbEventDispatcher::tRegistryHandleTbl &getEventRegistryTbl()
     {
@@ -125,8 +129,8 @@ public:
 protected:
     std::string mName;
     CBaseWorker *mWorker;
-    virtual CBaseClient *createClient();
-    virtual CBaseServer *createServer();
+    virtual CBaseClient *createClient(CBaseWorker *worker);
+    virtual CBaseServer *createServer(CBaseWorker *worker);
 
 private:
     typedef std::map<std::string, CBaseClient *> tAFClientTbl;

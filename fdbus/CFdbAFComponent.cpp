@@ -82,23 +82,26 @@ public:
                      const char *bus_name,
                      const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
                      CFdbBaseObject::tConnCallbackFn &connect_callback,
-                     CBaseClient *&client)
+                     CBaseClient *&client,
+                     CBaseWorker *worker)
         : CMethodJob<CFdbAFComponent>(comp, &CFdbAFComponent::callQueryService, JOB_FORCE_RUN)
         , mBusName(bus_name)
         , mEvtTbl(evt_tbl)
         , mConnCallback(connect_callback)
         , mClient(client)
+        , mWorker(worker)
     {
     }
     const char *mBusName;
     const CFdbEventDispatcher::CEvtHandleTbl &mEvtTbl;
     CFdbBaseObject::tConnCallbackFn &mConnCallback;
     CBaseClient *&mClient;
+    CBaseWorker *mWorker;
 };
 
-CBaseClient *CFdbAFComponent::createClient()
+CBaseClient *CFdbAFComponent::createClient(CBaseWorker *worker)
 {
-    return new CBaseClient(mName.c_str(), mWorker, mContext);
+    return new CBaseClient(mName.c_str(), worker, mContext);
 }
 
 void CFdbAFComponent::callQueryService(CBaseWorker *worker, CMethodJob<CFdbAFComponent> *job, CBaseJob::Ptr &ref)
@@ -107,7 +110,7 @@ void CFdbAFComponent::callQueryService(CBaseWorker *worker, CMethodJob<CFdbAFCom
     auto client = findClient(the_job->mBusName);
     if (!client)
     {
-        client = createClient();
+        client = createClient(the_job->mWorker ? the_job->mWorker : mWorker);
         if (!client)
         {
             the_job->mClient = 0;
@@ -123,23 +126,25 @@ void CFdbAFComponent::callQueryService(CBaseWorker *worker, CMethodJob<CFdbAFCom
 
 CBaseClient *CFdbAFComponent::queryService(const char *bus_name,
                                             const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
-                                            CFdbBaseObject::tConnCallbackFn connect_callback)
+                                            CFdbBaseObject::tConnCallbackFn connect_callback,
+                                            CBaseWorker *worker)
 {
     if (!bus_name)
     {
         return 0;
     }
     CBaseClient *client = 0;
-    auto job = new CQueryServiceJob(this, bus_name, evt_tbl, connect_callback, client);
+    auto job = new CQueryServiceJob(this, bus_name, evt_tbl, connect_callback, client, worker);
     mContext->sendSyncEndeavor(job);
     return client;
 }
 
 CBaseClient *CFdbAFComponent::queryService(const char *bus_name,
-                                            CFdbBaseObject::tConnCallbackFn connect_callback)
+                                            CFdbBaseObject::tConnCallbackFn connect_callback,
+                                            CBaseWorker *worker)
 {
     CFdbEventDispatcher::CEvtHandleTbl dummy_evt_tbl;
-    return queryService(bus_name, dummy_evt_tbl, connect_callback);
+    return queryService(bus_name, dummy_evt_tbl, connect_callback, worker);
 }
 
 bool CFdbAFComponent::addEvtHandle(CFdbEventDispatcher::CEvtHandleTbl &hdl_table, FdbMsgCode_t code,
@@ -177,23 +182,26 @@ public:
                      const char *bus_name,
                      const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl,
                      CFdbBaseObject::tConnCallbackFn &connect_callback,
-                     CBaseServer *&server)
+                     CBaseServer *&server,
+                     CBaseWorker *worker)
         : CMethodJob<CFdbAFComponent>(comp, &CFdbAFComponent::callOfferService, JOB_FORCE_RUN)
         , mBusName(bus_name)
         , mMsgTbl(msg_tbl)
         , mConnCallback(connect_callback)
         , mServer(server)
+        , mWorker(worker)
     {
     }
     const char *mBusName;
     const CFdbMsgDispatcher::CMsgHandleTbl &mMsgTbl;
     CFdbBaseObject::tConnCallbackFn &mConnCallback;
     CBaseServer *&mServer;
+    CBaseWorker *mWorker;
 };
 
-CBaseServer *CFdbAFComponent::createServer()
+CBaseServer *CFdbAFComponent::createServer(CBaseWorker *worker)
 {
-    return new CBaseServer(mName.c_str(), mWorker, mContext);
+    return new CBaseServer(mName.c_str(), worker, mContext);
 }
 
 void CFdbAFComponent::callOfferService(CBaseWorker *worker, CMethodJob<CFdbAFComponent> *job, CBaseJob::Ptr &ref)
@@ -202,7 +210,7 @@ void CFdbAFComponent::callOfferService(CBaseWorker *worker, CMethodJob<CFdbAFCom
     auto server = findService(the_job->mBusName);
     if (!server)
     {
-        server = createServer();
+        server = createServer(the_job->mWorker ? the_job->mWorker : mWorker);
         if (!server)
         {
             the_job->mServer = 0;
@@ -219,23 +227,25 @@ void CFdbAFComponent::callOfferService(CBaseWorker *worker, CMethodJob<CFdbAFCom
 
 CBaseServer *CFdbAFComponent::offerService(const char *bus_name,
                                             const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl,
-                                            CFdbBaseObject::tConnCallbackFn connect_callback)
+                                            CFdbBaseObject::tConnCallbackFn connect_callback,
+                                            CBaseWorker *worker)
 {
     if (!bus_name)
     {
         return 0;
     }
     CBaseServer *server = 0;
-    auto job = new COfferServiceJob(this, bus_name, msg_tbl, connect_callback, server);
+    auto job = new COfferServiceJob(this, bus_name, msg_tbl, connect_callback, server, worker);
     mContext->sendSyncEndeavor(job);
     return server;
 }
 
 CBaseServer *CFdbAFComponent::offerService(const char *bus_name,
-                                            CFdbBaseObject::tConnCallbackFn connect_callback)
+                                            CFdbBaseObject::tConnCallbackFn connect_callback,
+                                            CBaseWorker *worker)
 {
     CFdbMsgDispatcher::CMsgHandleTbl dummy_msg_tbl;
-    return offerService(bus_name, dummy_msg_tbl, connect_callback);
+    return offerService(bus_name, dummy_msg_tbl, connect_callback, worker);
 }
 
 bool CFdbAFComponent::addMsgHandle(CFdbMsgDispatcher::CMsgHandleTbl &hdl_table, FdbMsgCode_t code,

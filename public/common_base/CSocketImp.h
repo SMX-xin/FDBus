@@ -34,6 +34,7 @@ struct CFdbSocketAddr
 {
     CFdbSocketAddr()
         : mType(FDB_SOCKET_MAX)
+        , mAddrDigit(0)
         , mPort(FDB_INET_PORT_INVALID)
         , mSecure(false)
     {}
@@ -41,6 +42,7 @@ struct CFdbSocketAddr
     std::string mUrl;
     EFdbSocketType mType;
     std::string mAddr;
+    tFdbIpV4 mAddrDigit;
     int32_t mPort;
     bool mSecure;
 };
@@ -55,6 +57,7 @@ struct CFdbSocketCredentials
 struct CFdbSocketConnInfo
 {
     std::string mPeerIp;
+    tFdbIpV4 mPeerIpDigit;
     int32_t mPeerPort;
     CFdbSocketAddr mSelfAddress;
 };
@@ -75,6 +78,12 @@ public:
             , mSSLContext(ssl_ctx)
         {
         }
+        CSocketParams()
+            : mBlockMode(true)
+            , mKeepAliveInterval(0)
+            , mKeepAliveRetry(0)
+            , mSSLContext(0)
+        {}
     };
     CBaseSocket()
     {
@@ -140,7 +149,16 @@ public:
         return -1;
     }
 
+    virtual int32_t send(const uint8_t *data, int32_t size, tFdbIpV4 ip, int32_t port)
+    {
+        return -1;
+    }
+
     virtual int32_t recv(uint8_t *data, int32_t size)
+    {
+        return -1;
+    }
+    virtual int32_t recv(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port)
     {
         return -1;
     }
