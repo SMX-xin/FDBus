@@ -1,0 +1,94 @@
+/*
+ * Copyright (C) 2015   Jeremy Chen jeremy_cz@yahoo.com
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <common_base/CGenericClientSocket.h>
+#include <common_base/CBaseSocketFactory.h>
+#include <common_base/CBaseSysDep.h>
+#include <common_base/CGenericTcpSession.h>
+#include <common_base/CFdbContext.h>
+
+FdbScktSessionPtr &CGenericClientSocket::connect(const char *url, CBaseWorker *worker)
+{
+    CFdbSocketAddr addr;
+    if (!CBaseSocketFactory::parseUrl(url, addr))
+    {
+        return mEmptyPtr;
+    }
+    if (addr.mType == FDB_SOCKET_SVC)
+    {
+        return mEmptyPtr;
+    }
+
+    mSocketImp = CBaseSocketFactory::createClientSocket(addr);
+    if (!mSocketImp)
+    {
+        return mEmptyPtr;
+    }
+
+    int32_t retries = FDB_ADDRESS_CONNECT_RETRY_NR;
+    CSocketImp *sock_imp = 0;
+    do {
+        sock_imp = mSocketImp->connect(mScktParams);
+        if (sock_imp)
+        {
+            break;
+        }
+
+        sysdep_sleep(FDB_ADDRESS_CONNECT_RETRY_INTERVAL);
+    } while (--retries > 0);
+
+    if (sock_imp)
+    {
+        CGenericSession *session = onCreateSession(sock_imp);
+        if (session)
+        {
+            auto &sptr = registerSession(session);
+            session->attach(worker ? worker : FDB_CONTEXT);
+            onPeerOnline(sptr);
+            return sptr;
+        }
+    }
+    return mEmptyPtr;
+}
+
+FdbScktSessionPtr &CGenericClientSocket::findSession(CGenericSession *session)
+{
+    if (mSession.get() == session)
+    {
+        return mSession;
+    }
+    return mEmptyPtr;
+}
+
+FdbScktSessionPtr &CGenericClientSocket::registerSession(CGenericSession *session)
+{
+    mSession.reset(session);
+    return mSession;
+}
+
+void CGenericClientSocket::unregisterSession(CGenericSession *session)
+{
+    if (mSession.get() == session)
+    {
+        mSession.reset();
+    }
+}
+
+CGenericSession *CGenericClientSocket::onCreateSession(CSocketImp *sock_imp)
+{
+    return new CGenericTcpSession(this, sock_imp);
+}
+
