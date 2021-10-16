@@ -6,6 +6,7 @@ option(fdbus_ENABLE_LOG "Enable log" ON)
 option(fdbus_NORMAL_TEST "build test for normal lib test" ON)
 option(fdbus_CLIB_TEST "build test for clib" ON)
 option(fdbus_SEC_USING_SSL "Using SSL for security" OFF)
+option(fdbus_LINK_PTHREAD_LIB "specify -lpthread to link" ON)
 
 if (fdbus_LOG_TO_STDOUT)
     add_definitions("-DCONFIG_LOG_TO_STDOUT")
@@ -20,7 +21,7 @@ elseif(fdbus_ANDROID)
     add_definitions("-D__LINUX__")
 else()
     if(CMAKE_COMPILER_IS_GNUCXX)
-	set(CMAKE_CXX_FLAGS "-std=c++11 -Wall ${CMAKE_CXX_FLAGS}")
+        set(CMAKE_CXX_FLAGS "-std=gnu++11 -Wall ${CMAKE_CXX_FLAGS}")
     endif()
     #add_compile_options(-g -O0)
     add_definitions("-D__LINUX__")
@@ -43,6 +44,7 @@ include_directories(
     ${PACKAGE_SOURCE_ROOT}/public
     ${IDL_GEN_ROOT}
     )
+link_libraries(common_base)
 
 if (MSVC)
     foreach(flag_var
@@ -60,10 +62,12 @@ if (MSVC)
     set(LIB_BUILD_TYPE "STATIC")
 else()
     link_libraries(protobuf)
+    if (fdbus_LINK_PTHREAD_LIB)
+        link_libraries(pthread)
+    endif()
     set(LIB_BUILD_TYPE "SHARED")
 endif()
 
-link_libraries(common_base)
 if (fdbus_LINK_SOCKET_LIB)
     link_libraries(socket)
 endif()
