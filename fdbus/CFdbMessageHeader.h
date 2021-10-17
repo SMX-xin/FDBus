@@ -18,8 +18,10 @@
 #define __CFDBMESSAGEHEADER_H__
 
 #include <string>
-#include <common_base/CFdbSimpleMsgBuilder.h>
+#include <fdbus/CFdbSimpleMsgBuilder.h>
 
+namespace ipc {
+namespace fdbus {
 class CFdbMessageHeader : public IFdbParcelable
 {
 public:
@@ -186,6 +188,7 @@ protected:
         static const uint8_t mOptHasArriveTime = (1 << 2);
         static const uint8_t mOptHasReplyTime = (1 << 3);
 };
-
+}
+}
 #endif
 

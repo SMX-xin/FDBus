@@ -14,12 +14,12 @@
  * limitations under the License.
  */
 
-#include <common_base/CFdbBaseObject.h>
-#include <common_base/CBaseEndpoint.h>
-#include <common_base/CFdbMessage.h>
-#include <common_base/CBaseWorker.h>
-#include <common_base/CFdbSession.h>
-#include <common_base/CFdbContext.h>
+#include <fdbus/CFdbBaseObject.h>
+#include <fdbus/CBaseEndpoint.h>
+#include <fdbus/CFdbMessage.h>
+#include <fdbus/CBaseWorker.h>
+#include <fdbus/CFdbSession.h>
+#include <fdbus/CFdbContext.h>
 #include <utils/CFdbIfMessageHeader.h>
 #include <server/CFdbIfNameServer.h>
 #include "CFdbWatchdog.h"
@@ -28,6 +28,8 @@
 
 using namespace std::placeholders;
 
+namespace ipc {
+namespace fdbus {
 CFdbBaseObject::CFdbBaseObject(const char *name, CBaseWorker *worker, CFdbBaseContext *dummy,
                                EFdbEndpointRole role)
     : mEndpoint(0)
@@ -1993,4 +1995,5 @@ void CFdbBaseObject::getDroppedProcesses(CFdbMsgProcessList &process_list)
         mWatchdog->getDroppedProcesses(process_list);
     }
 }
-
+}
+}

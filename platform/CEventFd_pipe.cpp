@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-#include <common_base/CEventFd.h>
+#include <fdbus/CEventFd.h>
 
+namespace ipc {
+namespace fdbus {
 CEventFd::CEventFd()
 {
 }
@@ -48,3 +50,6 @@ bool CEventFd::triggerEvent()
     int32_t ret = mPipe.write(&dummy, 1);
     return (ret < 0) ? false : true;
 }
+}
+}
+

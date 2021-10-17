@@ -15,15 +15,17 @@
  */
 
 #include <string>
-#include <common_base/CBaseServer.h>
-#include <common_base/CFdbMessage.h>
-#include <common_base/CLogProducer.h>
-#include <common_base/CFdbContext.h>
-#include <common_base/fdbus_server.h>
-#include <common_base/CFdbMessage.h>
+#include <fdbus/CBaseServer.h>
+#include <fdbus/CFdbMessage.h>
+#include <fdbus/CLogProducer.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/fdbus_server.h>
+#include <fdbus/CFdbMessage.h>
 #define FDB_LOG_TAG "FDB_C"
-#include <common_base/fdb_log_trace.h>
+#include <fdbus/fdb_log_trace.h>
 #include <vector>
+namespace ipc {
+namespace fdbus {
 
 class CCServer : public CBaseServer
 {
@@ -148,7 +150,9 @@ void CCServer::onSubscribe(CBaseJob::Ptr &msg_ref)
                                    reply_handle);
     }
 }
-
+}
+}
+using namespace ipc::fdbus;
 fdb_server_t *fdb_server_create(const char *name, void *user_data)
 {
     auto c_server = new fdb_server_t();

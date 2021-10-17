@@ -51,7 +51,11 @@ This is the main header file of sckt. You need to include it to use sckt library
 #include <string>
 #include <map>
 
-struct CFdbInterfaceTable;
+namespace ipc {
+namespace fdbus {
+    struct CFdbInterfaceTable;
+}
+}
 
 /**
 @brief the main namespace of sckt library.
@@ -142,7 +146,7 @@ private:
     };
 };
 
-void getIpAddress(CFdbInterfaceTable &addr_tbl);
+void getIpAddress(ipc::fdbus::CFdbInterfaceTable &addr_tbl);
 bool sameSubnet(const char *ip1, const char *ip2, const char *mask);
 
 /**

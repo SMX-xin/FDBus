@@ -18,8 +18,10 @@
 #define _CNSCONFIG_H_
 
 #include <stdint.h>
-#include <common_base/common_defs.h>
+#include <fdbus/common_defs.h>
 
+namespace ipc {
+namespace fdbus {
 class CNsConfig
 {
 public:
@@ -154,6 +156,7 @@ public:
         return NS_CFG_ADDRESS_BIND_RETRY_CNT;
     }
 };
-
+}
+}
 #endif
 

@@ -1,4 +1,4 @@
-link_libraries(common_base)
+link_libraries(fdbus)
 
 find_package(Java REQUIRED)
 find_package(JNI REQUIRED)

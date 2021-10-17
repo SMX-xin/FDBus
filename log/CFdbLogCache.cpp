@@ -15,10 +15,12 @@
  */
 
 #include "CFdbLogCache.h"
-#include <common_base/CFdbSession.h>
-#include <common_base/CBaseEndpoint.h>
-#include <common_base/CLogProducer.h>
+#include <fdbus/CFdbSession.h>
+#include <fdbus/CBaseEndpoint.h>
+#include <fdbus/CLogProducer.h>
 
+namespace ipc {
+namespace fdbus {
 CFdbLogCache::CDataItem::CDataItem(const uint8_t *log_data, int32_t size, FdbEventCode_t code, uint32_t id)
     : mLogData(((size > 0) && log_data) ? new uint8_t[size] : 0)
     , mSize(size)
@@ -164,5 +166,7 @@ void CFdbLogCache::resize(int32_t max_size)
         }
     }
     mMaxSize = max_size;
+}
+}
 }
 

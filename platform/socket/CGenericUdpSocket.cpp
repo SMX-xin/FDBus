@@ -13,14 +13,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <common_base/CGenericUdpSession.h>
-#include <common_base/CGenericUdpSocket.h>
-#include <common_base/CBaseSocketFactory.h>
-#include <common_base/CBaseSysDep.h>
-//#include <common_base/CGenericUdpSession.h>
+#include <fdbus/CGenericUdpSession.h>
+#include <fdbus/CGenericUdpSocket.h>
+#include <fdbus/CBaseSocketFactory.h>
+#include <fdbus/CBaseSysDep.h>
+//#include <fdbus/CGenericUdpSession.h>
 #include <platform/socket/linux/CLinuxSocket.h>
-#include <common_base/CFdbContext.h>
+#include <fdbus/CFdbContext.h>
 
+namespace ipc {
+namespace fdbus {
 bool CGenericUdpSocket::connect(const char *url)
 {
     if (!url || (url[0] == '\0') || !mSession.get())
@@ -118,5 +120,7 @@ void CGenericUdpSocket::unregisterSession(CGenericSession *session)
 CGenericSession *CGenericUdpSocket::onCreateSession(CSocketImp *sock_imp)
 {
     return new CGenericUdpSession(this, sock_imp);
+}
+}
 }
 

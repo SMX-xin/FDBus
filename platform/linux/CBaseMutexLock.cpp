@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-#include <common_base/CBaseMutexLock.h>
+#include <fdbus/CBaseMutexLock.h>
 
+namespace ipc {
+namespace fdbus {
 CBaseMutexLock::CBaseMutexLock()
     : mInitialized(false)
 {
@@ -66,4 +68,6 @@ bool CBaseMutexLock::unlock()
         return false;
     }
     return !pthread_mutex_unlock(&mMutex);
+}
+}
 }

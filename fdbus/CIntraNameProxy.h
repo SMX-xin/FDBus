@@ -19,12 +19,14 @@
 
 #include <vector>
 #include <string>
-#include <common_base/CMethodLoopTimer.h>
-#include <common_base/CNotificationCenter.h>
-#include <common_base/CFdbContext.h>
-#include <common_base/CMethodJob.h>
+#include <fdbus/CMethodLoopTimer.h>
+#include <fdbus/CNotificationCenter.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CMethodJob.h>
 #include <utils/CBaseNameProxy.h>
 
+namespace ipc {
+namespace fdbus {
 class CFdbBaseContext;
 
 class CIntraNameProxy : public CBaseNameProxy
@@ -118,5 +120,6 @@ private:
     friend class CBindAddressJob;
     friend class CQueryServiceAddressJob;
 };
-
+}
+}
 #endif

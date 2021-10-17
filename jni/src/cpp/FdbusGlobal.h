@@ -19,8 +19,8 @@
 #include <jni.h>
 #include <string>
 #include <vector>
-#include <common_base/common_defs.h>
-#include <common_base/CBaseJob.h>
+#include <fdbus/common_defs.h>
+#include <fdbus/CBaseJob.h>
 
 #ifdef JNIEXPORT
     #undef JNIEXPORT
@@ -32,6 +32,8 @@
 #endif
 #define JNICALL
 
+namespace ipc {
+namespace fdbus {
 class CFdbMessage;
 struct CFdbOnlineInfo;
 
@@ -128,5 +130,7 @@ public:
     static bool init(JNIEnv *env, jclass &clazz);
     static jclass mClass;
 };
+}
+}
 
 #endif

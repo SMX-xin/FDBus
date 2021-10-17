@@ -15,13 +15,15 @@
  */
 
 #include "FdbusGlobal.h"
-#include <common_base/CBaseClient.h>
-#include <common_base/CFdbMessage.h>
-#include <common_base/CLogProducer.h>
-#include <common_base/CFdbContext.h>
+#include <fdbus/CBaseClient.h>
+#include <fdbus/CFdbMessage.h>
+#include <fdbus/CLogProducer.h>
+#include <fdbus/CFdbContext.h>
 #define FDB_LOG_TAG "FDB_JNI"
-#include <common_base/fdb_log_trace.h>
+#include <fdbus/fdb_log_trace.h>
 
+namespace ipc {
+namespace fdbus {
 #define FDB_MSG_TYPE_JNI_INVOKE (FDB_MSG_TYPE_SYSTEM + 1)
 
 class CJniClient : public CBaseClient
@@ -261,6 +263,9 @@ void CJniClient::onBroadcast(CBaseJob::Ptr &msg_ref)
     }
     CGlobalParam::releaseJniEnv(env);
 }
+}
+}
+using namespace ipc::fdbus;
 
 JNIEXPORT jlong JNICALL Java_ipc_fdbus_FdbusClient_fdb_1create
   (JNIEnv *env, jobject thiz, jstring name)

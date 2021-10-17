@@ -16,14 +16,16 @@
 
 #include <set>
 #include <string>
-#include <common_base/CFdbContext.h>
-#include <common_base/CBaseClient.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CBaseClient.h>
 #include "CFdbIfNameServer.h"
 #include <iostream>
 #include <stdlib.h>
-#include <common_base/fdb_option_parser.h>
+#include <fdbus/fdb_option_parser.h>
 #include <utils/Log.h>
-#include <common_base/CFdbSimpleMsgBuilder.h>
+#include <fdbus/CFdbSimpleMsgBuilder.h>
+
+using namespace ipc::fdbus;
 
 typedef std::set<std::string> FdbClientList_t;
 static const char *fdb_endpoint_name = "org.fdbus.connection-fetcher";

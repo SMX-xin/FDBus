@@ -27,9 +27,11 @@ THE SOFTWARE. */
 //          cross platfrom C++ Sockets wrapper
 //
 
-#include <common_base/CBaseSocketFactory.h>
+#include <fdbus/CBaseSocketFactory.h>
 #include <iostream>
 #include "sckt.hpp"
+
+using namespace ipc::fdbus;
 
 #if !defined(CONFIG_SOCKET_CONNECT_TIMEOUT)
 #define CONFIG_SOCKET_CONNECT_TIMEOUT 2000

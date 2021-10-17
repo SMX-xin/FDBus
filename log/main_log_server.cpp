@@ -15,11 +15,11 @@
  */
 
 #include "fdb_log_config.h"
-#include <common_base/CFdbContext.h>
-#include <common_base/CBaseServer.h>
-#include <common_base/fdb_option_parser.h>
-#include <common_base/fdb_log_trace.h>
-#include <common_base/CLogProducer.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CBaseServer.h>
+#include <fdbus/fdb_option_parser.h>
+#include <fdbus/fdb_log_trace.h>
+#include <fdbus/CLogProducer.h>
 #include <utils/Log.h>
 #include <stdlib.h>
 #include <map>
@@ -29,6 +29,8 @@
 #include "CFdbLogCache.h"
 #include "CLogFileManager.h"
 
+namespace ipc {
+namespace fdbus {
 class CLogServer : public CBaseServer
 {
 public:
@@ -369,6 +371,9 @@ private:
         }
     }
 };
+}
+}
+using namespace ipc::fdbus;
 
 int main(int argc, char **argv)
 {

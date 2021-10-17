@@ -17,9 +17,11 @@
 #include <stdio.h>
 #include "CAddressAllocator.h"
 #include <utils/CNsConfig.h>
-#include <common_base/CBaseSocketFactory.h>
+#include <fdbus/CBaseSocketFactory.h>
 #include <string.h>
 
+namespace ipc {
+namespace fdbus {
 FdbServerType IAddressAllocator::getSvcType(const char *svc_name)
 {
     if (!strcmp(svc_name, CNsConfig::getNameServerName()))
@@ -142,4 +144,5 @@ int32_t CUDPPortAllocator::allocate()
 #endif
     return port;
 }
-
+}
+}

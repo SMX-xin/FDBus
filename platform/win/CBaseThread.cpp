@@ -15,8 +15,10 @@
  */
 
 #include <stdlib.h>
-#include <common_base/CBaseThread.h>
+#include <fdbus/CBaseThread.h>
 
+namespace ipc {
+namespace fdbus {
 CBaseThread::CBaseThread(const char* thread_name)
     : mThread(0)
     , mPriority(THREAD_PRIORITY_NORMAL)
@@ -175,3 +177,6 @@ CBASE_tProcId CBaseThread::getPid()
 {
     return GetCurrentThreadId();
 }
+}
+}
+

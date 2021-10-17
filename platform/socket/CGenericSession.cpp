@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
-#include <common_base/CGenericSession.h>
-#include <common_base/CGenericSocket.h>
-#include <common_base/CBaseSysDep.h>
+#include <fdbus/CGenericSession.h>
+#include <fdbus/CGenericSocket.h>
+#include <fdbus/CBaseSysDep.h>
 
+namespace ipc {
+namespace fdbus {
 CGenericSession::CGenericSession(CGenericSocket *socket_handle, CSocketImp *sock_imp)
     : CBaseFdWatch(sock_imp->getFd(), POLLIN | POLLHUP | POLLERR)
     , mSocketHandle(socket_handle)
@@ -78,5 +80,6 @@ int32_t CGenericSession::readStream(uint8_t *data, int32_t size)
 {
     return mSocketImp->recv(data, size);
 }
-
+}
+}
 

@@ -17,12 +17,14 @@
 #include <vector>
 #include <utils/Log.h>
 #include <cstdint>
-#include <common_base/CBaseSysDep.h>
-#include <common_base/CBaseEventLoop.h>
-#include <common_base/CSysLoopTimer.h>
+#include <fdbus/CBaseSysDep.h>
+#include <fdbus/CBaseEventLoop.h>
+#include <fdbus/CSysLoopTimer.h>
 #include <algorithm>
-#include <common_base/common_defs.h>
+#include <fdbus/common_defs.h>
 
+namespace ipc {
+namespace fdbus {
 /*-----------------------------------------------------------------------------
  * CLASS IMPLEMENTATIONS
  *---------------------------------------------------------------------------*/
@@ -257,4 +259,6 @@ void CBaseEventLoop::lock()
 void CBaseEventLoop::unlock()
 {
     mMutex.unlock();
+}
+}
 }

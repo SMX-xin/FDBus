@@ -14,10 +14,12 @@
  * limitations under the License.
  */
 
-#include <common_base/CEventSubscribeHandle.h>
-#include <common_base/CFdbSession.h>
-#include <common_base/CFdbMessage.h>
+#include <fdbus/CEventSubscribeHandle.h>
+#include <fdbus/CFdbSession.h>
+#include <fdbus/CFdbMessage.h>
 
+namespace ipc {
+namespace fdbus {
 void CEventSubscribeHandle::subscribe(CFdbSession *session,
                                FdbMsgCode_t msg,
                                FdbObjectId_t obj_id,
@@ -359,5 +361,6 @@ void CEventSubscribeHandle::getSubscribeTable(FdbMsgCode_t code, const char *fil
             }
         }
     }
+                                              }
+                                              }
 }
-

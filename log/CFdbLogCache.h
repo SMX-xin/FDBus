@@ -18,8 +18,10 @@
 #define _CFDBLOGCACHE_H_
 
 #include <deque>
-#include <common_base/common_defs.h>
+#include <fdbus/common_defs.h>
 
+namespace ipc {
+namespace fdbus {
 class CFdbSession;
 class CFdbBaseObject;
 class CLogProducer;
@@ -75,5 +77,6 @@ private:
     void popOne();
     void removeAll();
 };
-
+}
+}
 #endif

@@ -21,7 +21,7 @@
 #include <assert.h>
 #include <errno.h>
 
-#include <common_base/fdb_option_parser.h>
+#include <fdbus/fdb_option_parser.h>
 #include "fdb_string_helpers.h"
 
 static int

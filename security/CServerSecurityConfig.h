@@ -21,8 +21,10 @@
 #include <set>
 #include <string>
 #include <vector>
-#include <common_base/common_defs.h>
+#include <fdbus/common_defs.h>
 
+namespace ipc {
+namespace fdbus {
 class CServerSecurityConfig
 {
 public:
@@ -57,5 +59,6 @@ private:
     int32_t getGroupSecurityLevel(uint32_t uid, const CServerSecCfg &sec_cfg);
     int32_t getUserSecurityLevel(uint32_t uid, const CServerSecCfg &sec_cfg);
 };
-
+}
+}
 #endif

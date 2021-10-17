@@ -18,8 +18,10 @@
 #define __CFDBUSSECURITYCONFIG_H__
 
 #include <string>
-#include <common_base/common_defs.h>
+#include <fdbus/common_defs.h>
 
+namespace ipc {
+namespace fdbus {
 class CFdbusSecurityConfig
 {
 public:
@@ -39,6 +41,7 @@ private:
     static int32_t mNrSecurityLevel;
     static void parseSecurityConfig(const char *json_str, std::string &err_msg);
 };
-
+}
+}
 #endif
 

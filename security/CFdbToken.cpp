@@ -16,10 +16,12 @@
 
 #ifdef CFG_FDBUS_SECURITY
 #include <stdlib.h>     /* srand, rand */
-#include <common_base/CFdbToken.h>
-#include <common_base/CBaseSysDep.h>
+#include <fdbus/CFdbToken.h>
+#include <fdbus/CBaseSysDep.h>
 #include <security/CFdbusSecurityConfig.h>
 
+namespace ipc {
+namespace fdbus {
 void CFdbToken::allocateToken(tTokenList &tokens, bool encrypt)
 {
     tokens.clear();
@@ -103,9 +105,10 @@ void CFdbToken::randomString(std::string &sstring)
         sstring += alphanum[rand() % (sizeof(alphanum) - 1)];
     }
 }
-
+}
+}
 #else
-#include <common_base/CFdbToken.h>
+#include <fdbus/CFdbToken.h>
 
 void CFdbToken::allocateToken(tTokenList &tokens, bool encrypt)
 {
@@ -139,6 +142,7 @@ void CFdbToken::decryptToken(const tTokenList &raw_tokens, tTokenList &crypt_tok
 {
 
 }
-
+}
+}
 #endif
 

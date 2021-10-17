@@ -19,13 +19,15 @@
 #include <map>
 #include <string>
 #include <vector>
-#include <common_base/CBaseServer.h>
-#include <common_base/CMethodLoopTimer.h>
+#include <fdbus/CBaseServer.h>
+#include <fdbus/CMethodLoopTimer.h>
 #include <utils/CNsConfig.h>
 #include <security/CHostSecurityConfig.h>
-#include <common_base/CFdbMsgDispatcher.h>
+#include <fdbus/CFdbMsgDispatcher.h>
 #include "CSvcAddrUtils.h"
 
+namespace ipc {
+namespace fdbus {
 namespace NFdbBase {
     class FdbMsgHostRegisterAck;
     class FdbMsgHostAddress;
@@ -139,5 +141,7 @@ private:
     void broadcastOnDomainSvcTableChanged();
     void broadcastOnUpstreamSvcTableChanged();
 };
+}
+}
 
 #endif

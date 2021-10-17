@@ -19,11 +19,13 @@
 
 #include <string>
 #include <list>
-#include <common_base/CFdbSimpleSerializer.h>
+#include <fdbus/CFdbSimpleSerializer.h>
 #include <utils/CFdbIfMsgTokens.h>
-#include <common_base/CBaseSysDep.h>
-#include <common_base/CFdbToken.h>
+#include <fdbus/CBaseSysDep.h>
+#include <fdbus/CFdbToken.h>
 
+namespace ipc {
+namespace fdbus {
 typedef std::list<std::string> tPendingServiceReqTbl;
 
 namespace NFdbBase {
@@ -1458,6 +1460,8 @@ private:
     FdbMsgExportableSvcAddress mDownstreamTable;
 };
 
+}
+}
 }
 
 #endif

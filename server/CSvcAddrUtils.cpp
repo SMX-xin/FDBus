@@ -16,10 +16,12 @@
 
 #include "CSvcAddrUtils.h"
 #include "CFdbIfNameServer.h"
-#include <common_base/CFdbSession.h>
-#include <common_base/CBaseSocketFactory.h>
+#include <fdbus/CFdbSession.h>
+#include <fdbus/CBaseSocketFactory.h>
 #include <utils/Log.h>
 
+namespace ipc {
+namespace fdbus {
 CFdbInterfaceTable CSvcAddrUtils::mInterfaceTable;
 
 void CSvcAddrUtils::setServiceInfo(const CFdbSvcAddress &exported_addr,
@@ -418,4 +420,5 @@ void CSvcAddrUtils::verifyUrl(NFdbBase::FdbMsgExportableSvcAddress &msg_addr_tbl
         verifyUrl(svc_it->address_list(), session);
     }
 }
-
+}
+}

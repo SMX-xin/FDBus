@@ -15,14 +15,16 @@
  */
 
 #include "CInterNameProxy.h"
-#include <common_base/CFdbContext.h>
-#include <common_base/CFdbMessage.h>
-#include <common_base/CFdbSession.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CFdbMessage.h>
+#include <fdbus/CFdbSession.h>
 #include "CIntraHostProxy.h"
 #include "CNameServer.h"
 #include "CSvcAddrUtils.h"
 #include <utils/Log.h>
 
+namespace ipc {
+namespace fdbus {
 #define FDB_MSG_TYPE_SUBSCRIBE (FDB_MSG_TYPE_SYSTEM + 1)
 class CServiceSubscribeMsg : public CFdbMessage
 {
@@ -297,4 +299,5 @@ void CInterNameProxy::subscribeListener(NFdbBase::FdbNsMsgCode code
     auto msg = new CServiceSubscribeMsg(msg_ref);
     subscribe(subscribe_list, msg);
 }
-
+}
+}

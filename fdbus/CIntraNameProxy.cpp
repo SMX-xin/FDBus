@@ -15,15 +15,17 @@
  */
 
 #include "CIntraNameProxy.h"
-#include <common_base/CFdbContext.h>
-#include <common_base/CFdbMessage.h>
-#include <common_base/CBaseServer.h>
-#include <common_base/CBaseSocketFactory.h>
-#include <common_base/CFdbSession.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CFdbMessage.h>
+#include <fdbus/CBaseServer.h>
+#include <fdbus/CBaseSocketFactory.h>
+#include <fdbus/CFdbSession.h>
 #include <utils/CNsConfig.h>
 #include <utils/Log.h>
 #include <fdbus/CFdbWatchdog.h>
 
+namespace ipc {
+namespace fdbus {
 #define FDB_MSG_TYPE_NSP_SUBSCRIBE (FDB_MSG_TYPE_SYSTEM - 1)
 
 class CNSProxyMsg : public CFdbMessage
@@ -815,4 +817,5 @@ void CIntraNameProxy::queryServiceAddress()
         it->second->sendAsyncEndeavor(new CQueryServiceAddressJob(this));
     }
 }
-
+}
+}

@@ -15,8 +15,8 @@
  */
 
 #include "CLinuxSocket.h"
-#include <common_base/CBaseSocketFactory.h>
-#include <common_base/CBaseSysDep.h>
+#include <fdbus/CBaseSocketFactory.h>
+#include <fdbus/CBaseSysDep.h>
 #ifdef CONFIG_SSL
 #include <openssl/ssl.h>
 #include <openssl/err.h>
@@ -31,6 +31,8 @@ extern "C" {
 #endif
 #endif
 
+namespace ipc {
+namespace fdbus {
 #define FDB_SSL_CONNECT_RETRY_NR    128
 #define FDB_SSL_CONNECT_RETRY_INTERVAL 50
 
@@ -656,5 +658,7 @@ CSocketImp *CLinuxUDPSocket::bind()
         ret = 0;
     }
     return ret;
+}
+}
 }
 

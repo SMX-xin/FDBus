@@ -20,9 +20,11 @@
 #include <vector>
 #include <iostream>
 #define FDB_LOG_TAG "FDBTEST"
-#include <common_base/fdbus.h>
+#include <fdbus/fdbus.h>
 #include FDB_IDL_EXAMPLE_H
-#include <common_base/CFdbProtoMsgBuilder.h>
+#include <fdbus/CFdbProtoMsgBuilder.h>
+
+using namespace ipc::fdbus;
 
 #define OBJ_FROM_SERVER_TO_CLIENT   1
 #define FDB_NUM_OF_OBJECT_CLIENT    2

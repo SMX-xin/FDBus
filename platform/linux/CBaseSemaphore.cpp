@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-#include <common_base/CBaseSemaphore.h>
+#include <fdbus/CBaseSemaphore.h>
 
+namespace ipc {
+namespace fdbus {
 CBaseSemaphore::CBaseSemaphore(uint32_t initialCount)
     : mInitialized(false)
 {
@@ -106,5 +108,7 @@ bool CBaseSemaphore::wait(int32_t milliseconds)
         ret = !sem_wait(&mSem);
     }
     return ret;
+}
+}
 }
 

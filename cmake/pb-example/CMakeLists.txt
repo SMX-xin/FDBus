@@ -44,7 +44,7 @@ include_directories(
     ${PACKAGE_SOURCE_ROOT}/public
     ${IDL_GEN_ROOT}
     )
-link_libraries(common_base)
+link_libraries(fdbus)
 
 if (MSVC)
     foreach(flag_var

@@ -17,11 +17,13 @@
 #ifdef CFG_FDBUS_SECURITY
 #include <string.h>
 #include <stdlib.h>
-#include <common_base/cJSON/cJSON.h>
+#include <fdbus/cJSON/cJSON.h>
 #include <security/CFdbusSecurityConfig.h>
-#include <common_base/CApiSecurityConfig.h>
+#include <fdbus/CApiSecurityConfig.h>
 #include <utils/Log.h>
 
+namespace ipc {
+namespace fdbus {
 void CApiSecurityConfig::parseApiConfig(const void *json_handle, CApiSecLevelTbl &cfg, std::string &err_msg)
 {
     const cJSON *json = (const cJSON *)json_handle;
@@ -228,10 +230,12 @@ int32_t CApiSecurityConfig::getEventSecLevel(FdbMsgCode_t msg_code) const
 {
     return getSecLevel(msg_code, mEventSecLevelTbl);
 }
-
+}
+}
 #else
-#include <common_base/CApiSecurityConfig.h>
-
+#include <fdbus/CApiSecurityConfig.h>
+namespace ipc {
+namespace fdbus {
 void CApiSecurityConfig::importSecLevel(const char *svc_name)
 {
 }
@@ -244,6 +248,7 @@ int32_t CApiSecurityConfig::getEventSecLevel(FdbMsgCode_t msg_code) const
 {
     return FDB_SECURITY_LEVEL_NONE;
 }
-
+}
+}
 #endif
 

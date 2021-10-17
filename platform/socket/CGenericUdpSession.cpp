@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 
-#include <common_base/CGenericUdpSession.h>
-#include <common_base/CSocketImp.h>
+#include <fdbus/CGenericUdpSession.h>
+#include <fdbus/CSocketImp.h>
 
+namespace ipc {
+namespace fdbus {
 int32_t CGenericUdpSession::sendSync(const uint8_t *data, int32_t size)
 {
     return mSocketImp->send(data, size);
@@ -42,5 +44,7 @@ int32_t CGenericUdpSession::recv(uint8_t *data, int32_t size)
 int32_t CGenericUdpSession::recv(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port)
 {
     return mSocketImp->recv(data, size, ip, port);
+}
+}
 }
 

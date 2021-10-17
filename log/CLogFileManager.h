@@ -17,10 +17,12 @@
 #ifndef _CLOGFILEMANAGER_H_
 #define _CLOGFILEMANAGER_H_
 
-#include <common_base/common_defs.h>
+#include <fdbus/common_defs.h>
 #include <string>
 #include <deque>
 
+namespace ipc {
+namespace fdbus {
 class CLogFileManager
 {
 private:
@@ -101,5 +103,6 @@ private:
 
     bool scanDir();
 };
-
+}
+}
 #endif

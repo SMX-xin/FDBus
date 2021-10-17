@@ -14,12 +14,14 @@
  * limitations under the License.
  */
 
-#include <common_base/CFdbAFComponent.h>
-#include <common_base/CMethodJob.h>
-#include <common_base/CBaseClient.h>
-#include <common_base/CBaseServer.h>
-#include <common_base/CFdbContext.h>
+#include <fdbus/CFdbAFComponent.h>
+#include <fdbus/CMethodJob.h>
+#include <fdbus/CBaseClient.h>
+#include <fdbus/CBaseServer.h>
+#include <fdbus/CFdbContext.h>
 
+namespace ipc {
+namespace fdbus {
 CFdbAFComponent::CFdbAFComponent(const char *name, CBaseWorker *worker, CFdbBaseContext *context)
     : mName(name ? name : "Unknown-Component")
     , mWorker(worker)
@@ -252,5 +254,6 @@ bool CFdbAFComponent::addMsgHandle(CFdbMsgDispatcher::CMsgHandleTbl &hdl_table, 
                                    tDispatcherCallbackFn callback)
 {
     return hdl_table.add(code, callback, mWorker);
+                                   }
+                                   }
 }
-

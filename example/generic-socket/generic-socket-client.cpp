@@ -15,9 +15,10 @@
  */
 
 #define FDB_LOG_TAG "GSOCKET_TEST"
-#include <common_base/fdbus.h>
+#include <fdbus/fdbus.h>
 #include <iostream>
 
+using namespace ipc::fdbus;
 class MyClientSocket : public CGenericClientSocket
 {
 protected:

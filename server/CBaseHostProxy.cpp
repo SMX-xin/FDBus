@@ -15,9 +15,11 @@
  */
 
 #include "CBaseHostProxy.h"
-#include <common_base/CFdbContext.h>
+#include <fdbus/CFdbContext.h>
 #include <utils/Log.h>
 
+namespace ipc {
+namespace fdbus {
 CBaseHostProxy::CBaseHostProxy(const char *host_url)
     : CBaseClient(0)
     , mConnectTimer(this)
@@ -93,4 +95,5 @@ void CBaseHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
 {
     mNotifyHdl.processMessage(this, msg_ref);
 }
-
+}
+}

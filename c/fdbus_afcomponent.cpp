@@ -15,10 +15,12 @@
  */
 
 #include <string.h>
-#include <common_base/fdbus_afcomponent.h>
-#include <common_base/fdbus_client.h>
-#include <common_base/fdbus_server.h>
-#include <common_base/CFdbAFComponent.h>
+#include <fdbus/fdbus_afcomponent.h>
+#include <fdbus/fdbus_client.h>
+#include <fdbus/fdbus_server.h>
+#include <fdbus/CFdbAFComponent.h>
+namespace ipc {
+namespace fdbus {
 class CBaseClient;
 class CBaseServer;
 
@@ -46,6 +48,9 @@ CBaseServer *CPyAFComponent::createServer(CBaseWorker *worker)
 {
     return FDB_createCServer(mName.c_str());
 }
+}
+}
+using namespace ipc::fdbus;
 
 void *fdb_create_afcomponent(const char *name)
 {

@@ -17,15 +17,15 @@
 #ifndef __CFDBIFPERSION_H__ 
 #define __CFDBIFPERSION_H__
 
-#include <common_base/fdbus.h>
-class CCar : public IFdbParcelable
+#include <fdbus/fdbus.h>
+class CCar : public ipc::fdbus::IFdbParcelable
 {
 public:
-    void serialize(CFdbSimpleSerializer &serializer) const
+    void serialize(ipc::fdbus::CFdbSimpleSerializer &serializer) const
     {
         serializer << mBrand << mModel << mPrice;
     }
-    void deserialize(CFdbSimpleDeserializer &deserializer)
+    void deserialize(ipc::fdbus::CFdbSimpleDeserializer &deserializer)
     {
         deserializer >> mBrand >> mModel >> mPrice;
     }
@@ -43,14 +43,14 @@ protected:
     }
 };
 
-class CPerson : public IFdbParcelable
+class CPerson : public ipc::fdbus::IFdbParcelable
 {
 public:
-    void serialize(CFdbSimpleSerializer &serializer) const
+    void serialize(ipc::fdbus::CFdbSimpleSerializer &serializer) const
     {
         serializer << mName << mAge << mCars << mAddress << mSalary << mPrivateInfo;
     }
-    void deserialize(CFdbSimpleDeserializer &deserializer)
+    void deserialize(ipc::fdbus::CFdbSimpleDeserializer &deserializer)
     {
         deserializer >> mName >> mAge >> mCars >> mAddress >> mSalary >> mPrivateInfo;
     }
@@ -58,8 +58,8 @@ public:
     uint8_t mAge;
     int32_t mSalary;
     std::string mAddress;
-    CFdbParcelableArray<CCar> mCars;
-    CFdbParcelableArray<CFdbByteArray<20>> mPrivateInfo;
+    ipc::fdbus::CFdbParcelableArray<CCar> mCars;
+    ipc::fdbus::CFdbParcelableArray<ipc::fdbus::CFdbByteArray<20>> mPrivateInfo;
 
 protected:
     void toString(std::ostringstream &stream) const

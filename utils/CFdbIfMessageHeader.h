@@ -18,10 +18,12 @@
 #define __CFDBMESSAGEHEADER_H__
 
 #include <string>
-#include <common_base/CFdbSimpleMsgBuilder.h>
+#include <fdbus/CFdbSimpleMsgBuilder.h>
 #include "CFdbIfMsgTokens.h"
-#include <common_base/common_defs.h>
+#include <fdbus/common_defs.h>
 
+namespace ipc {
+namespace fdbus {
 namespace NFdbBase {
 class CFdbMessageHeader : public IFdbParcelable
 {
@@ -380,6 +382,7 @@ private:
         static const uint8_t mMaskHasUDPPort = 1 << 0;
 };
 }
-
+}
+}
 #endif
 

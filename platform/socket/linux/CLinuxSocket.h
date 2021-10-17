@@ -17,9 +17,11 @@
 #ifndef _CLINUXSOCKET_H_
 #define _CLINUXSOCKET_H_
 
-#include <common_base/CSocketImp.h>
+#include <fdbus/CSocketImp.h>
 #include <platform/socket/sckt-0.5/sckt.hpp>
 
+namespace ipc {
+namespace fdbus {
 struct CFdbInterfaceTable;
 bool getIpAddressLinux(CFdbInterfaceTable &addr_tbl);
 bool sameSubnetLinux(const char *ip1, const char *ip2, const char *mask);
@@ -101,5 +103,6 @@ public:
     CLinuxUDPSocket();
     CSocketImp *bind();
 };
-
+}
+}
 #endif

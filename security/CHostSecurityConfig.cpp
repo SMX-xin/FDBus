@@ -17,12 +17,14 @@
 #ifdef CFG_FDBUS_SECURITY
 #include <string.h>
 #include <stdlib.h>
-#include <common_base/CFdbToken.h>
-#include <common_base/cJSON/cJSON.h>
+#include <fdbus/CFdbToken.h>
+#include <fdbus/cJSON/cJSON.h>
 #include <utils/Log.h>
 #include <security/CFdbusSecurityConfig.h>
 #include "CHostSecurityConfig.h"
 
+namespace ipc {
+namespace fdbus {
 void CHostSecurityConfig::addPermission(const void *json_handle, CHostSecCfg &cfg,
                                         int32_t level, std::string &err_msg)
 {
@@ -223,11 +225,13 @@ const std::string *CHostSecurityConfig::getCred(const char *host_name) const
     }
     return 0;
 }
-
+}
+}
 #else
 #include "CHostSecurityConfig.h"
 #include <security/CFdbusSecurityConfig.h>
-
+namespace ipc {
+namespace fdbus {
 void CHostSecurityConfig::importSecurity()
 {
 }
@@ -241,6 +245,7 @@ const std::string *CHostSecurityConfig::getCred(const char *host_name) const
 {
     return 0;
 }
-
+}
+}
 #endif
 

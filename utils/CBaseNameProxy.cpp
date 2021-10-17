@@ -16,9 +16,11 @@
 
 #include <vector>
 #include "CBaseNameProxy.h"
-#include <common_base/CBaseSocketFactory.h>
+#include <fdbus/CBaseSocketFactory.h>
 #include <utils/CNsConfig.h>
 
+namespace ipc {
+namespace fdbus {
 CBaseNameProxy::CBaseNameProxy()
     : CBaseClient("")
 {}
@@ -36,4 +38,5 @@ void CBaseNameProxy::unsubscribeListener(NFdbBase::FdbNsMsgCode code, const char
     addNotifyItem(subscribe_list, code, svc_name);
     unsubscribe(subscribe_list);
 }
-
+}
+}

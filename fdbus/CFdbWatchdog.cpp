@@ -15,12 +15,14 @@
  */
 
 #include "CFdbWatchdog.h"
-#include <common_base/CFdbBaseObject.h>
-#include <common_base/CFdbContext.h>
-#include <common_base/CFdbSession.h>
-#include <common_base/CFdbBaseContext.h>
-#include <common_base/CBaseEndpoint.h>
+#include <fdbus/CFdbBaseObject.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CFdbSession.h>
+#include <fdbus/CFdbBaseContext.h>
+#include <fdbus/CBaseEndpoint.h>
 
+namespace ipc {
+namespace fdbus {
 CFdbWatchdog::CFdbWatchdog(CFdbBaseObject *obj, int32_t interval, int32_t max_retries)
                            : CBaseLoopTimer(interval ? interval : FDB_WATCHDOG_INTERVAL, true)
                            , mObject(obj)
@@ -138,4 +140,5 @@ int32_t CFdbWatchdog::queryDog(CFdbSession *session)
     }
     return it->second.mDropped ? -1 : 0;
 }
-
+}
+}

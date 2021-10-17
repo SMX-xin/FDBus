@@ -18,10 +18,10 @@
 #include <stdio.h>
 #include <vector>
 #include "CNameServer.h"
-#include <common_base/CFdbContext.h>
-#include <common_base/CFdbMessage.h>
-#include <common_base/CBaseSocketFactory.h>
-#include <common_base/CFdbSession.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CFdbMessage.h>
+#include <fdbus/CBaseSocketFactory.h>
+#include <fdbus/CFdbSession.h>
 #include <utils/CFdbIfMessageHeader.h>
 #include "CFdbIfNameServer.h"
 #include <security/CFdbusSecurityConfig.h>
@@ -32,6 +32,8 @@
 #include "CInterNameProxy.h"
 #include <algorithm>
 
+namespace ipc {
+namespace fdbus {
 #define FDB_HOST_NAME_MAX 1024
 
 class CQueryExportedServiceMsg : public CFdbMessage
@@ -1863,3 +1865,5 @@ void CNameServer::onHostIpObtained(std::string &ip_addr)
     mHostProxy->connectToHostServer();
 }
 #endif
+}
+}

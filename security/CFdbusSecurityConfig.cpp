@@ -19,10 +19,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <sys/stat.h>
-#include <common_base/cJSON/cJSON.h>
+#include <fdbus/cJSON/cJSON.h>
 #include <utils/Log.h>
 #include "CFdbusSecurityConfig.h"
 
+namespace ipc {
+namespace fdbus {
 int32_t CFdbusSecurityConfig::mTokenLength = FDB_CFG_TOKEN_LENGTH;
 int32_t CFdbusSecurityConfig::mNrSecurityLevel = FDB_CFG_NR_SECURE_LEVEL;
 
@@ -120,9 +122,12 @@ void CFdbusSecurityConfig::importSecurity()
         free(buffer);
     }
 }
-
+}
+}
 #else
 #include "CFdbusSecurityConfig.h"
+namespace ipc {
+namespace fdbus {
 int32_t CFdbusSecurityConfig::mTokenLength = FDB_CFG_TOKEN_LENGTH;
 int32_t CFdbusSecurityConfig::mNrSecurityLevel = FDB_CFG_NR_SECURE_LEVEL;
 
@@ -135,6 +140,7 @@ void CFdbusSecurityConfig::importSecurity()
 {
 
 }
-
+}
+}
 #endif
 

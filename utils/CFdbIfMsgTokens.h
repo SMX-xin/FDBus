@@ -17,8 +17,10 @@
 #ifndef __CFDINTERFACETOKEN_H__
 #define __CFDINTERFACETOKEN_H__
 
-#include <common_base/CFdbSimpleSerializer.h>
+#include <fdbus/CFdbSimpleSerializer.h>
 
+namespace ipc {
+namespace fdbus {
 namespace NFdbBase {
 class FdbMsgTokens : public IFdbParcelable
 {
@@ -52,6 +54,7 @@ private:
     CFdbParcelableArray<std::string> mTokens;
 };
 }
-
+}
+}
 #endif
 

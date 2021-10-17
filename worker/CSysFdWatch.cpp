@@ -16,13 +16,15 @@
 
 #include <utils/Log.h>
 #include <string.h>
-#include <common_base/CSysFdWatch.h>
-#include <common_base/CFdEventLoop.h>
-#include <common_base/CFdbRawMsgBuilder.h>
-#include <common_base/CFdbBaseObject.h>
-#include <common_base/CFdbContext.h>
-#include <common_base/CLogProducer.h>
+#include <fdbus/CSysFdWatch.h>
+#include <fdbus/CFdEventLoop.h>
+#include <fdbus/CFdbRawMsgBuilder.h>
+#include <fdbus/CFdbBaseObject.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CLogProducer.h>
 
+namespace ipc {
+namespace fdbus {
 #define FDB_MAX_RECURSIVE_SIZE   	32
 
 CSysFdWatch::CSysFdWatch(int fd, uint32_t flags)
@@ -265,4 +267,5 @@ void CSysFdWatch::processOutput()
         updateFlags(POLLOUT, 0);
     }
 }
-
+}
+}

@@ -15,13 +15,15 @@
  */
 
 #include "CLogPrinter.h"
-#include <common_base/CNanoTimer.h>
-#include <common_base/CBaseSysDep.h>
-#include <common_base/CFdbSimpleMsgBuilder.h>
+#include <fdbus/CNanoTimer.h>
+#include <fdbus/CBaseSysDep.h>
+#include <fdbus/CFdbSimpleMsgBuilder.h>
 #include <utils/Log.h>
 #include <stdlib.h>
 #include <string>
 
+namespace ipc {
+namespace fdbus {
 CLogPrinter::CLogPrinter()
 {
 }
@@ -178,3 +180,6 @@ void CLogPrinter::outputTraceLog(CFdbSimpleDeserializer &deserializer,
     info.mData = str_len ? (const char *)deserializer.pos() : "\n";
     outputTraceLog(info, output);
 }
+                                 }
+                                 }
+                                 

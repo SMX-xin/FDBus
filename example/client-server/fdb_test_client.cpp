@@ -15,15 +15,16 @@
  */
 
 #define FDB_LOG_TAG "FDB_TEST_CLIENT"
-#include <common_base/fdbus.h>
+#include <fdbus/fdbus.h>
 #include FDB_IDL_EXAMPLE_H
-#include <common_base/CFdbProtoMsgBuilder.h>
+#include <fdbus/CFdbProtoMsgBuilder.h>
 #include "../CFdbIfPerson.h"
-#include <common_base/cJSON/cJSON.h>
-#include <common_base/CFdbCJsonMsgBuilder.h>
+#include <fdbus/cJSON/cJSON.h>
+#include <fdbus/CFdbCJsonMsgBuilder.h>
 
 #define FDB_INVOKE_SYNC 1
 
+using namespace ipc::fdbus;
 static CBaseWorker main_worker;
 
 /* Define message ID; should be the same as server. */
@@ -48,6 +49,7 @@ enum EMessageId
     NTF_GROUP_TEST3 = fdbMakeEventCode(MEDIA_GROUP_1, 2)
 };
 
+using namespace ipc::fdbus;
 class CMediaClient;
 
 /*

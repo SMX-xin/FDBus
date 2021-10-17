@@ -14,15 +14,17 @@
  * limitations under the License.
  */
 
-#include <common_base/CFdbContext.h>
+#include <fdbus/CFdbContext.h>
 #include "CIntraNameProxy.h"
-#include <common_base/CLogProducer.h>
+#include <fdbus/CLogProducer.h>
 #include <utils/Log.h>
 #include <stdio.h>
 #ifdef CONFIG_SSL
 #include <openssl/ssl.h>
 #endif
 
+namespace ipc {
+namespace fdbus {
 #define FDB_DEFAULT_LOG_CACHE_SIZE  8 * 1024 * 1024
 
 CFdbContext::CFdbContext()
@@ -198,4 +200,5 @@ CFdbBaseContext *CFdbContext::getContext(FdbContextId_t ctx_id)
     (void)mContextContainer.retrieveEntry(ctx_id, context);
     return context;
 }
-
+}
+}

@@ -14,13 +14,15 @@
  * limitations under the License.
  */
 
-#include <common_base/CBaseClient.h>
-#include <common_base/CFdbContext.h>
-#include <common_base/CBaseSocketFactory.h>
-#include <common_base/CFdbSession.h>
+#include <fdbus/CBaseClient.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CBaseSocketFactory.h>
+#include <fdbus/CFdbSession.h>
 #include <utils/CFdbIfMessageHeader.h>
 #include <utils/Log.h>
 
+namespace ipc {
+namespace fdbus {
 #define FDB_CLIENT_RECONNECT_WAIT_MS    1
 
 CClientSocket::CClientSocket(CBaseClient *owner
@@ -380,3 +382,5 @@ void CBaseClient::prepareDestroy()
     CBaseEndpoint::prepareDestroy();
 }
 
+}
+}

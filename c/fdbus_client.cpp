@@ -16,15 +16,17 @@
 
 #include <stdlib.h>
 #include <string.h>
-#include <common_base/CBaseClient.h>
-#include <common_base/CFdbMessage.h>
-#include <common_base/CLogProducer.h>
-#include <common_base/CFdbContext.h>
-#include <common_base/fdbus_client.h>
+#include <fdbus/CBaseClient.h>
+#include <fdbus/CFdbMessage.h>
+#include <fdbus/CLogProducer.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/fdbus_client.h>
 #define FDB_LOG_TAG "FDB_CLT"
-#include <common_base/fdb_log_trace.h>
+#include <fdbus/fdb_log_trace.h>
 
 #define FDB_MSG_TYPE_C_INVOKE (FDB_MSG_TYPE_SYSTEM + 1)
+namespace ipc {
+namespace fdbus {
 
 class CCClient : public CBaseClient
 {
@@ -215,6 +217,9 @@ void CCClient::onBroadcast(CBaseJob::Ptr &msg_ref)
         mClient->handles->on_broadcast_func(mClient, &reply_msg);
     }
 }
+}
+}
+using namespace ipc::fdbus;
 
 fdb_client_t *fdb_client_create(const char *name, void *user_data)
 {

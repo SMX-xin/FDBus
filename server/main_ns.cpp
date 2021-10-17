@@ -15,10 +15,12 @@
  */
 
 #include <stdlib.h>
-#include <common_base/CFdbContext.h>
-#include <common_base/fdb_option_parser.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/fdb_option_parser.h>
 #include "CNameServer.h"
 #include <iostream>
+
+using namespace ipc::fdbus;
 
 int main(int argc, char **argv)
 {

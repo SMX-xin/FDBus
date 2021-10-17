@@ -13,13 +13,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-#include <common_base/CBaseSession.h>
+#include <fdbus/CBaseSession.h>
 #include <utils/Log.h>
 #include <utils/CFdbIfMessageHeader.h>
-#include <common_base/CSocketImp.h>
-#include <common_base/CFdbSessionContainer.h>
-#include <common_base/CBaseEndpoint.h>
+#include <fdbus/CSocketImp.h>
+#include <fdbus/CFdbSessionContainer.h>
+#include <fdbus/CBaseEndpoint.h>
 
+namespace ipc {
+namespace fdbus {
 CBaseSession::CBaseSession(CFdbSessionContainer *container, CSocketImp *socket)
     : CBaseFdWatch(socket->getFd(), POLLIN | POLLHUP | POLLERR)
     , mContainer(container)
@@ -269,4 +271,5 @@ void CBaseSession::doStatistics(EFdbMessageType type, uint32_t flag, CStatistics
         break;
     }
 }
-
+}
+}

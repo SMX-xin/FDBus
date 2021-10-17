@@ -17,8 +17,10 @@
 #include <errno.h>
 #include <sys/eventfd.h>
 #include <unistd.h>
-#include <common_base/CEventFd.h>
+#include <fdbus/CEventFd.h>
 
+namespace ipc {
+namespace fdbus {
 CEventFd::CEventFd()
     : mEventFd(-1)
 {
@@ -62,3 +64,6 @@ bool CEventFd::triggerEvent()
     while ((err < 0) && (errno == EINTR));
     return err >= 0;
 }
+}
+}
+

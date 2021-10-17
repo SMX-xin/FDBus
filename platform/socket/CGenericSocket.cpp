@@ -14,14 +14,16 @@
  * limitations under the License.
  */
 
-#include <common_base/CGenericSocket.h>
-#include <common_base/CGenericSession.h>
-#include <common_base/CBaseSocketFactory.h>
+#include <fdbus/CGenericSocket.h>
+#include <fdbus/CGenericSession.h>
+#include <fdbus/CBaseSocketFactory.h>
 #ifdef CONFIG_SSL
 #include <openssl/ssl.h>
 #include <openssl/err.h>
 #endif
 
+namespace ipc {
+namespace fdbus {
 FdbScktSessionPtr CGenericSocket::mEmptyPtr;
 
 #ifdef CONFIG_SSL
@@ -61,5 +63,7 @@ void CGenericSocket::config(bool block_mode, int32_t ka_interval, int32_t ka_ret
     mScktParams.mBlockMode = block_mode;
     mScktParams.mKeepAliveInterval = ka_interval;
     mScktParams.mKeepAliveRetry = ka_retry;
+}
+}
 }
 

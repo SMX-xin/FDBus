@@ -17,14 +17,16 @@
 #include <vector>
 #include "CIntraHostProxy.h"
 #include "CInterNameProxy.h"
-#include <common_base/CFdbContext.h>
+#include <fdbus/CFdbContext.h>
 #include "CNameServer.h"
 #include "CFdbIfNameServer.h"
 #include <utils/Log.h>
-#include <common_base/CBaseSocketFactory.h>
-#include <common_base/CFdbSession.h>
+#include <fdbus/CBaseSocketFactory.h>
+#include <fdbus/CFdbSession.h>
 #include <algorithm>
 
+namespace ipc {
+namespace fdbus {
 CIntraHostProxy::CIntraHostProxy(CNameServer *ns)
     : mNameServer(ns)
 {
@@ -742,4 +744,5 @@ bool CIntraHostProxy::sendQueryExportableServiceReq(CFdbMessage *msg)
 {
     return connected() ? invoke(msg, 0, 0, FDB_QUERY_MAX_TIMEOUT) : false;
 }
-
+}
+}

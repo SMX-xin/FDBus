@@ -20,9 +20,11 @@
 #include <map>
 #include "CBaseHostProxy.h"
 #include <utils/CNsConfig.h>
-#include <common_base/CFdbMsgDispatcher.h>
+#include <fdbus/CFdbMsgDispatcher.h>
 #include "CSvcAddrUtils.h"
 
+namespace ipc {
+namespace fdbus {
 class CInterNameProxy;
 class CNameServer;
 class CFdbSession;
@@ -94,5 +96,7 @@ private:
     void broadcastExternalService(tSvcAddrDescTbl &svc_addr_tbl, bool remove, 
                                   FdbMsgCode_t msg_code, const char *svc_name = 0, CFdbMessage *msg = 0);
 };
+}
+}
 
 #endif

@@ -18,8 +18,10 @@
 #define __CLOGPRINTER_H__
 #include <string>
 #include <iostream>
-#include <common_base/CFdbMessage.h>
+#include <fdbus/CFdbMessage.h>
 
+namespace ipc {
+namespace fdbus {
 #define FDB_LOG_APPEND_LINE_END (1 << 0)
 #define FDB_LOG_IS_STRING       (1 << 1)
 #define FDB_LOG_STATIC_CONTENT  (1 << 2)
@@ -69,4 +71,6 @@ public:
                         bool force_static_content);
     static void outputTraceLog(TraceInfo &trace_info, std::ostream &output);
 };
+}
+}
 #endif

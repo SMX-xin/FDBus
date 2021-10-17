@@ -15,9 +15,11 @@
  */
 
 #include <iostream>
-#include <common_base/fdb_option_parser.h>
-#include <common_base/CBaseServer.h>
-#include <common_base/CFdbContext.h>
+#include <fdbus/fdb_option_parser.h>
+#include <fdbus/CBaseServer.h>
+#include <fdbus/CFdbContext.h>
+
+using namespace ipc::fdbus;
 
 class CNotificationCenter : public CBaseServer
 {

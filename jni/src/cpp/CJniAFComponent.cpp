@@ -15,10 +15,12 @@
  */
 
 #include "FdbusGlobal.h"
-#include <common_base/CFdbAFComponent.h>
+#include <fdbus/CFdbAFComponent.h>
 #define FDB_LOG_TAG "FDB_JNI"
-#include <common_base/fdb_log_trace.h>
+#include <fdbus/fdb_log_trace.h>
 
+namespace ipc {
+namespace fdbus {
 class CBaseClient;
 class CBaseServer;
 
@@ -46,6 +48,9 @@ CBaseServer *CJniAFComponent::createServer(CBaseWorker *worker)
 {
     return FDB_createJniServer(mName.c_str());
 }
+}
+}
+using namespace ipc::fdbus;
 
 JNIEXPORT jlong JNICALL Java_ipc_fdbus_FdbusAFComponent_fdb_1create 
   (JNIEnv *env, jobject thiz, jstring name)

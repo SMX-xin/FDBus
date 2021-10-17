@@ -14,15 +14,17 @@
  * limitations under the License.
  */
 
-#include <common_base/CFdbSession.h>
-#include <common_base/CFdbSessionContainer.h>
-#include <common_base/CFdbContext.h>
-#include <common_base/CLogProducer.h>
-#include <common_base/CSocketImp.h>
-#include <common_base/CFdbRawMsgBuilder.h>
+#include <fdbus/CFdbSession.h>
+#include <fdbus/CFdbSessionContainer.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CLogProducer.h>
+#include <fdbus/CSocketImp.h>
+#include <fdbus/CFdbRawMsgBuilder.h>
 #include <utils/Log.h>
 #include <utils/CFdbIfMessageHeader.h>
 
+namespace ipc {
+namespace fdbus {
 #define FDB_SEND_RETRIES (1024 * 10)
 #define FDB_SEND_DELAY 2
 #define FDB_SEND_MAX_RECURSIVE 128
@@ -730,4 +732,5 @@ void CFdbSession::scanLifeTime()
                 mContainer->owner()->name().c_str(), (uint32_t)queued_output_msg);
     }
 }
-
+}
+}

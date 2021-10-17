@@ -15,11 +15,13 @@
  */
 
 #include "fdb_log_config.h"
-#include <common_base/fdb_option_parser.h>
-#include <common_base/CLogProducer.h>
-#include <common_base/CFdbContext.h>
+#include <fdbus/fdb_option_parser.h>
+#include <fdbus/CLogProducer.h>
+#include <fdbus/CFdbContext.h>
 #include <iostream>
 
+namespace ipc {
+namespace fdbus {
 CFdbLogParams gFdbLogConfig;
 
 #define fdb_init_conifg(_member, _invalid_value) do { \
@@ -554,4 +556,5 @@ bool initLogConfig(int argc, char **argv, bool is_viewer)
 
     return true;
 }
-
+}
+}

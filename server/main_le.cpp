@@ -17,14 +17,16 @@
 
 #include <set>
 #include <string>
-#include <common_base/CFdbContext.h>
-#include <common_base/CBaseClient.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CBaseClient.h>
 #include "CFdbIfNameServer.h"
 #include <iostream>
 #include <stdio.h>
 #include <stdlib.h>
 #include <utils/Log.h>
-#include <common_base/CFdbSimpleMsgBuilder.h>
+#include <fdbus/CFdbSimpleMsgBuilder.h>
+
+using namespace ipc::fdbus;
 
 static const char *fdb_endpoint_name = "org.fdbus.event-fetcher";
 static int32_t fdb_obj_id = FDB_OBJECT_MAIN;

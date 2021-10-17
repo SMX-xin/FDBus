@@ -17,8 +17,10 @@
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #include <limits.h>
-#include <common_base/CBaseSemaphore.h>
+#include <fdbus/CBaseSemaphore.h>
 
+namespace ipc {
+namespace fdbus {
 CBaseSemaphore::CBaseSemaphore(uint32_t initialCount)
     : mInitialized(false)
 {
@@ -72,3 +74,6 @@ bool CBaseSemaphore::wait(int32_t milliseconds)
     DWORD waitResult = WaitForSingleObject(mSem, wait_time);
     return (WAIT_OBJECT_0 == waitResult) ? true : false;
 }
+}
+}
+

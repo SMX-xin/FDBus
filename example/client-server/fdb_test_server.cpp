@@ -15,13 +15,14 @@
  */
 
 #define FDB_LOG_TAG "FDB_TEST_SERVER"
-#include <common_base/fdbus.h>
+#include <fdbus/fdbus.h>
 #include FDB_IDL_EXAMPLE_H
-#include <common_base/CFdbProtoMsgBuilder.h>
+#include <fdbus/CFdbProtoMsgBuilder.h>
 #include "../CFdbIfPerson.h"
-#include <common_base/cJSON/cJSON.h>
-#include <common_base/CFdbCJsonMsgBuilder.h>
+#include <fdbus/cJSON/cJSON.h>
+#include <fdbus/CFdbCJsonMsgBuilder.h>
 
+using namespace ipc::fdbus;
 /* Define message ID; should be the same as server. */
 enum EGroupId
 {

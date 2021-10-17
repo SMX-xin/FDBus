@@ -14,12 +14,14 @@
  * limitations under the License.
  */
 
-#include <common_base/CGenericServerSocket.h>
-#include <common_base/CGenericTcpSession.h>
-#include <common_base/CBaseSocketFactory.h>
-#include <common_base/CBaseSysDep.h>
-#include <common_base/CFdbContext.h>
+#include <fdbus/CGenericServerSocket.h>
+#include <fdbus/CGenericTcpSession.h>
+#include <fdbus/CBaseSocketFactory.h>
+#include <fdbus/CBaseSysDep.h>
+#include <fdbus/CFdbContext.h>
 
+namespace ipc {
+namespace fdbus {
 CGenericServerSocket::CGenericServerSocket(ISocketEventHandle *event_handle)
     : CBaseFdWatch(-1, POLLIN)
     , CGenericSocket(event_handle)
@@ -132,3 +134,5 @@ CGenericSession *CGenericServerSocket::onCreateSession(CSocketImp *sock_imp)
     return new CGenericTcpSession(this, sock_imp);
 }
 
+}
+}

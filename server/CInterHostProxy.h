@@ -20,6 +20,8 @@
 #include "CBaseHostProxy.h"
 #include "CSvcAddrUtils.h"
 
+namespace ipc {
+namespace fdbus {
 class CHostServer;
 
 class CInterHostProxy : public CBaseHostProxy
@@ -41,5 +43,6 @@ private:
     CHostServer *mHostServer;
     tSvcAddrDescTbl mSvcAddrTbl;
 };
-
+}
+}
 #endif

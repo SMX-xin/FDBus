@@ -1,4 +1,4 @@
-link_libraries(common_base)
+link_libraries(fdbus)
 
 add_executable(name_server
     ${PACKAGE_SOURCE_ROOT}/server/main_ns.cpp

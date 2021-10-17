@@ -17,8 +17,10 @@
 #define __CADDRESSALLOCATOR_H__
 
 #include <string>
-#include <common_base/CSocketImp.h>
+#include <fdbus/CSocketImp.h>
 
+namespace ipc {
+namespace fdbus {
 enum FdbServerType
 {
     FDB_SVC_NAME_SERVER,
@@ -103,5 +105,6 @@ private:
     int32_t mMaxPort;
     int32_t mPort;
 };
-
+}
+}
 #endif

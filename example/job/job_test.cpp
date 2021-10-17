@@ -15,9 +15,10 @@
  */
 
 #define FDB_LOG_TAG "JOB_TEST"
-#include <common_base/fdbus.h>
+#include <fdbus/fdbus.h>
 #include <iostream>
 
+using namespace ipc::fdbus;
 static CBaseWorker sender("peer1");
 static CBaseWorker receiver("peer2");
 

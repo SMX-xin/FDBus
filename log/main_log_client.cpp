@@ -15,15 +15,16 @@
  */
 
 #include "fdb_log_config.h"
-#include <common_base/CFdbContext.h>
-#include <common_base/CBaseClient.h>
-#include <common_base/fdb_log_trace.h>
-#include <common_base/CLogProducer.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CBaseClient.h>
+#include <fdbus/fdb_log_trace.h>
+#include <fdbus/CLogProducer.h>
 #include <utils/Log.h>
 #include <stdlib.h>
 #include <iostream>
 #include "CLogPrinter.h"
 
+using namespace ipc::fdbus;
 class CLogClient : public CBaseClient
 {
 public:
@@ -208,10 +209,9 @@ int main(int argc, char **argv)
     FDB_CONTEXT->enableLogger(false);
     FDB_CONTEXT->init();
     
-    CLogClient log_client;
+    ::CLogClient log_client;
     log_client.enableReconnect(true);
     log_client.connect();
     FDB_CONTEXT->start(FDB_WORKER_EXE_IN_PLACE);
     return 0;
 }
-

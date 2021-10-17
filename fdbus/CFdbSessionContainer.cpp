@@ -14,15 +14,17 @@
  * limitations under the License.
  */
 
-#include <common_base/CFdbSessionContainer.h>
-#include <common_base/CFdbContext.h>
-#include <common_base/CBaseEndpoint.h>
-#include <common_base/CBaseSocketFactory.h>
+#include <fdbus/CFdbSessionContainer.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CBaseEndpoint.h>
+#include <fdbus/CBaseSocketFactory.h>
 #include <utils/CFdbUDPSession.h>
-#include <common_base/CFdbSession.h>
+#include <fdbus/CFdbSession.h>
 #include <utils/Log.h>
 #include <algorithm>
 
+namespace ipc {
+namespace fdbus {
 CFdbSessionContainer::CFdbSessionContainer(FdbSocketId_t skid , CBaseEndpoint *owner,
                                            CBaseSocket *tcp_socket, int32_t udp_port, bool secure)
     : mSkid(skid)
@@ -280,4 +282,5 @@ void CFdbSessionContainer::setUDPDestAddr(const char *ip_addr, int32_t port)
         }
     }
 }
-
+}
+}

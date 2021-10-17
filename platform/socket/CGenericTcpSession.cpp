@@ -14,11 +14,13 @@
  * limitations under the License.
  */
 
-#include <common_base/CGenericTcpSession.h>
-#include <common_base/CSocketImp.h>
-#include <common_base/CBaseWorker.h>
+#include <fdbus/CGenericTcpSession.h>
+#include <fdbus/CSocketImp.h>
+#include <fdbus/CBaseWorker.h>
 #include <utils/Log.h>
 
+namespace ipc {
+namespace fdbus {
 #define FDB_SEND_RETRIES (1024 * 10)
 #define FDB_SEND_DELAY 2
 #define FDB_SEND_MAX_RECURSIVE 128
@@ -142,5 +144,7 @@ int32_t CGenericTcpSession::recv(uint8_t *data, int32_t size, tFdbIpV4 &ip, int3
 int32_t CGenericTcpSession::writeStream(const uint8_t *data, int32_t size)
 {
     return mSocketImp->send((uint8_t *)data, size);
+}
+}
 }
 

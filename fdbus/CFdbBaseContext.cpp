@@ -14,12 +14,14 @@
  * limitations under the License.
  */
 
-#include <common_base/CFdbBaseContext.h>
-#include <common_base/CFdbContext.h>
-#include <common_base/CBaseEndpoint.h>
-#include <common_base/CFdbSession.h>
+#include <fdbus/CFdbBaseContext.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CBaseEndpoint.h>
+#include <fdbus/CFdbSession.h>
 #include <utils/Log.h>
 
+namespace ipc {
+namespace fdbus {
 CFdbBaseContext::CFdbBaseContext(const char *worker_name)
     : CBaseWorker(worker_name)
     , mCtxId(FDB_INVALID_ID)
@@ -171,4 +173,5 @@ void CFdbBaseContext::enableHosekeeping(int32_t housekeeping_interval)
     mHoseKeepingTimer.attach(this);
     mHoseKeepingTimer.enable(housekeeping_interval);
 }
-
+}
+}

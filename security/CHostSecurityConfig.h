@@ -19,8 +19,10 @@
 
 #include <map>
 #include <string>
-#include <common_base/common_defs.h>
+#include <fdbus/common_defs.h>
 
+namespace ipc {
+namespace fdbus {
 class CHostSecurityConfig
 {
 public:
@@ -42,5 +44,6 @@ private:
     void parseHostSecurityConfig(const char *json_str, std::string &err_msg);
     void addPermission(const void *json_handle, CHostSecCfg &cfg, int32_t level, std::string &err_msg);
 };
-
+}
+}
 #endif

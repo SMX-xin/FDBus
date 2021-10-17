@@ -14,11 +14,13 @@
  * limitations under the License.
  */
 
-#include <common_base/CFdbEventRouter.h>
-#include <common_base/CBaseClient.h>
-#include <common_base/CFdbContext.h>
-#include <common_base/CFdbSession.h>
+#include <fdbus/CFdbEventRouter.h>
+#include <fdbus/CBaseClient.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CFdbSession.h>
 
+namespace ipc {
+namespace fdbus {
 class CEventRouterProxy : public CBaseClient
 {
 public:
@@ -103,4 +105,5 @@ void CFdbEventRouter::syncEventPool(CFdbSession *session)
         mEndpoint->publishCachedEvents(session);
     }
 }
-
+}
+}

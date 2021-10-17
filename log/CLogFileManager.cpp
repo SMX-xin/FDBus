@@ -29,12 +29,14 @@
 #endif
 #include <sys/stat.h>
 #include "CLogFileManager.h"
-#include <common_base/CBaseSysDep.h>
+#include <fdbus/CBaseSysDep.h>
 
 #ifdef CONFIG_ZIP
 #include <zip/zip.h>
 #endif
 
+namespace ipc {
+namespace fdbus {
 #define FDB_LOG_FILE_INDEX_SIZE 8
 
 #define _fdb_filename_format(_size, _suffix) "%0" #_size "d-%s-%s." _suffix
@@ -473,3 +475,6 @@ bool CLogFileManager::compareAsc(const CLogFileManager::CFileInfo &info1, const 
 {
     return info1.mFileName < info2.mFileName;
 }
+}
+}
+

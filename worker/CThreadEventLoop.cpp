@@ -14,9 +14,11 @@
  * limitations under the License.
  */
 
-#include <common_base/CThreadEventLoop.h>
-#include <common_base/CBaseWorker.h>
+#include <fdbus/CThreadEventLoop.h>
+#include <fdbus/CBaseWorker.h>
 
+namespace ipc {
+namespace fdbus {
 CThreadEventLoop::CThreadEventLoop()
     : mWorker(0)
 {
@@ -84,4 +86,6 @@ bool CThreadEventLoop::init(CBaseWorker *worker)
 {
     mWorker = worker;
     return true;
+}
+}
 }

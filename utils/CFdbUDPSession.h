@@ -18,9 +18,11 @@
 #define __CFDBUDPSESSION_H__
 
 #include <string>
-#include <common_base/common_defs.h>
-#include <common_base/CBaseSession.h>
+#include <fdbus/common_defs.h>
+#include <fdbus/CBaseSession.h>
 
+namespace ipc {
+namespace fdbus {
 struct CFdbSocketAddr;
 struct CFdbMsgPrefix;
 namespace NFdbBase {
@@ -46,5 +48,6 @@ protected:
     void doBroadcast(NFdbBase::CFdbMessageHeader &head);
     bool receiveData(uint8_t *buf, int32_t size);
 };
-
+}
+}
 #endif

@@ -19,10 +19,12 @@
 
 #include <map>
 #include <string>
-#include <common_base/CFdbSimpleMsgBuilder.h>
-#include <common_base/CBaseLoopTimer.h>
-#include <common_base/common_defs.h>
+#include <fdbus/CFdbSimpleMsgBuilder.h>
+#include <fdbus/CBaseLoopTimer.h>
+#include <fdbus/common_defs.h>
 
+namespace ipc {
+namespace fdbus {
 class CFdbBaseObject;
 class CFdbSession;
 class CBaseWorker;
@@ -122,5 +124,6 @@ public:
 private:
     CFdbParcelableArray<CFdbMsgProcessInfo> mProcessList;
 };
-
+}
+}
 #endif

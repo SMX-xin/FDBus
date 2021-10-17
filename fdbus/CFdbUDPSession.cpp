@@ -15,15 +15,17 @@
  */
 
 #include <utils/CFdbUDPSession.h>
-#include <common_base/CFdbSessionContainer.h>
-#include <common_base/CFdbContext.h>
-#include <common_base/CLogProducer.h>
-#include <common_base/CSocketImp.h>
-#include <common_base/CFdbMessage.h>
+#include <fdbus/CFdbSessionContainer.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CLogProducer.h>
+#include <fdbus/CSocketImp.h>
+#include <fdbus/CFdbMessage.h>
 #include <platform/socket/linux/CLinuxSocket.h>
 #include <utils/Log.h>
 #include <utils/CFdbIfMessageHeader.h>
 
+namespace ipc {
+namespace fdbus {
 CFdbUDPSession::CFdbUDPSession(CFdbSessionContainer *container, CSocketImp *socket)
     : CBaseSession(container, socket)
 {
@@ -148,4 +150,5 @@ EFdbQOS CFdbUDPSession::qos()
 {
     return mContainer->isSecure() ? FDB_QOS_SECURE_BEST_EFFORTS : FDB_QOS_BEST_EFFORTS;
 }
-
+}
+}

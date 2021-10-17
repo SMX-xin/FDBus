@@ -14,15 +14,15 @@
  * limitations under the License.
  */
 
-#include <common_base/CFdbMessage.h>
-#include <common_base/CLogProducer.h>
-#include <common_base/CBaseThread.h>
-#include <common_base/CFdbContext.h>
+#include <fdbus/CFdbMessage.h>
+#include <fdbus/CLogProducer.h>
+#include <fdbus/CBaseThread.h>
+#include <fdbus/CFdbContext.h>
 #include <fdbus/CIntraNameProxy.h>
-#include <common_base/CFdbSession.h>
-#include <common_base/CFdbRawMsgBuilder.h>
+#include <fdbus/CFdbSession.h>
+#include <fdbus/CFdbRawMsgBuilder.h>
 #include <utils/CFdbIfMessageHeader.h>
-#include <common_base/fdb_log_trace.h>
+#include <fdbus/fdb_log_trace.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
@@ -33,6 +33,8 @@
 
 using namespace std::placeholders;
 
+namespace ipc {
+namespace fdbus {
 bool CLogProducer::mAppendLineEnd = false;
 bool CLogProducer::mStaticContent = false;
 
@@ -535,7 +537,10 @@ bool CLogProducer::sendLog(FdbMsgCode_t code, const uint8_t *buffer, int32_t siz
         return context()->sendAsync(msg);
     }
 }
+}
+}
 
+using namespace ipc::fdbus;
 void fdbLogAppendLineEnd(fdb_bool_t append)
 {
     CLogProducer *logger = FDB_CONTEXT->getLogger();

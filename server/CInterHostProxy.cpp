@@ -19,6 +19,8 @@
 #include "CHostServer.h"
 #include "CSvcAddrUtils.h"
 
+namespace ipc {
+namespace fdbus {
 CInterHostProxy::CInterHostProxy(CHostServer *hs, const char *host_url)
     : CBaseHostProxy(host_url)
     , mHostServer(hs)
@@ -130,4 +132,5 @@ void CInterHostProxy::postSvcTable(NFdbBase::FdbMsgExportableSvcAddress &svc_add
         send(NFdbBase::REQ_POST_DOMAIN_SVC_ADDRESS, builder);
     }
 }
-
+}
+}

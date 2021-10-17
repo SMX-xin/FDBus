@@ -26,7 +26,7 @@ elseif(fdbus_ANDROID)
     add_definitions("-D__LINUX__")
 else()
     if(CMAKE_COMPILER_IS_GNUCXX)
-	set(CMAKE_CXX_FLAGS "-std=gnu++11 -Wall ${CMAKE_CXX_FLAGS}")
+        set(CMAKE_CXX_FLAGS "-std=gnu++11 -Wall ${CMAKE_CXX_FLAGS}")
     endif()
     #add_compile_options(-g -O0)
     add_definitions("-D__LINUX__")
@@ -108,7 +108,7 @@ file(GLOB_RECURSE SOCKET_SOURCES "${PACKAGE_SOURCE_ROOT}/platform/socket/*.cpp")
 file(GLOB UTILS_SOURCES "${PACKAGE_SOURCE_ROOT}/utils/*.cpp")
 file(GLOB WORKER_SOURCES "${PACKAGE_SOURCE_ROOT}/worker/*.cpp")
 
-file(GLOB PUBLIC_HEADERS "${PACKAGE_SOURCE_ROOT}/common_base/*.h")
+file(GLOB PUBLIC_HEADERS "${PACKAGE_SOURCE_ROOT}/fdbus/*.h")
 
 set(SECURITY_SOURCES
 	${PACKAGE_SOURCE_ROOT}/security/CApiSecurityConfig.cpp
@@ -151,30 +151,30 @@ else()
     set(LIB_BUILD_TYPE "SHARED")
 endif()
 
-add_library(common_base ${LIB_BUILD_TYPE}
-                          ${FDBUS_SOURCES}
-                          ${PLATFORM_SOURCES}
-                          ${EVENTFD_SOURCES}
-                          ${SOCKET_SOURCES}
-                          ${UTILS_SOURCES}
-                          ${WORKER_SOURCES}
-                          ${OTHER_SOURCES}
-                          ${SECURITY_SOURCES}
+add_library(fdbus ${LIB_BUILD_TYPE}
+                  ${FDBUS_SOURCES}
+                  ${PLATFORM_SOURCES}
+                  ${EVENTFD_SOURCES}
+                  ${SOCKET_SOURCES}
+                  ${UTILS_SOURCES}
+                  ${WORKER_SOURCES}
+                  ${OTHER_SOURCES}
+                  ${SECURITY_SOURCES}
 )
 if (fdbus_SEC_USING_SSL)
 if (MSVC)
-    target_link_libraries(common_base libssl libcrypto)
+    target_link_libraries(fdbus libssl libcrypto)
 else()
-    target_link_libraries(common_base ssl)
+    target_link_libraries(fdbus ssl)
 endif()
 endif()
 
 if (fdbus_USING_ZIP)
-    target_link_libraries(common_base zip)
+    target_link_libraries(fdbus zip)
 endif()
 
-install(TARGETS common_base DESTINATION usr/lib)
-install(DIRECTORY ${PACKAGE_SOURCE_ROOT}/public/common_base/ DESTINATION usr/include/common_base)
+install(TARGETS fdbus DESTINATION usr/lib)
+install(DIRECTORY ${PACKAGE_SOURCE_ROOT}/public/fdbus/ DESTINATION usr/include/fdbus)
 install(FILES ${PACKAGE_SOURCE_ROOT}/python/fdbus.py DESTINATION usr/share/fdbus)
 
 include(service.cmake)

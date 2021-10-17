@@ -14,14 +14,16 @@
  * limitations under the License.
  */
 
-#include <common_base/CFdbContext.h>
-#include <common_base/CBaseClient.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CBaseClient.h>
 #include "CFdbIfNameServer.h"
 #include <iostream>
 #include <stdlib.h>
-#include <common_base/fdb_option_parser.h>
+#include <fdbus/fdb_option_parser.h>
 #include <utils/Log.h>
-#include <common_base/CFdbSimpleMsgBuilder.h>
+#include <fdbus/CFdbSimpleMsgBuilder.h>
+
+using namespace ipc::fdbus;
 
 static int32_t ls_follow = 0;
 

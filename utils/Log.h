@@ -19,7 +19,7 @@
 
 #ifndef ANDROID
 #define _FDB_LOG_TAG_ "FDBUS"
-#include <common_base/fdb_log_trace.h>
+#include <fdbus/fdb_log_trace.h>
 #define LOG_D(...) FDB_TLOG_D(_FDB_LOG_TAG_, __VA_ARGS__)
 #define LOG_I(...) FDB_TLOG_I(_FDB_LOG_TAG_, __VA_ARGS__)
 #define LOG_W(...) FDB_TLOG_W(_FDB_LOG_TAG_, __VA_ARGS__)

@@ -18,10 +18,12 @@
 #define __CSVCADDRESSUTILS_H__
 
 #include <list>
-#include <common_base/CSocketImp.h>
-#include <common_base/CFdbToken.h>
-#include <common_base/CBaseSocketFactory.h>
+#include <fdbus/CSocketImp.h>
+#include <fdbus/CFdbToken.h>
+#include <fdbus/CBaseSocketFactory.h>
 
+namespace ipc {
+namespace fdbus {
 class CFdbSession;
 
 namespace NFdbBase {
@@ -91,6 +93,7 @@ private:
                                NFdbBase::FdbMsgAddressItem *msg_item);
     static CFdbInterfaceTable mInterfaceTable;
 };
-
+}
+}
 #endif
 

@@ -16,18 +16,20 @@
 
 #include <string.h>
 #include <stdarg.h>
-#include <common_base/CFdbMessage.h>
-#include <common_base/CFdbContext.h>
-#include <common_base/CNanoTimer.h>
-#include <common_base/CFdbSession.h>
-#include <common_base/CLogProducer.h>
-#include <common_base/CFdbBaseObject.h>
+#include <fdbus/CFdbMessage.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CNanoTimer.h>
+#include <fdbus/CFdbSession.h>
+#include <fdbus/CLogProducer.h>
+#include <fdbus/CFdbBaseObject.h>
 #include <utils/Log.h>
 #include <utils/CFdbIfMessageHeader.h>
-#include <common_base/CBaseLoopTimer.h>
+#include <fdbus/CBaseLoopTimer.h>
 
 using namespace std::placeholders;
 
+namespace ipc {
+namespace fdbus {
 #define FDB_MSG_TX_SYNC         (1 << 0)
 #define FDB_MSG_TX_NO_REPLY     (1 << 1)
 #define FDB_MAX_STATUS_SIZE     1024
@@ -1317,4 +1319,5 @@ void CFdbMessage::callbackWithAutoReply(CBaseJob::Ptr &msg_ref, tCallableFn &fun
     }
     autoReply(msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
 }
-
+}
+}

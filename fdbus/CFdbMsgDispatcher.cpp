@@ -16,8 +16,10 @@
 
 #include <algorithm>
 #include <utils/Log.h>
-#include <common_base/CFdbMsgDispatcher.h>
+#include <fdbus/CFdbMsgDispatcher.h>
 
+namespace ipc {
+namespace fdbus {
 bool CFdbMsgDispatcher::registerCallback(const CMsgHandleTbl &msg_tbl)
 {
     bool ret = true;
@@ -222,5 +224,6 @@ void fdbMigrateCallback(CBaseJob::Ptr &msg_ref, CFdbMessage *msg, tDispatcherCal
         msg->setCallable(std::bind(fn, std::placeholders::_1, obj));
         worker->sendAsync(msg_ref);
     }
+                               }
+                               }
 }
-

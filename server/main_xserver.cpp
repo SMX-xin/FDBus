@@ -17,7 +17,9 @@
 #include <string.h>
 #include <stdlib.h>
 #include <iostream>
-#include <common_base/fdbus.h>
+#include <fdbus/fdbus.h>
+
+using namespace ipc::fdbus;
 
 #define XCLT_TEST_SINGLE_DIRECTION 0
 #define XCLT_TEST_BI_DIRECTION     1

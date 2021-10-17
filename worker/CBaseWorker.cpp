@@ -17,13 +17,15 @@
 /*-----------------------------------------------------------------------------
  * INCLUDES AND NAMESPACE
  *---------------------------------------------------------------------------*/
-#include <common_base/CBaseWorker.h>
-#include <common_base/CBaseLoopTimer.h>
-#include <common_base/CBaseFdWatch.h>
+#include <fdbus/CBaseWorker.h>
+#include <fdbus/CBaseLoopTimer.h>
+#include <fdbus/CBaseFdWatch.h>
 #include <utils/Log.h>
-#include <common_base/CFdEventLoop.h>
-#include <common_base/CThreadEventLoop.h>
+#include <fdbus/CFdEventLoop.h>
+#include <fdbus/CThreadEventLoop.h>
 
+namespace ipc {
+namespace fdbus {
 /*-----------------------------------------------------------------------------
  * CLASS IMPLEMENTATIONS
  *---------------------------------------------------------------------------*/
@@ -931,4 +933,5 @@ void CBaseWorker::dispatchInput(int32_t timeout)
 {
     mEventLoop->dispatchInput(timeout);
 }
-
+}
+}

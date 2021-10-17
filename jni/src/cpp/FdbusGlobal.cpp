@@ -15,12 +15,14 @@
  */
 
 #include "FdbusGlobal.h"
-#include <common_base/CFdbMessage.h>
-#include <common_base/CFdbContext.h>
-#include <common_base/CLogProducer.h>
+#include <fdbus/CFdbMessage.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CLogProducer.h>
 #define FDB_LOG_TAG "FDB_JNI"
-#include <common_base/fdb_log_trace.h>
+#include <fdbus/fdb_log_trace.h>
 
+namespace ipc {
+namespace fdbus {
 #define FDB_JNI_VERSION            JNI_VERSION_1_4
 
 JavaVM* CGlobalParam::mJvm = 0;
@@ -468,6 +470,9 @@ bool CFdbusActionParam::init(JNIEnv *env, jclass &clazz)
 _quit:
     return ret;
 }
+}
+}
+using namespace ipc::fdbus;
 
 JNIEXPORT void JNICALL Java_ipc_fdbus_Fdbus_fdb_1init
                           (JNIEnv * env,

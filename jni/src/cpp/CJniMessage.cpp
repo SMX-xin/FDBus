@@ -15,10 +15,11 @@
  */
 
 #include "FdbusGlobal.h"
-#include <common_base/CFdbMessage.h>
+#include <fdbus/CFdbMessage.h>
 #define FDB_LOG_TAG "FDB_JNI"
-#include <common_base/fdb_log_trace.h>
+#include <fdbus/fdb_log_trace.h>
 
+using namespace ipc::fdbus;
 JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusMessage_fdb_1reply
                             (JNIEnv *env,
                             jobject,

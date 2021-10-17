@@ -16,12 +16,14 @@
 
 #ifndef _CBASEHOSTPROXY_H_
 #define _CBASEHOSTPROXY_H_
-#include <common_base/CBaseClient.h>
-#include <common_base/CMethodLoopTimer.h>
+#include <fdbus/CBaseClient.h>
+#include <fdbus/CMethodLoopTimer.h>
 #include "CFdbIfNameServer.h"
 #include <utils/CNsConfig.h>
-#include <common_base/CFdbMsgDispatcher.h>
+#include <fdbus/CFdbMsgDispatcher.h>
 
+namespace ipc {
+namespace fdbus {
 class CBaseHostProxy : public CBaseClient
 {
 public:
@@ -90,4 +92,6 @@ private:
     void onConnectTimer(CMethodLoopTimer<CBaseHostProxy> *timer);
     void onHeartbeatOk(CBaseJob::Ptr &msg_ref);
 };
+}
+}
 #endif

@@ -17,14 +17,16 @@
 #include <stdlib.h>
 #include <string.h>
 #include "linux/CLinuxSocket.h"
-#include <common_base/CBaseSocketFactory.h>
-#include <common_base/common_defs.h>
+#include <fdbus/CBaseSocketFactory.h>
+#include <fdbus/common_defs.h>
 #include <utils/CNsConfig.h>
 #ifdef CONFIG_SSL
 #include <openssl/ssl.h>
 #include <openssl/err.h>
 #endif
 
+namespace ipc {
+namespace fdbus {
 CClientSocketImp *CBaseSocketFactory::createClientSocket(CFdbSocketAddr &addr)
 {
     if ((addr.mType == FDB_SOCKET_TCP) || (addr.mType == FDB_SOCKET_IPC))
@@ -430,3 +432,6 @@ bool CBaseSocketFactory::parseIp(const char* ip, tFdbIpV4 &int_ip){
     int_ip = h;
     return true;
 };
+}
+}
+

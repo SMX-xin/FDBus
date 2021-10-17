@@ -14,13 +14,13 @@
  * limitations under the License.
  */
 
-#include <common_base/CBaseEndpoint.h>
-#include <common_base/CFdbContext.h>
-#include <common_base/CFdbSession.h>
-#include <common_base/CFdbMessage.h>
+#include <fdbus/CBaseEndpoint.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CFdbSession.h>
+#include <fdbus/CFdbMessage.h>
 #include <utils/CFdbIfMessageHeader.h>
-#include <common_base/CApiSecurityConfig.h>
-#include <common_base/CBaseSocketFactory.h>
+#include <fdbus/CApiSecurityConfig.h>
+#include <fdbus/CBaseSocketFactory.h>
 #include "CIntraNameProxy.h"
 #include "CFdbWatchdog.h"
 #include <utils/Log.h>
@@ -29,6 +29,8 @@
 #include <openssl/err.h>
 #endif
 
+namespace ipc {
+namespace fdbus {
 class CQueryPeerSessionMsg : public CFdbMessage
 {
 public:
@@ -1281,4 +1283,5 @@ void CBaseEndpoint::regularHouseKeeping()
         }
     }
 }
-
+}
+}

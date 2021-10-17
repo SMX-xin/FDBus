@@ -21,13 +21,15 @@
 #include <map>
 #include <string>
 #include <vector>
-#include <common_base/CBaseServer.h>
-#include <common_base/CSocketImp.h>
+#include <fdbus/CBaseServer.h>
+#include <fdbus/CSocketImp.h>
 #include <security/CServerSecurityConfig.h>
-#include <common_base/CFdbMsgDispatcher.h>
+#include <fdbus/CFdbMsgDispatcher.h>
 #include "CAddressAllocator.h"
 #include "CSvcAddrUtils.h"
 
+namespace ipc {
+namespace fdbus {
 namespace NFdbBase {
     class FdbMsgServiceTable;
     class FdbMsgAddressList;
@@ -258,5 +260,6 @@ private:
     friend class CInterNameProxy;
     friend class CIntraHostProxy;
 };
-
+}
+}
 #endif

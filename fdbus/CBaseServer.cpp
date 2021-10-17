@@ -14,14 +14,16 @@
  * limitations under the License.
  */
 
-#include <common_base/CBaseServer.h>
-#include <common_base/CFdbContext.h>
-#include <common_base/CFdbSession.h>
-#include <common_base/CBaseSocketFactory.h>
+#include <fdbus/CBaseServer.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CFdbSession.h>
+#include <fdbus/CBaseSocketFactory.h>
 #include <utils/CFdbIfMessageHeader.h>
 #include <server/CFdbIfNameServer.h>
 #include <utils/Log.h>
 
+namespace ipc {
+namespace fdbus {
 CServerSocket::CServerSocket(CBaseServer *owner
                              , FdbSocketId_t skid
                              , CServerSocketImp *socket
@@ -291,4 +293,5 @@ void CBaseServer::prepareDestroy()
     unbind();
     CBaseEndpoint::prepareDestroy();
 }
-
+}
+}

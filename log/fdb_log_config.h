@@ -17,10 +17,12 @@
 #ifndef _FDB_LOG_CONFIG_H_
 #define _FDB_LOG_CONFIG_H_
 
-#include <common_base/CFdbSimpleSerializer.h>
+#include <fdbus/CFdbSimpleSerializer.h>
 #include <vector>
 #include <string>
 
+namespace ipc {
+namespace fdbus {
 namespace NFdbBase
 {
     class FdbMsgLogConfig;
@@ -115,6 +117,7 @@ bool fdb_update_logger_config(NFdbBase::FdbMsgLogConfig &config, bool global_ena
 bool fdb_update_trace_config(NFdbBase::FdbTraceConfig &config, bool global_enabled);
 
 extern CFdbLogParams gFdbLogConfig;
-
+}
+}
 #endif
 

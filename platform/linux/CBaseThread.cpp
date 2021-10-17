@@ -16,9 +16,11 @@
 
 #include <errno.h>
 #include <stdlib.h>
-#include <common_base/CBaseThread.h>
+#include <fdbus/CBaseThread.h>
 #include <cstring>
 
+namespace ipc {
+namespace fdbus {
 // Min/max thread priority range for QNX
 static const int32_t MIN_THREAD_PRIORITY = 8;
 static const int32_t MAX_THREAD_PRIORITY = 22;
@@ -182,3 +184,6 @@ CBASE_tProcId CBaseThread::getPid()
 {
     return getpid();
 }
+}
+}
+

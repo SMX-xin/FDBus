@@ -17,7 +17,7 @@
 #include <stdlib.h>
 #include <stdio.h>
 #define FDB_LOG_TAG "FDB-CCLT"
-#include <common_base/fdbus_clib.h>
+#include <fdbus/fdbus_clib.h>
 #include "fdbus_test_msg_ids.h"
 
 static void on_online(fdb_client_t *self, FdbSessionId_t sid, enum EFdbQOS qos)

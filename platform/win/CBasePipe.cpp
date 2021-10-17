@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-#include <common_base/CBasePipe.h>
+#include <fdbus/CBasePipe.h>
 
+namespace ipc {
+namespace fdbus {
 CBasePipe::CBasePipe()
     : mReadFd(INVALID_FD)
     , mWriteFd(INVALID_FD)
@@ -225,5 +227,7 @@ int32_t CBasePipe::write
 {
     int32_t ret = send(mWriteFd, static_cast<const char *>(buf), nBytes, 0);
     return ((ret == SOCKET_ERROR) ? -1 : ret);
+}
+}
 }
 

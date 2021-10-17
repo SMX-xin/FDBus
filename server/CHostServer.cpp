@@ -15,16 +15,18 @@
  */
 
 #include "CHostServer.h"
-#include <common_base/CFdbContext.h>
-#include <common_base/CFdbMessage.h>
-#include <common_base/CBaseSocketFactory.h>
-#include <common_base/CFdbSession.h>
+#include <fdbus/CFdbContext.h>
+#include <fdbus/CFdbMessage.h>
+#include <fdbus/CBaseSocketFactory.h>
+#include <fdbus/CFdbSession.h>
 #include <security/CFdbusSecurityConfig.h>
 #include <utils/CNsConfig.h>
 #include <utils/Log.h>
 #include "CFdbIfNameServer.h"
 #include "CInterHostProxy.h"
 
+namespace ipc {
+namespace fdbus {
 CHostServer::CHostServer(const char *domain_name,
                          int32_t self_exportable_level,
                          int32_t max_domain_exportable_level,
@@ -729,4 +731,5 @@ void CHostServer::populateTokens(const CFdbToken::tTokenList &tokens,
         list.token_list().add_tokens(*it);
     }
 }
-
+}
+}

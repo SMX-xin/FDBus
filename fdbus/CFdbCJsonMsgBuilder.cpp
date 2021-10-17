@@ -16,11 +16,13 @@
 
 #include <string.h>
 #include <stdlib.h>
-#include <common_base/CFdbCJsonMsgBuilder.h>
+#include <fdbus/CFdbCJsonMsgBuilder.h>
 #define FDB_LOG_TAG "FDB_TEST_CLIENT"
-#include <common_base/fdb_log_trace.h>
-#include <common_base/cJSON/cJSON.h>
+#include <fdbus/fdb_log_trace.h>
+#include <fdbus/cJSON/cJSON.h>
 
+namespace ipc {
+namespace fdbus {
 CFdbCJsonMsgBuilder::CFdbCJsonMsgBuilder(const cJSON *message)
     : mMessage(message)
     , mJson(0)
@@ -99,4 +101,5 @@ bool CFdbCJsonMsgParser::parse(const uint8_t *buffer, int32_t size)
     mMessage = cJSON_Parse((const char *)buffer);
     return mMessage != 0;
 }
-
+}
+}

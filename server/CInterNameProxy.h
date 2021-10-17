@@ -23,6 +23,8 @@
 #include <utils/CBaseNameProxy.h>
 #include "CFdbIfNameServer.h"
 
+namespace ipc {
+namespace fdbus {
 class CIntraHostProxy;
 class CQueryServiceMsg : public CFdbMessage
 {
@@ -85,5 +87,6 @@ private:
     std::string mNsUrl;
     std::string mHostName;
 };
-
+}
+}
 #endif

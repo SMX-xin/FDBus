@@ -16,9 +16,9 @@
 
 #include <iostream>
 #define FDB_LOG_TAG "FDB_TEST_APPFW"
-#include <common_base/fdbus.h>
+#include <fdbus/fdbus.h>
 
-
+using namespace ipc::fdbus;
 using namespace std::placeholders;
 /*
  * |----------------------------------------------------|       |---------|

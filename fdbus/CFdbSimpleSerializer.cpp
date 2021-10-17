@@ -14,8 +14,10 @@
  * limitations under the License.
  */
 
-#include <common_base/CFdbSimpleSerializer.h>
+#include <fdbus/CFdbSimpleSerializer.h>
 
+namespace ipc {
+namespace fdbus {
 #define FDB_SER_BUFFER_BLOCK_SIZE 1024
 static const uint16_t fdb_endian_check_word = 0xaa55;
 static const uint8_t *fdb_endian_check_ptr = (uint8_t *)&fdb_endian_check_word;
@@ -231,4 +233,5 @@ bool CFdbSimpleDeserializer::retrieveRawData(uint8_t *p_data, int32_t size)
     mPos += size;
     return true;
 }
-
+}
+}

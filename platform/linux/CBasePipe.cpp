@@ -16,8 +16,10 @@
 
 #include <fcntl.h>
 #include <unistd.h>
-#include <common_base/CBasePipe.h>
+#include <fdbus/CBasePipe.h>
 
+namespace ipc {
+namespace fdbus {
 CBasePipe::CBasePipe()
     : mReadFd(INVALID_FD)
     , mWriteFd(INVALID_FD)
@@ -146,5 +148,7 @@ int32_t CBasePipe::write
 )
 {
     return (int32_t)::write(mWriteFd, buf, nBytes);
+}
+}
 }
 

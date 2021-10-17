@@ -14,15 +14,17 @@
  * limitations under the License.
  */
 
-#include <common_base/CFdbContext.h>
+#include <fdbus/CFdbContext.h>
 #include <stdio.h>
 #define FDB_LOG_TAG "FDB_C"
-#include <common_base/fdbus_clib.h>
+#include <fdbus/fdbus_clib.h>
 
 #ifdef __WIN32__
 // Need to link with Ws2_32.lib
 #pragma comment(lib, "ws2_32.lib")
 #endif
+
+using namespace ipc::fdbus;
 
 fdb_bool_t fdb_start()
 {

@@ -17,11 +17,13 @@
 #ifndef _CBASENAMEPROXY_H_
 #define _CBASENAMEPROXY_H_
 
-#include <common_base/common_defs.h>
-#include <common_base/CBaseClient.h>
+#include <fdbus/common_defs.h>
+#include <fdbus/CBaseClient.h>
 #include <server/CFdbIfNameServer.h>
-#include <common_base/CBaseJob.h>
+#include <fdbus/CBaseJob.h>
 
+namespace ipc {
+namespace fdbus {
 class CFdbSession;
 
 class CBaseNameProxy : public CBaseClient
@@ -39,5 +41,6 @@ protected:
     void unsubscribeListener(NFdbBase::FdbNsMsgCode code, const char *svc_name);
     virtual void validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdbSession *session) {}
 };
-
+}
+}
 #endif

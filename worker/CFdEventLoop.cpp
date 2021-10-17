@@ -17,10 +17,12 @@
 #include <algorithm>
 #include <stdlib.h>
 #include <utils/Log.h>
-#include <common_base/CFdEventLoop.h>
-#include <common_base/CSysFdWatch.h>
-#include <common_base/CBaseWorker.h>
+#include <fdbus/CFdEventLoop.h>
+#include <fdbus/CSysFdWatch.h>
+#include <fdbus/CBaseWorker.h>
 
+namespace ipc {
+namespace fdbus {
 class CNotifyFdWatch : public CSysFdWatch
 {
 public:
@@ -489,4 +491,5 @@ bool CFdEventLoop::init(CBaseWorker *worker)
     }
     return true;
 }
-
+}
+}

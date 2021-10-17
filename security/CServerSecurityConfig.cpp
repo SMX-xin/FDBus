@@ -27,11 +27,13 @@
 #endif
 #include <stdlib.h>
 #include <string.h>
-#include <common_base/cJSON/cJSON.h>
+#include <fdbus/cJSON/cJSON.h>
 #include <utils/Log.h>
-#include <common_base/CFdbToken.h>
+#include <fdbus/CFdbToken.h>
 #include <security/CFdbusSecurityConfig.h>
 
+namespace ipc {
+namespace fdbus {
 #ifdef __WIN32__
 struct group
 {
@@ -401,11 +403,13 @@ int32_t CServerSecurityConfig::getSecurityLevel(const char *svc_name, uint32_t u
 
     return security_level;
 }
-
+}
+}
 #else
 #include "CServerSecurityConfig.h"
 #include <security/CFdbusSecurityConfig.h>
-
+namespace ipc {
+namespace fdbus {
 void CServerSecurityConfig::importSecurity()
 {
 }
@@ -413,5 +417,7 @@ void CServerSecurityConfig::importSecurity()
 int32_t CServerSecurityConfig::getSecurityLevel(const char *svc_name, uint32_t uid)
 {
     return CFdbusSecurityConfig::getNrSecurityLevel() - 1;
+}
+}
 }
 #endif
