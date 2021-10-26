@@ -110,6 +110,8 @@ void CFdbToken::randomString(std::string &sstring)
 #else
 #include <fdbus/CFdbToken.h>
 
+namespace ipc {
+namespace fdbus {
 void CFdbToken::allocateToken(tTokenList &tokens, bool encrypt)
 {
 }
