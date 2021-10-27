@@ -514,6 +514,11 @@ bool getIpAddressLinux(CFdbInterfaceTable &addr_tbl)
     return true;
 }
 
+bool isValidIpAddrLinux(const char *addr)
+{
+    return sckt::isValidIpAddr(addr);
+}
+
 bool sameSubnetLinux(const char *ip1, const char *ip2, const char *mask)
 {
     bool match = false;

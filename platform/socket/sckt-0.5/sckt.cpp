@@ -1076,3 +1076,8 @@ bool sckt::sameSubnet(const char *ip1, const char *ip2, const char *mask)
     }
     return false;
 }
+
+bool sckt::isValidIpAddr(const char *addr)
+{
+    return inet_addr(addr) != INADDR_NONE;
+}

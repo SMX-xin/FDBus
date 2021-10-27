@@ -22,6 +22,7 @@
 #include <fdbus/CFdbRawMsgBuilder.h>
 #include <utils/Log.h>
 #include <utils/CFdbIfMessageHeader.h>
+#include <fdbus/CBaseSocketFactory.h>
 
 namespace ipc {
 namespace fdbus {
@@ -38,6 +39,8 @@ CFdbSession::CFdbSession(FdbSessionId_t sid, CFdbSessionContainer *container, CS
     , mSecurityLevel(FDB_SECURITY_LEVEL_NONE)
     , mRecursiveDepth(0)
     , mPid(0)
+    , mPeerUDPIpDigit(0)
+    , mPeerUDPPort(FDB_INET_PORT_INVALID)
 {
 }
 
@@ -128,7 +131,7 @@ bool CFdbSession::sendMessage(CFdbMessage *msg)
 {
     if (msg->qos() == FDB_QOS_BEST_EFFORTS)
     {
-        return mContainer->sendUDPMessage(msg);
+        return mContainer->sendUDPMessage(msg, mPeerUDPIpDigit, mPeerUDPPort);
     }
 
     doStatistics(msg->type(), msg->flag(), mStatistics.mTx);
@@ -732,5 +735,19 @@ void CFdbSession::scanLifeTime()
                 mContainer->owner()->name().c_str(), (uint32_t)queued_output_msg);
     }
 }
+
+void CFdbSession::setUDPDestAddr(const char *ip_addr, int32_t port)
+{
+    if (ip_addr)
+    {
+        mPeerUDPIp = ip_addr;
+        CBaseSocketFactory::parseIp(ip_addr, mPeerUDPIpDigit);
+    }
+    if (FDB_VALID_PORT(port))
+    {
+        mPeerUDPPort = port;
+    }
+}
+
 }
 }

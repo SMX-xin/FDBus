@@ -81,6 +81,7 @@ public:
                            uint32_t verify_type,
                            bool is_client);
     static bool parseIp(const char* ip, tFdbIpV4 &int_ip);
+    static bool isValidIpAddr(const char *addr);
 
 private:
     static int32_t buildINetAddress(const char *host_addr, CFdbSocketAddr &addr);

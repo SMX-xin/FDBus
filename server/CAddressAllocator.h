@@ -26,13 +26,15 @@ enum FdbServerType
     FDB_SVC_NAME_SERVER,
     FDB_SVC_HOST_SERVER,
     FDB_SVC_LOG_SERVER,
-    FDB_SVC_USER
+    FDB_SVC_USER,
+    FDB_SVC_UNKNOWN
 };
 
 class IAddressAllocator
 {
 public:
     virtual void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure) = 0;
+    virtual bool allocateKnownAddr(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure) = 0;
     virtual void reset() = 0;
     virtual ~IAddressAllocator() {}
     virtual int32_t exportableLevel() const
@@ -47,6 +49,7 @@ class CIPCAddressAllocator : public IAddressAllocator
 public:
     CIPCAddressAllocator();
     void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure);
+    bool allocateKnownAddr(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure);
     void reset();
 
 private:
@@ -58,6 +61,7 @@ class CTCPAddressAllocator : public IAddressAllocator
 public:
     CTCPAddressAllocator();
     void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure);
+    bool allocateKnownAddr(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure);
     void reset();
     const std::string interfaceIp() const
     {

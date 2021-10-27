@@ -30,6 +30,7 @@
 #include <fdbus/cJSON/cJSON.h>
 #include <utils/Log.h>
 #include <fdbus/CFdbToken.h>
+#include <fdbus/CBaseSocketFactory.h>
 #include <security/CFdbusSecurityConfig.h>
 
 namespace ipc {
@@ -227,6 +228,39 @@ void CServerSecurityConfig::parseServerSecurityConfig(const char *svc_name,
                 {
                     err_msg = "not array - 1.";
                     goto _quit;
+                }
+            }
+
+            auto network = cJSON_GetObjectItem(cfg_root, "network");
+            if (network != NULL)
+            {
+                if (cJSON_IsArray(network))
+                {
+                    auto &network_list = mServiceNetworkList[svc_name];
+                    for (int i = 0; i < cJSON_GetArraySize(network); ++i)
+                    {
+                        auto url = cJSON_GetArrayItem(network, i);
+                        if (cJSON_IsString(url))
+                        {
+                            network_list.resize(network_list.size() + 1);
+                            auto &addr = network_list.back();
+                            if (!CBaseSocketFactory::parseUrl(url->valuestring, addr))
+                            {
+                                network_list.pop_back();
+                                err_msg = "bad url";
+                                return;
+                            }
+                        }
+                        else
+                        {
+                            err_msg = "not string - 1";
+                            return;
+                        }
+                    }
+                }
+                else
+                {
+                    err_msg = "not array - 2";
                 }
             }
         }

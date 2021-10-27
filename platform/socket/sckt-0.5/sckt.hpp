@@ -148,6 +148,7 @@ private:
 
 void getIpAddress(ipc::fdbus::CFdbInterfaceTable &addr_tbl);
 bool sameSubnet(const char *ip1, const char *ip2, const char *mask);
+bool isValidIpAddr(const char *addr);
 
 /**
 @brief a structure which holds IP address

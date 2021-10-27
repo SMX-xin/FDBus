@@ -35,7 +35,6 @@ CFdbSessionContainer::CFdbSessionContainer(FdbSocketId_t skid , CBaseEndpoint *o
     , mUDPSocket(0)
     , mUDPSession(0)
     , mPendingUDPPort(udp_port)
-    , mPeerUDPPort(FDB_INET_PORT_INVALID)
 {
 }
 
@@ -182,10 +181,6 @@ bool CFdbSessionContainer::bindUDPSocket(const char *ip_address, int32_t udp_por
             mUDPSocket = udp_socket;
             mUDPSession = new CFdbUDPSession(this, socket_imp);
             mUDPSession->attach(mOwner->context());
-            if (!mPeerUDPIp.empty())
-            {
-                mUDPSession->setUDPDestAddr(mPeerUDPIp.c_str(), mPeerUDPPort);
-            }
             return true;
         }
         else
@@ -198,9 +193,9 @@ bool CFdbSessionContainer::bindUDPSocket(const char *ip_address, int32_t udp_por
     return false;
 }
 
-bool CFdbSessionContainer::sendUDPMessage(CFdbMessage *msg)
+bool CFdbSessionContainer::sendUDPMessage(CFdbMessage *msg, tFdbIpV4 peer_ip, int32_t peer_port)
 {
-    return mUDPSession ? mUDPSession->sendMessage(msg) : false;
+    return mUDPSession ? mUDPSession->sendMessage(msg, peer_ip, peer_port) : false;
 }
 
 bool CFdbSessionContainer::getUDPSocketInfo(CFdbSocketInfo &info)
@@ -268,19 +263,6 @@ CFdbSession *CFdbSessionContainer::bound(const CFdbSocketAddr &addr)
         }
     }
     return 0;
-}
-
-void CFdbSessionContainer::setUDPDestAddr(const char *ip_addr, int32_t port)
-{
-    if (ip_addr && FDB_VALID_PORT(port))
-    {
-        mPeerUDPIp = ip_addr;
-        mPeerUDPPort = port;
-        if (mUDPSession)
-        {
-            mUDPSession->setUDPDestAddr(ip_addr, port);
-        }
-    }
 }
 }
 }

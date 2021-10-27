@@ -25,6 +25,7 @@ namespace fdbus {
 struct CFdbInterfaceTable;
 bool getIpAddressLinux(CFdbInterfaceTable &addr_tbl);
 bool sameSubnetLinux(const char *ip1, const char *ip2, const char *mask);
+bool isValidIpAddrLinux(const char *addr);
 
 class CTCPTransportSocket : public CSocketImp
 {

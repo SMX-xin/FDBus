@@ -47,14 +47,14 @@ CFdbUDPSession::~CFdbUDPSession()
     descriptor(0);
 }
 
-bool CFdbUDPSession::sendMessage(CFdbMessage *msg)
+bool CFdbUDPSession::sendMessage(CFdbMessage *msg, tFdbIpV4 peer_ip, int32_t peer_port)
 {
     if (!msg->buildHeader(this))
     {
         return false;
     }
     doStatistics(msg->type(), msg->flag(), mStatistics.mTx);
-    if (mSocket->send(msg->getRawBuffer(), msg->getRawDataSize()))
+    if (mSocket->send(msg->getRawBuffer(), msg->getRawDataSize(), peer_ip, peer_port))
     {
         if (msg->isLogEnabled())
         {

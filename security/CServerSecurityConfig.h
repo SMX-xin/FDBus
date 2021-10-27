@@ -22,14 +22,27 @@
 #include <string>
 #include <vector>
 #include <fdbus/common_defs.h>
+#include <fdbus/CSocketImp.h>
 
 namespace ipc {
 namespace fdbus {
 class CServerSecurityConfig
 {
 public:
+    typedef std::vector<CFdbSocketAddr> tNetworkList;
+
     void importSecurity();
     int32_t getSecurityLevel(const char *svc_name, uint32_t uid);
+
+    const tNetworkList *getNetworkList(const char *svc_name) const
+    {
+        auto it = mServiceNetworkList.find(svc_name);
+        if (it != mServiceNetworkList.end())
+        {
+            return &it->second;
+        }
+        return 0;
+    }
     
 private:
     typedef std::vector<uint32_t> tGroupTbl;
@@ -47,8 +60,10 @@ private:
         CServerSecCfg mGid;
         CServerSecCfg mUid;
     };
-    typedef std::map< std::string, CPermissions> tServerSecLevelTbl;
+    typedef std::map<std::string, CPermissions> tServerSecLevelTbl;
+    typedef std::map<std::string, tNetworkList> tServiceNetworkList;
     tServerSecLevelTbl mServerSecLevelTbl;
+    tServiceNetworkList mServiceNetworkList;
 
     void parseServerSecurityConfig(const char *svc_name, const char *json_str, std::string &err_msg);
     void parseServerConfigFile(const char *path, const char *cfg_file_name, std::string &err_msg);

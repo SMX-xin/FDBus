@@ -822,7 +822,7 @@ void CBaseEndpoint::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
             }
             if (FDB_VALID_PORT(udp_port) && session->peerIp(peer_ip))
             {
-                session->container()->setUDPDestAddr(peer_ip.c_str(), udp_port);
+                session->setUDPDestAddr(peer_ip.c_str(), udp_port);
             }
         }
         break;
@@ -868,7 +868,7 @@ void CBaseEndpoint::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
                         cinfo->set_security_level(session->securityLevel());
 
                         int32_t peer_udp_port;
-                        container->getUDPDestAddr(peer_udp_port);
+                        session->getUDPDestAddr(peer_udp_port);
                         cinfo->set_udp_port(peer_udp_port);
                         int32_t dog_status = mWatchdog ?
                                     mWatchdog->queryDog(session) : NFdbBase::FDB_DOG_ST_NON_EXIST;

@@ -71,6 +71,28 @@ void CIPCAddressAllocator::allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc
     sckt_addr.mSecure = secure;
 }
 
+bool CIPCAddressAllocator::allocateKnownAddr(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure)
+{
+    if (svc_type == FDB_SVC_NAME_SERVER)
+    {
+        sckt_addr.mAddr = CNsConfig::getNameServerIPCPath();
+        sckt_addr.mUrl = CNsConfig::getNameServerIPCUrl();
+    }
+    else if (svc_type == FDB_SVC_HOST_SERVER)
+    {
+        sckt_addr.mAddr = CNsConfig::getHostServerIPCPath();
+        sckt_addr.mUrl = CNsConfig::getHostServerIPCUrl();
+    }
+    else
+    {
+        return false;
+    }
+    sckt_addr.mPort = 0;
+    sckt_addr.mType = FDB_SOCKET_IPC;
+    sckt_addr.mSecure = secure;
+    return true;
+}
+
 void CIPCAddressAllocator::reset()
 {
     mSocketId = 0;
@@ -110,12 +132,38 @@ void CTCPAddressAllocator::allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc
 
     char port_string[64];
     sprintf(port_string, "%u", port);
+
+    sckt_addr.mPort = port;
+    sckt_addr.mType = FDB_SOCKET_TCP;
+    sckt_addr.mAddr = mInterfaceIp;
+    sckt_addr.mSecure = secure;
+    CBaseSocketFactory::buildUrl(sckt_addr.mUrl, mInterfaceIp.c_str(), port_string, secure);
+}
+
+bool CTCPAddressAllocator::allocateKnownAddr(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure)
+{
+    int32_t port;
+    if (svc_type == FDB_SVC_NAME_SERVER)
+    {
+        port = CNsConfig::getIntNameServerTCPPort(secure);
+    }
+    else if (svc_type == FDB_SVC_HOST_SERVER)
+    {
+        port = CNsConfig::getIntHostServerTCPPort(secure);
+    }
+    else
+    {
+        return false;
+    }
+    char port_string[64];
+    sprintf(port_string, "%u", port);
     
     sckt_addr.mPort = port;
     sckt_addr.mType = FDB_SOCKET_TCP;
     sckt_addr.mAddr = mInterfaceIp;
     sckt_addr.mSecure = secure;
     CBaseSocketFactory::buildUrl(sckt_addr.mUrl, mInterfaceIp.c_str(), port_string, secure);
+    return true;
 }
 
 void CTCPAddressAllocator::reset()

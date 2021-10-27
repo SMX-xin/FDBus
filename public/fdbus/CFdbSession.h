@@ -88,6 +88,12 @@ public:
     bool bound(const CFdbSocketAddr &addr);
     EFdbQOS qos();
     void scanLifeTime();
+    const std::string &getUDPDestAddr(int32_t &port) const
+    {
+        port = mPeerUDPPort;
+        return mPeerUDPIp;
+    }
+    void setUDPDestAddr(const char *ip_addr, int32_t port);
 protected:
     void onError();
     void onHup();
@@ -107,6 +113,10 @@ private:
     std::string mToken;
     int32_t mRecursiveDepth;
     CBASE_tProcId mPid;
+    std::string mPeerUDPIp;
+    tFdbIpV4 mPeerUDPIpDigit;
+    int32_t mPeerUDPPort;
+
 };
 
 }

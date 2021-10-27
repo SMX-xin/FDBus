@@ -79,8 +79,7 @@ public:
                 int32_t min_upstream_exportable_level);
     ~CNameServer();
     bool online(char **url_host_server_array = 0, uint32_t num_host_servers = 0,
-                char **interface_ips = 0, uint32_t num_interface_ips = 0,
-                char **interface_names = 0, uint32_t num_interface_names = 0);
+                char **interfaces = 0, uint32_t num_interfaces = 0);
     void populateServerTable(CFdbSession *session, NFdbBase::FdbMsgServiceTable &svc_tbl, bool is_local);
 
     void notifyRemoteNameServerDrop(const char *host_name);
@@ -116,7 +115,13 @@ private:
             , mAllowTcpSecure(false)
             , mAllowTcpNormal(true)
             , mExportableLevel(FDB_EXPORTABLE_NODE_INTERNAL)
+            , mSvcType(FDB_SVC_UNKNOWN)
         {}
+        void setSvcName(const char *svc_name)
+        {
+            mSvcName = svc_name;
+            mSvcType = IAddressAllocator::getSvcType(svc_name);
+        }
         FdbSessionId_t mSid;
         tAddressDescTbl mAddrTbl;
         CFdbToken::tTokenList mTokens;
@@ -125,6 +130,7 @@ private:
         int32_t mExportableLevel;
         std::string mEndpointName;
         std::string mSvcName;
+        FdbServerType mSvcType;
     };
     struct CAllocatedAddress
     {
@@ -139,7 +145,7 @@ private:
     {
         std::string mAddress;
         int32_t mExportableLevel;
-        bool isServerName;
+        bool isIfName;
     };
     typedef std::list<CNetInterface> tInterfaceTbl;
 
@@ -183,18 +189,18 @@ private:
     CFdbAddressDesc *findAddress(EFdbSocketType type, const char *url);
     void createTCPAllocator();
     void createTCPAllocator(tTCPAllocatorTbl &allocator_tbl);
-    bool allocateAddress(IAddressAllocator &allocator, FdbServerType svc_type,
+    bool allocateAddress(IAddressAllocator &allocator, const CSvcRegistryEntry &addr_tbl,
                          CAllocatedAddress &allocated_addr, bool secure);
     
     IAddressAllocator *getTCPAllocator(const std::string &ip_address);
     IAddressAllocator *getTCPAllocator(tTCPAllocatorTbl &allocator_tbl, const std::string &ip_address);
-    void allocateTCPAddress(IAddressAllocator &allocator, FdbServerType svc_type,
-                            CSvcRegistryEntry &addr_tbl, tSocketAddrTbl &sckt_addr_tbl);
-    void allocateTCPAddress(CSvcRegistryEntry &addr_tbl, tSocketAddrTbl &sckt_addr_tbl);
-    void allocateTCPAddress(FdbServerType svc_type, CSvcRegistryEntry &addr_tbl,
+    void allocateTCPAddress(CTCPAddressAllocator &allocator, CSvcRegistryEntry &addr_tbl,
+                            tSocketAddrTbl &sckt_addr_tbl, bool secure);
+    void allocateTCPAddress(CTCPAddressAllocator &allocator,  CSvcRegistryEntry &addr_tbl,
                             tSocketAddrTbl &sckt_addr_tbl);
-    void allocateTCPAddress(tTCPAllocatorTbl &allocator_tbl, FdbServerType svc_type,
-                            CSvcRegistryEntry &addr_tbl, tSocketAddrTbl &sckt_addr_tbl);
+    void allocateTCPAddress(CSvcRegistryEntry &addr_tbl, tSocketAddrTbl &sckt_addr_tbl);
+    void allocateTCPAddress(tTCPAllocatorTbl &allocator_tbl, CSvcRegistryEntry &addr_tbl,
+                            tSocketAddrTbl &sckt_addr_tbl);
     void allocateIPCAddress(CSvcRegistryEntry &addr_tbl, tSocketAddrTbl &sckt_addr_tbl);
 
     EFdbSocketType getSocketType(FdbSessionId_t sid);
@@ -210,7 +216,7 @@ private:
     void setHostInfo(CFdbSession *session, NFdbBase::FdbMsgServiceInfo *msg_svc_info, const char *svc_name);
     void broadServiceAddress(tRegistryTbl::iterator &reg_it, CFdbMessage *msg, FdbMsgCode_t msg_code);
     bool bindNsAddress(tAddressDescTbl &addr_tbl);
-    bool rebindToAddress(CFdbAddressDesc *addr_desc, const std::string &svc_name, const char *endpoint_name);
+    bool rebindToAddress(CFdbAddressDesc *addr_desc, const CSvcRegistryEntry &addr_tbl);
     void populateTokensRemote(const CFdbToken::tTokenList &tokens,
                                NFdbBase::FdbMsgAddressList &addr_list,
                                CFdbSession *session);
@@ -251,7 +257,7 @@ private:
     void setServiceInfo(NFdbBase::FdbMsgAddressList &addr_list, const CSvcRegistryEntry &registry,
                         bool is_local, CBASE_tProcId pid);
     
-    void importNetInterface(const char *net_interface, bool is_server_name);
+    void importNetInterface(const char *net_interface, bool is_if_name);
     void prepareAddressesToNotify(std::string &best_local_url, CSvcRegistryEntry &reg_entry,
                                   NFdbBase::FdbMsgAddressList &local_addr_list,
                                   NFdbBase::FdbMsgAddressList &remote_tcp_addr_list,

@@ -432,6 +432,11 @@ bool CBaseSocketFactory::parseIp(const char* ip, tFdbIpV4 &int_ip){
     int_ip = h;
     return true;
 };
+
+bool CBaseSocketFactory::isValidIpAddr(const char *addr)
+{
+    return isValidIpAddrLinux(addr);
+}
 }
 }
 

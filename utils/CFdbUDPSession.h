@@ -35,7 +35,7 @@ public:
     CFdbUDPSession(CFdbSessionContainer *container, CSocketImp *socket);
     ~CFdbUDPSession();
 
-    bool sendMessage(CFdbMessage *msg);
+    bool sendMessage(CFdbMessage *msg, tFdbIpV4 peer_ip, int32_t peer_port);
 
     void setUDPDestAddr(const char *ip_addr, int32_t port);
     const std::string &getUDPDestAddr(int32_t &port) const;

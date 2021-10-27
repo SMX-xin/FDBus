@@ -62,7 +62,7 @@ public:
     {
         return mUDPSession;
     }
-    bool sendUDPMessage(CFdbMessage *msg);
+    bool sendUDPMessage(CFdbMessage *msg, tFdbIpV4 peer_ip, int32_t peer_port);
     bool getUDPSocketInfo(CFdbSocketInfo &info);
 
     CFdbSession *connectedSession(const CFdbSocketAddr &addr);
@@ -74,12 +74,6 @@ public:
         mPendingUDPPort = udp_port;
     }
 
-    void setUDPDestAddr(const char *ip_addr, int32_t port);
-    const std::string &getUDPDestAddr(int32_t &port) const
-    {
-        port = mPeerUDPPort;
-        return mPeerUDPIp;
-    }
     bool isSecure() const
     {
         return mSecure;
@@ -96,9 +90,6 @@ private:
     CBaseSocket *mUDPSocket;
     CFdbUDPSession *mUDPSession;
     int32_t mPendingUDPPort;
-
-    std::string mPeerUDPIp;
-    int32_t mPeerUDPPort;
 
     ConnectedSessionTable_t mConnectedSessionTable;
 
