@@ -23,6 +23,7 @@
 #include <utils/Log.h>
 #include <fdbus/CFdEventLoop.h>
 #include <fdbus/CThreadEventLoop.h>
+#include <stdio.h>
 
 namespace ipc {
 namespace fdbus {
@@ -547,13 +548,17 @@ uint32_t CBaseWorker::CJobQueue::size() const
     return (uint32_t)mJobQueue.size();
 }
 
-CBaseWorker::CBaseWorker(const char* thread_name, uint32_t normal_queue_size, uint32_t urgent_queue_size)
+CBaseWorker::CBaseWorker(const char* thread_name,
+                         uint32_t flag,
+                         uint32_t normal_queue_size,
+                         uint32_t urgent_queue_size)
     : CBaseThread(thread_name)
     , mExitCode(0)
     , mEventLoop(0)
     , mNormalJobQueue(normal_queue_size)
     , mUrgentJobQueue(urgent_queue_size)
 {
+    init(flag);
 }
 
 CBaseWorker::~CBaseWorker()
@@ -566,42 +571,53 @@ CBaseWorker::~CBaseWorker()
 
 bool CBaseWorker::init(uint32_t flag)
 {
+#ifdef __WIN32__
+        static bool init_once = true;
+        if (init_once)
+        {
+            init_once = false;
+            WORD wVersionRequested;
+            WSADATA wsaData;
+            int err;
+
+            /* Use the MAKEWORD(lowbyte, highbyte) macro declared in Windef.h */
+            wVersionRequested = MAKEWORD(2, 2);
+
+            err = WSAStartup(wVersionRequested, &wsaData);
+            if (err != 0)
+            {
+                /* Tell the user that we could not find a usable */
+                /* Winsock DLL.                                  */
+                printf("WSAStartup failed with error: %d\n", err);
+            }
+        }
+#endif
+
     if (mEventLoop)
     {
         return true;
     }
-
+    if (flag & FDB_WORKER_ENABLE_FD_LOOP)
     {
-        std::lock_guard<std::mutex> _l(mMutex);
-        if (mEventLoop)
-        {
-            return true;
-        }
-        if (flag & FDB_WORKER_ENABLE_FD_LOOP)
-        {
-            mEventLoop = new CFdEventLoop();
-        }
-        else
-        {
-            mEventLoop = new CThreadEventLoop();
-        }
+        mEventLoop = new CFdEventLoop();
+    }
+    else
+    {
+        mEventLoop = new CThreadEventLoop();
     }
     mNormalJobQueue.eventLoop(mEventLoop);
     mUrgentJobQueue.eventLoop(mEventLoop);
-    if (mEventLoop->init(this))
-    {
-        return asyncReady();
-    }
-    else
+    if (!mEventLoop->init(this))
     {
         LOG_E("CBaseWorker: fail to initialize event loop!\n");
         return false;
     }
+    return true;
 }
 
 bool CBaseWorker::start(uint32_t flag)
 {
-    return init(flag) ? CBaseThread::start(flag) : false;
+    return CBaseThread::start(flag);
 }
 
 void CBaseWorker::run()
@@ -646,7 +662,6 @@ void CBaseWorker::runOneJob(tJobContainer::iterator &it, bool run_job)
 {
     if (run_job)
     {
-        (*it)->success(true);
         try
         {
             (*it)->run(this, *it);
@@ -731,6 +746,20 @@ bool CBaseWorker::send(CBaseJob::Ptr &job, bool urgent, bool swap)
     return ret;
 }
 
+bool CBaseWorker::runBeforeStarted(CBaseJob::Ptr &job)
+{
+    if (!started())
+    {
+        std::lock_guard<std::mutex> _l(mMutex);
+        if (!started())
+        {
+            job->run(0, job);
+            return true;
+        }
+    }
+    return false;
+}
+
 bool CBaseWorker::sendAsync(CBaseJob::Ptr &job, bool urgent)
 {
     return send(job, urgent);
@@ -777,7 +806,7 @@ bool CBaseWorker::sendAsyncEndeavor(CBaseJob *job, bool urgent)
     return sendAsyncEndeavor(j, urgent);
 }
 
-bool CBaseWorker::sendSync(CBaseJob::Ptr &job, int32_t milliseconds, bool urgent)
+bool CBaseWorker::send(CBaseJob::Ptr &job, int32_t milliseconds, bool urgent)
 {
     if (job->mSyncReq)
     {
@@ -786,7 +815,6 @@ bool CBaseWorker::sendSync(CBaseJob::Ptr &job, int32_t milliseconds, bool urgent
 
     // now we can assure the job is not in any worker queue
     CBaseJob::CSyncRequest sync_req(job.use_count());
-    job->success(false);
     job->mSyncReq = &sync_req;
     if (!send(job, urgent))
     {
@@ -815,9 +843,13 @@ bool CBaseWorker::sendSync(CBaseJob::Ptr &job, int32_t milliseconds, bool urgent
     }
 
     job->mSyncReq = 0;
-    auto ret = job->success();
 
-    return ret;
+    return true;
+}
+
+bool CBaseWorker::sendSync(CBaseJob::Ptr &job, int32_t milliseconds, bool urgent)
+{
+    return send(job, milliseconds, urgent);
 }
 
 bool CBaseWorker::sendSyncEndeavor(CBaseJob::Ptr &job, int32_t milliseconds, bool urgent)
@@ -826,11 +858,10 @@ bool CBaseWorker::sendSyncEndeavor(CBaseJob::Ptr &job, int32_t milliseconds, boo
     {
         // This is a shortcut and break the queue order. DO NOT invoke synchronously
         // in the same worker the job is intended to run!!!
-        job->success(true);
         job->run(this, job);
-        return job->success();
+        return true;
     }
-    return sendSync(job, milliseconds, urgent);
+    return send(job, milliseconds, urgent);
 
 }
 

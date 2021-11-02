@@ -247,7 +247,6 @@ int main(int argc, char **argv)
     }
 
     FDB_CONTEXT->enableLogger(false);
-    FDB_CONTEXT->init();
  
     for (auto it = client_tbl.begin(); it != client_tbl.end(); ++it)
     {

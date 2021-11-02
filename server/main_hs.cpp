@@ -60,8 +60,7 @@ int main(int argc, char **argv)
 
     uint32_t num_upstream_hosts = 0;
     char **upstream_host_array = upstream_hosts ? strsplit(upstream_hosts, ",", &num_upstream_hosts) : 0;
-    FDB_CONTEXT->enableLogger(false);
-    FDB_CONTEXT->init();
+    CFdbContext::enableLogger(false);
     CHostServer *hs = new CHostServer(domain_name,
                                       self_exportable_level,
                                       domain_exportable_level,

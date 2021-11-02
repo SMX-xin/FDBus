@@ -306,8 +306,7 @@ int main(int argc, char **argv)
         host_of_ns = host;
     }
 
-    FDB_CONTEXT->enableLogger(false);
-    FDB_CONTEXT->init();
+    CFdbContext::enableLogger(false);
     
     CNameServerProxy nsp;
     nsp.connect();

@@ -71,8 +71,6 @@ int main(int argc, char **argv)
     uint32_t num_peers = 0;
     char **peer_array = peers ? strsplit(peers, ",", &num_peers) : 0;
 
-    FDB_CONTEXT->init();
-    
     CNotificationCenter nc(server_name, peer_array, num_peers, self_exportable_level);
     nc.bind();
     FDB_CONTEXT->start(FDB_WORKER_EXE_IN_PLACE);

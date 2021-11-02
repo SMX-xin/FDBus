@@ -22,8 +22,8 @@
 
 namespace ipc {
 namespace fdbus {
-CFdbBaseContext::CFdbBaseContext(const char *worker_name)
-    : CBaseWorker(worker_name)
+CFdbBaseContext::CFdbBaseContext(const char *worker_name, uint32_t flag)
+    : CBaseWorker(worker_name, flag | FDB_WORKER_ENABLE_FD_LOOP)
     , mCtxId(FDB_INVALID_ID)
     , mHoseKeepingTimer(this)
 {
@@ -54,11 +54,6 @@ void CFdbBaseContext::teardown()
 {
     mHoseKeepingTimer.attach(0);
     FDB_CONTEXT->unregisterContext(this);
-}
-
-bool CFdbBaseContext::init(uint32_t flag)
-{
-    return CBaseWorker::init(flag | FDB_WORKER_ENABLE_FD_LOOP);
 }
 
 CFdbBaseContext::~CFdbBaseContext()

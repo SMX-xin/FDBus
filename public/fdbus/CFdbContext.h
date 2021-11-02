@@ -22,6 +22,7 @@
 #include "CFdbBaseContext.h"
 #include "CMethodJob.h"
 #include "CEntityContainer.h"
+#include <mutex>
 
 namespace ipc {
 namespace fdbus {
@@ -54,8 +55,14 @@ public:
     bool destroy();
 
     CIntraNameProxy *getNameProxy();
-    void enableNameProxy(bool enable);
-    void enableLogger(bool enable);
+    static void enableNameProxy(bool enable)
+    {
+        mEnableNameProxy = enable;
+    }
+    static void enableLogger(bool enable)
+    {
+        mEnableLogger = enable;
+    }
     CLogProducer *getLogger();
     void registerNsWatchdogListener(tNsWatchdogListenerFn watchdog_listener);
     static const char *getFdbLibVersion();
@@ -66,18 +73,15 @@ public:
     {
         return mContextContainer;
     }
-    void enableLogCache(bool active)
+    static void enableLogCache(bool active)
     {
         mEnableLogCache = active;
     }
-    void setLogCacheSize(int32_t size)
+    static void setLogCacheSize(int32_t size)
     {
         mLogCacheSize = size;
     }
     CFdbBaseContext *getContext(FdbContextId_t ctx_id);
-
-protected:
-    bool asyncReady();
     
 private:
     void doRegisterContext(CFdbBaseContext *context);
@@ -86,12 +90,15 @@ private:
 
     CIntraNameProxy *mNameProxy;
     CLogProducer *mLogger;
-
-    bool mEnableNameProxy;
-    bool mEnableLogger;
     tContextContainer mContextContainer;
-    bool mEnableLogCache;
-    int32_t mLogCacheSize;
+
+    static bool mEnableNameProxy;
+    static bool mEnableLogger;
+    static bool mEnableLogCache;
+    static int32_t mLogCacheSize;
+
+    static CFdbContext *mInstance;
+    static std::mutex mInstanceMutex;
 
     CFdbContext();
     friend class CRegisterContextJob;

@@ -30,7 +30,6 @@ class CBaseJob
 {
 #define JOB_FORCE_RUN           (1 << 0)
 #define JOB_IS_URGENT           (1 << 1)
-#define JOB_RUN_SUCCESS         (1 << 3)
 public:
     typedef std::shared_ptr<CBaseJob> Ptr;
     CBaseJob(uint32_t flag = 0);
@@ -61,11 +60,6 @@ public:
     bool sync() const
     {
         return !!mSyncReq;
-    }
-
-    bool success() const
-    {
-        return !!(mFlag & JOB_RUN_SUCCESS);
     }
 
 protected:
@@ -101,18 +95,6 @@ private:
         else
         {
             mFlag &= ~JOB_IS_URGENT;
-        }
-    }
-
-    void success(bool active)
-    {
-        if (active)
-        {
-            mFlag |= JOB_RUN_SUCCESS;
-        }
-        else
-        {
-            mFlag &= ~JOB_RUN_SUCCESS;
         }
     }
 

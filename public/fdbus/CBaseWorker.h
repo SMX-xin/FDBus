@@ -35,7 +35,10 @@ class CBaseEventLoop;
 class CBaseWorker : public CBaseThread
 {
 public:
-    CBaseWorker(const char* thread_name = "", uint32_t normal_queue_size = 0, uint32_t urgent_queue_size = 0);
+    CBaseWorker(const char* thread_name = "",
+                uint32_t flag = FDB_WORKER_DEFAULT,
+                uint32_t normal_queue_size = 0,
+                uint32_t urgent_queue_size = 0);
     virtual ~CBaseWorker();
 
     /*
@@ -46,16 +49,6 @@ public:
      * @return true - success; false - fail
      */
     bool start(uint32_t flag = FDB_WORKER_DEFAULT);
-
-    /*
-     * Initialize worker thread. It is used along with
-     *      start(FDB_WORKER_EXE_IN_PLACE) to run event loop without
-     *      creating new thread. In this case the event loop is running
-     *      at the thread start() is called.
-     * @iparam flag: can be none or FDB_WORKER_EXE_IN_PLACE
-     * @return true - success; false - fail
-     */
-    virtual bool init(uint32_t flag = FDB_WORKER_DEFAULT);
 
     /*
      * exit main loop of the work thread
@@ -191,14 +184,6 @@ public:
 
 protected:
     /*
-     * called after job queue is initialized but thread is not started. You can
-     * send jobs asynchronously.
-     */
-    virtual bool asyncReady()
-    {
-        return true;
-    }
-    /*
      * called before entering main loop of worker thread. You can do preparation
      * that only do once, but should be done withing the context of the worker
      */
@@ -245,8 +230,10 @@ private:
 
         friend class CBaseWorker;
     };
-    
+
+    bool runBeforeStarted(CBaseJob::Ptr &job);
     bool send(CBaseJob::Ptr &job, bool urgent, bool swap = false);
+    bool send(CBaseJob::Ptr &job, int32_t milliseconds, bool urgent);
     void run();
     void processJobQueue();
     void processUrgentJobs(tJobContainer &jobs);
@@ -256,6 +243,7 @@ private:
     void updateDiscardStatus(bool discard, bool urgent);
     void runOneJob(tJobContainer::iterator &it, bool run_job);
     bool jobQueued() const;
+    bool init(uint32_t flag);
 
     /*
      * exit code: 0 - don't exit

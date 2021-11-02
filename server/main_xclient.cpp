@@ -494,7 +494,7 @@ int main(int argc, char **argv)
         exit(0);
     }
 
-    FDB_CONTEXT->enableLogger(false);
+    CFdbContext::enableLogger(false);
     /* start fdbus context thread */
     //FDB_CONTEXT->start(0, 1000);
     FDB_CONTEXT->start();

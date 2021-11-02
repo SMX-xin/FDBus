@@ -18,7 +18,6 @@
 #include "CIntraNameProxy.h"
 #include <fdbus/CLogProducer.h>
 #include <utils/Log.h>
-#include <stdio.h>
 #ifdef CONFIG_SSL
 #include <openssl/ssl.h>
 #endif
@@ -26,52 +25,27 @@
 namespace ipc {
 namespace fdbus {
 #define FDB_DEFAULT_LOG_CACHE_SIZE  8 * 1024 * 1024
+bool CFdbContext::mEnableNameProxy = true;
+bool CFdbContext::mEnableLogger = true;
+bool CFdbContext::mEnableLogCache = true;
+int32_t CFdbContext::mLogCacheSize = 0;
+CFdbContext *CFdbContext::mInstance = 0;
+std::mutex CFdbContext::mInstanceMutex;
 
 CFdbContext::CFdbContext()
     : CFdbBaseContext("FDBusDefaultContext")
     , mNameProxy(0)
     , mLogger(0)
-    , mEnableNameProxy(true)
-    , mEnableLogger(true)
-    , mEnableLogCache(true)
-    , mLogCacheSize(0)
-{
-#ifdef __WIN32__
-    WORD wVersionRequested;
-    WSADATA wsaData;
-    int err;
-
-    /* Use the MAKEWORD(lowbyte, highbyte) macro declared in Windef.h */
-    wVersionRequested = MAKEWORD(2, 2);
-
-    err = WSAStartup(wVersionRequested, &wsaData);
-    if (err != 0)
-    {
-        /* Tell the user that we could not find a usable */
-        /* Winsock DLL.                                  */
-        printf("WSAStartup failed with error: %d\n", err);
-    }
-#endif
-}
-
-CFdbContext *CFdbContext::getInstance()
-{
-    static CFdbContext context;
-    return &context;
-}
-
-const char *CFdbContext::getFdbLibVersion()
-{
-    return FDB_DEF_TO_STR(FDB_VERSION_MAJOR) "." FDB_DEF_TO_STR(FDB_VERSION_MINOR) "." FDB_DEF_TO_STR(FDB_VERSION_BUILD);
-}
-
-bool CFdbContext::asyncReady()
 {
 #ifdef CONFIG_SSL
     SSL_library_init();
     OpenSSL_add_all_algorithms();
     SSL_load_error_strings();
 #endif
+    mInstance = this;
+    mInstanceMutex.unlock();
+    // now mInstance is valid and CFdbContext::getInstance() works.
+
     if (mEnableNameProxy)
     {
         auto name_proxy = new CIntraNameProxy();
@@ -91,7 +65,24 @@ bool CFdbContext::asyncReady()
         logger->doConnect(svc_url.c_str());
         mLogger = logger;
     }
-    return true;
+}
+
+CFdbContext *CFdbContext::getInstance()
+{
+    if (!mInstance)
+    {
+        mInstanceMutex.lock();
+        // In constructor:
+        // mInstance will be assigned;
+        // mInstanceMutex will be unlocked.
+        new CFdbContext();
+    }
+    return mInstance;
+}
+
+const char *CFdbContext::getFdbLibVersion()
+{
+    return FDB_DEF_TO_STR(FDB_VERSION_MAJOR) "." FDB_DEF_TO_STR(FDB_VERSION_MINOR) "." FDB_DEF_TO_STR(FDB_VERSION_BUILD);
 }
 
 bool CFdbContext::destroy()
@@ -121,16 +112,6 @@ bool CFdbContext::destroy()
 CIntraNameProxy *CFdbContext::getNameProxy()
 {
     return (mNameProxy && mNameProxy->connected()) ? mNameProxy : 0;
-}
-
-void CFdbContext::enableNameProxy(bool enable)
-{
-    mEnableNameProxy = enable;
-}
-
-void CFdbContext::enableLogger(bool enable)
-{
-    mEnableLogger = enable;
 }
 
 CLogProducer *CFdbContext::getLogger()

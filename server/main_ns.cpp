@@ -86,9 +86,8 @@ int main(int argc, char **argv)
         wd_retries = atoi(wd_params_array[1]);
     }
 
-    FDB_CONTEXT->enableNameProxy(false);
-    FDB_CONTEXT->enableLogger(false);
-    FDB_CONTEXT->init();
+    CFdbContext::enableNameProxy(false);
+    CFdbContext::enableLogger(false);
     CNameServer *ns = new CNameServer(host_name,
                                       self_exportable_level,
                                       domain_exportable_level,

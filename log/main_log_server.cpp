@@ -382,8 +382,7 @@ int main(int argc, char **argv)
         return 0;
     }
 
-    FDB_CONTEXT->enableLogger(false);
-    FDB_CONTEXT->init();
+    CFdbContext::enableLogger(false);
     
     CLogServer log_server;
     log_server.bind();

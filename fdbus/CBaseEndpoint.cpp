@@ -62,7 +62,6 @@ CBaseEndpoint::CBaseEndpoint(const char *name, CBaseWorker *worker, CFdbBaseCont
 {
     autoRemove(false);
     mContext = context ? context : FDB_CONTEXT;
-    mContext->init(); // will not multi-initialization
     enableBlockingMode(false);
     mFlag |= FDB_EP_ALLOW_TCP_NORMAL | FDB_EP_ALLOW_TCP_SECURE | FDB_EP_ENABLE_UDP;
     mObjId = FDB_OBJECT_MAIN;

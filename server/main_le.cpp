@@ -138,8 +138,7 @@ int main(int argc, char **argv)
         fdb_obj_id = atoi(argv[2]);
     }
     
-    FDB_CONTEXT->enableLogger(false);
-    FDB_CONTEXT->init();
+    CFdbContext::enableLogger(false);
  
     std::string server_addr;
     server_addr = FDB_URL_SVC; 
