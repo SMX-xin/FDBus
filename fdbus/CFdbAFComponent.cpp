@@ -119,7 +119,7 @@ void CFdbAFComponent::callQueryService(CBaseWorker *worker, CMethodJob<CFdbAFCom
         }
         registerClient(the_job->mBusName, client);
     }
-    auto handle = client->registerConnNotification(the_job->mConnCallback, mWorker);
+    auto handle = client->doRegisterConnNotification(the_job->mConnCallback, mWorker);
     mConnHandleTbl.push_back(handle);
     client->doRegisterEventHandle(the_job->mEvtTbl, &mEventRegistryTbl);
     the_job->mClient = client;
@@ -220,7 +220,7 @@ void CFdbAFComponent::callOfferService(CBaseWorker *worker, CMethodJob<CFdbAFCom
         server->enableEventCache(true);
         registerService(the_job->mBusName, server);
     }
-    auto handle = server->registerConnNotification(the_job->mConnCallback, mWorker);
+    auto handle = server->doRegisterConnNotification(the_job->mConnCallback, mWorker);
     mConnHandleTbl.push_back(handle);
     server->doRegisterMsgHandle(the_job->mMsgTbl);
     the_job->mServer = server;

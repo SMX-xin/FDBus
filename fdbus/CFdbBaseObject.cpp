@@ -1644,8 +1644,8 @@ void CFdbBaseObject::migrateToWorker(const CFdbOnlineInfo &info, bool online,
     }
 }
 
-CFdbBaseObject::tRegEntryId CFdbBaseObject::registerConnNotification(tConnCallbackFn callback,
-                                                                     CBaseWorker *worker)
+CFdbBaseObject::tRegEntryId CFdbBaseObject::doRegisterConnNotification(tConnCallbackFn callback,
+                                                                       CBaseWorker *worker)
 {
     if (!callback)
     {
@@ -1718,6 +1718,41 @@ CFdbBaseObject::tRegEntryId CFdbBaseObject::registerConnNotification(tConnCallba
             }
         }
     }
+    return id;
+}
+
+class CRegisterConnNotificationJob : public CMethodJob<CFdbBaseObject>
+{
+public:
+    CRegisterConnNotificationJob(CFdbBaseObject *obj,
+                     CFdbBaseObject::tConnCallbackFn &callback,
+                     CBaseWorker *worker,
+                     CFdbBaseObject::tRegEntryId id)
+        : CMethodJob<CFdbBaseObject>(obj, &CFdbBaseObject::callRegisterConnNotification, JOB_FORCE_RUN)
+        , mCallback(callback)
+        , mWorker(worker)
+        , mId(id)
+    {
+    }
+    CFdbBaseObject::tConnCallbackFn &mCallback;
+    CBaseWorker *mWorker;
+    CFdbBaseObject::tRegEntryId &mId;
+};
+
+void CFdbBaseObject::callRegisterConnNotification(CBaseWorker *worker,
+                                                  CMethodJob<CFdbBaseObject> *job,
+                                                  CBaseJob::Ptr &ref)
+{
+    auto the_job = fdb_dynamic_cast_if_available<CRegisterConnNotificationJob *>(job);
+
+    the_job->mId = doRegisterConnNotification(the_job->mCallback, the_job->mWorker);
+}
+
+CFdbBaseObject::tRegEntryId CFdbBaseObject::registerConnNotification(tConnCallbackFn callback, CBaseWorker *worker)
+{
+    tRegEntryId id = FDB_INVALID_ID;
+    auto job = new CRegisterConnNotificationJob(this, callback, worker, id);
+    mEndpoint->context()->sendSyncEndeavor(job);
     return id;
 }
 

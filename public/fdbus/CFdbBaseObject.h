@@ -968,10 +968,12 @@ public:
         return mFixedSid;
     }
 
-     bool registerEventHandle(const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
-                                CFdbEventDispatcher::tRegistryHandleTbl *reg_handle = 0);
+    tRegEntryId registerConnNotification(tConnCallbackFn callback, CBaseWorker *worker);
 
-     bool registerMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
+    bool registerEventHandle(const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
+                             CFdbEventDispatcher::tRegistryHandleTbl *reg_handle = 0);
+
+    bool registerMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
 protected:
     std::string mName;
     CBaseEndpoint *mEndpoint; // Which endpoint the object belongs to
@@ -1203,7 +1205,7 @@ private:
     void createWatchdog(int32_t interval = 0, int32_t max_retries = 0);
     void callWatchdogAction(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
 
-    tRegEntryId registerConnNotification(tConnCallbackFn callback, CBaseWorker *worker);
+    tRegEntryId doRegisterConnNotification(tConnCallbackFn callback, CBaseWorker *worker);
     bool doRegisterEventHandle(const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
                                CFdbEventDispatcher::tRegistryHandleTbl *reg_handle);
     bool subscribeEvents(const CFdbEventDispatcher::tEvtHandleTbl &events,
@@ -1211,6 +1213,7 @@ private:
 
     bool doRegisterMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
 
+    void callRegisterConnNotification(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
     void callRegisterMsgHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
     void callRegisterEventHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
 
@@ -1238,6 +1241,7 @@ private:
     friend class CFdbAFComponent;
     friend class CRegisterEventHandleJob;
     friend class CRegisterMsgHandleJob;
+    friend class CRegisterConnNotificationJob;
 };
 
 }
