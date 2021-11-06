@@ -33,7 +33,7 @@ public:
     {
         return mSvcAddrTbl;
     }
-    void postSvcTable(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
+    void postSvcTable(FdbMsgExportableSvcAddress &svc_address_tbl);
 protected:
     void onBroadcast(CBaseJob::Ptr &msg_ref);
     void onReply(CBaseJob::Ptr &msg_ref);

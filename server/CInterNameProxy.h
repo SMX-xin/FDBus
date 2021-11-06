@@ -30,19 +30,19 @@ class CQueryServiceMsg : public CFdbMessage
 {
 public:
     CQueryServiceMsg(tPendingServiceReqTbl *pending_tbl,
-                     NFdbBase::FdbMsgServiceTable *svc_tbl,
+                     FdbMsgServiceTable *svc_tbl,
                      CBaseJob::Ptr &req,
                      const std::string &host_ip,
                      CIntraHostProxy *host_proxy);
     ~CQueryServiceMsg();
     
     tPendingServiceReqTbl *mPendingReqTbl;
-    NFdbBase::FdbMsgServiceTable *mSvcTbl;
+    FdbMsgServiceTable *mSvcTbl;
     CBaseJob::Ptr mReq;
     std::string mHostIp;
     CIntraHostProxy *mHostProxy;
 protected:
-    void onAsyncError(Ptr &ref, NFdbBase::FdbMsgStatusCode code, const char *reason);
+    void onAsyncError(Ptr &ref, FdbMsgStatusCode code, const char *reason);
 };
 
 class CInterNameProxy : public CBaseNameProxy
@@ -78,10 +78,10 @@ protected:
     void onBroadcast(CBaseJob::Ptr &msg_ref);
     void onReply(CBaseJob::Ptr &msg_ref);
     CIntraHostProxy *mHostProxy;
-    void subscribeListener(NFdbBase::FdbNsMsgCode code
+    void subscribeListener(FdbNsMsgCode code
                          , const char *svc_name
                          , CBaseJob::Ptr &msg_ref);
-    void validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdbSession *session);
+    void validateUrl(FdbMsgAddressList &msg_addr_list, CFdbSession *session);
 private:
     std::string mIpAddress;
     std::string mNsUrl;

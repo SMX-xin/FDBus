@@ -63,11 +63,11 @@ protected:
             case FDB_SIDEBAND_QUERY_PEER_SESSION_INFO:
             case FDB_SIDEBAND_QUERY_SESSION_INFO:
             {
-                NFdbBase::FdbMsgClientTable client_tbl;
+                FdbMsgClientTable client_tbl;
                 CFdbParcelableParser parser(client_tbl);
                 if (!msg->deserialize(parser))
                 {
-                    fprintf(stderr, "CConnectionFetcher: unable to decode NFdbBase::FdbMsgHostAddressList.\n");
+                    fprintf(stderr, "CConnectionFetcher: unable to decode FdbMsgHostAddressList.\n");
                     quit();
                 }
                 auto iter = mClientList.find(client_tbl.server_name());
@@ -94,7 +94,7 @@ protected:
     {
         if (fdbValidFdbId(fdb_query_sid))
         {
-            NFdbBase::FdbMsgQueryPeerInfo query;
+            FdbMsgQueryPeerInfo query;
             query.set_sid(fdb_query_sid);
             CFdbParcelableBuilder builder(query);
             invokeSideband(FDB_SIDEBAND_QUERY_PEER_SESSION_INFO, builder, 0, info.mQOS);
@@ -111,7 +111,7 @@ private:
         exit(0);
     }
 
-    void printClients(NFdbBase::FdbMsgClientTable &client_tbl)
+    void printClients(FdbMsgClientTable &client_tbl)
     {
         std::cout << "Server: " << client_tbl.server_name()
                   << "; Endpoint: " << client_tbl.endpoint_name()
@@ -145,11 +145,11 @@ private:
                 continue;
             }
             const char *dog_status;
-            if (client_info.dog_status() == NFdbBase::FDB_DOG_ST_DIE)
+            if (client_info.dog_status() == FDB_DOG_ST_DIE)
             {
                 dog_status = "DEAD";
             }
-            else if (client_info.dog_status() == NFdbBase::FDB_DOG_ST_OK)
+            else if (client_info.dog_status() == FDB_DOG_ST_OK)
             {
                 dog_status = "OK";
             }

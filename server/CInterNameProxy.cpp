@@ -47,11 +47,11 @@ private:
 };
 
 CQueryServiceMsg::CQueryServiceMsg(tPendingServiceReqTbl *pending_tbl,
-                                    NFdbBase::FdbMsgServiceTable *svc_tbl,
+                                    FdbMsgServiceTable *svc_tbl,
                                     CBaseJob::Ptr &req,
                                     const std::string &host_ip,
                                     CIntraHostProxy *host_proxy)
-    : CFdbMessage(NFdbBase::REQ_QUERY_SERVICE_INTER_MACHINE)
+    : CFdbMessage(REQ_QUERY_SERVICE_INTER_MACHINE)
     , mPendingReqTbl(pending_tbl)
     , mSvcTbl(svc_tbl)
     , mReq(req)
@@ -64,7 +64,7 @@ CQueryServiceMsg::~CQueryServiceMsg()
 {
 }
 
-void CQueryServiceMsg::onAsyncError(Ptr &ref, NFdbBase::FdbMsgStatusCode code, const char *reason)
+void CQueryServiceMsg::onAsyncError(Ptr &ref, FdbMsgStatusCode code, const char *reason)
 {
     mHostProxy->nameServer()->finalizeServiceQuery(0, this);
 }
@@ -113,7 +113,7 @@ void CInterNameProxy::addServiceListener(const char *svc_name)
 {
     if (connected())
     {
-        CBaseNameProxy::subscribeListener(NFdbBase::NTF_SERVICE_ONLINE_INTER_MACHINE, svc_name);
+        CBaseNameProxy::subscribeListener(NTF_SERVICE_ONLINE_INTER_MACHINE, svc_name);
     }
 }
 
@@ -121,7 +121,7 @@ void CInterNameProxy::addServiceListener(const char *svc_name, CBaseJob::Ptr &ms
 {
     if (connected())
     {
-        subscribeListener(NFdbBase::NTF_SERVICE_ONLINE_INTER_MACHINE, svc_name, msg_ref);
+        subscribeListener(NTF_SERVICE_ONLINE_INTER_MACHINE, svc_name, msg_ref);
     }
 }
 
@@ -129,7 +129,7 @@ void CInterNameProxy::removeServiceListener(const char *svc_name)
 {
     if (connected())
     {
-        unsubscribeListener(NFdbBase::NTF_SERVICE_ONLINE_INTER_MACHINE, svc_name);
+        unsubscribeListener(NTF_SERVICE_ONLINE_INTER_MACHINE, svc_name);
     }
 } 
 
@@ -137,7 +137,7 @@ void CInterNameProxy::addServiceMonitorListener(const char *svc_name)
 {
     if (connected())
     {
-        CBaseNameProxy::subscribeListener(NFdbBase::NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE, svc_name);
+        CBaseNameProxy::subscribeListener(NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE, svc_name);
     }
 }
 
@@ -145,7 +145,7 @@ void CInterNameProxy::addServiceMonitorListener(const char *svc_name, CBaseJob::
 {
     if (connected())
     {
-        subscribeListener(NFdbBase::NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE, svc_name, msg_ref);
+        subscribeListener(NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE, svc_name, msg_ref);
     }
 }
 
@@ -153,11 +153,11 @@ void CInterNameProxy::removeServiceMonitorListener(const char *svc_name)
 {
     if (connected())
     {
-        unsubscribeListener(NFdbBase::NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE, svc_name);
+        unsubscribeListener(NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE, svc_name);
     }
 }
 
-void CInterNameProxy::validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdbSession *session)
+void CInterNameProxy::validateUrl(FdbMsgAddressList &msg_addr_list, CFdbSession *session)
 {
     CSvcAddrUtils::validateUrl(msg_addr_list, session);
 }
@@ -168,19 +168,19 @@ void CInterNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
     auto name_server = mHostProxy->nameServer();
     switch (msg->code())
     {
-        case NFdbBase::NTF_SERVICE_ONLINE_INTER_MACHINE:
-        case NFdbBase::NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE:
+        case NTF_SERVICE_ONLINE_INTER_MACHINE:
+        case NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE:
         {
-            NFdbBase::FdbMsgAddressList msg_addr_list;
+            FdbMsgAddressList msg_addr_list;
             CFdbParcelableParser parser(msg_addr_list);
             if (!msg->deserialize(parser))
             {
                 return;
             }
 
-            FdbMsgCode_t code = (msg->code() == NFdbBase::NTF_SERVICE_ONLINE_INTER_MACHINE) ?
-                                NFdbBase::NTF_SERVICE_ONLINE :
-                                NFdbBase::NTF_SERVICE_ONLINE_MONITOR;
+            FdbMsgCode_t code = (msg->code() == NTF_SERVICE_ONLINE_INTER_MACHINE) ?
+                                NTF_SERVICE_ONLINE :
+                                NTF_SERVICE_ONLINE_MONITOR;
             tSubscribedSessionSets sessions;
             auto svc_name = msg_addr_list.service_name().c_str();
             name_server->getSubscribeTable(code, svc_name, sessions);
@@ -207,7 +207,7 @@ void CInterNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
                 }
             }
             
-            if (code == NFdbBase::NTF_SERVICE_ONLINE)
+            if (code == NTF_SERVICE_ONLINE)
             {
                 CFdbToken::tTokenList tokens;
                 msg_addr_list.dumpTokens(tokens);
@@ -262,7 +262,7 @@ void CInterNameProxy::onReply(CBaseJob::Ptr &msg_ref)
         msg->decodeStatus(id, reason);
         LOG_I("CInterNameProxy: status is received: msg code: %d, id: %d, reason: %s\n", msg->code(), id, reason.c_str());
 
-        if (msg->code() == NFdbBase::REQ_QUERY_SERVICE_INTER_MACHINE)
+        if (msg->code() == REQ_QUERY_SERVICE_INTER_MACHINE)
         {
             mHostProxy->nameServer()->finalizeServiceQuery(0, msg);
         }
@@ -271,9 +271,9 @@ void CInterNameProxy::onReply(CBaseJob::Ptr &msg_ref)
 
     switch (msg->code())
     {
-        case NFdbBase::REQ_QUERY_SERVICE_INTER_MACHINE:
+        case REQ_QUERY_SERVICE_INTER_MACHINE:
         {
-            NFdbBase::FdbMsgServiceTable svc_tbl;
+            FdbMsgServiceTable svc_tbl;
             CFdbParcelableParser parser(svc_tbl);
             if (msg->deserialize(parser))
             {
@@ -290,7 +290,7 @@ void CInterNameProxy::onReply(CBaseJob::Ptr &msg_ref)
     }
 }
 
-void CInterNameProxy::subscribeListener(NFdbBase::FdbNsMsgCode code
+void CInterNameProxy::subscribeListener(FdbNsMsgCode code
                                       , const char *svc_name
                                       , CBaseJob::Ptr &msg_ref)
 {

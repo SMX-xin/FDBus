@@ -128,7 +128,7 @@ static void fdb_dump_white_list_cmd(const CFdbParcelableArray<std::string> &in_f
     }
 }
 
-void fdb_fill_logger_config(NFdbBase::FdbMsgLogConfig &config, bool global_enabled)
+void fdb_fill_logger_config(FdbMsgLogConfig &config, bool global_enabled)
 {
     config.set_global_enable(global_enabled);
     config.set_enable_request(!gFdbLogConfig.fdb_disable_request);
@@ -144,7 +144,7 @@ void fdb_fill_logger_config(NFdbBase::FdbMsgLogConfig &config, bool global_enabl
     config.set_static_content(gFdbLogConfig.fdb_static_content);
 }
 
-void fdb_fill_trace_config(NFdbBase::FdbTraceConfig &config, bool global_enabled)
+void fdb_fill_trace_config(FdbTraceConfig &config, bool global_enabled)
 {
     config.set_global_enable(global_enabled);
     config.set_log_level((EFdbLogLevel)gFdbLogConfig.fdb_debug_trace_level);
@@ -157,7 +157,7 @@ void fdb_fill_trace_config(NFdbBase::FdbTraceConfig &config, bool global_enabled
     config.set_max_log_file_size(gFdbLogConfig.fdb_max_log_file_size);
 }
 
-void fdb_dump_logger_config(NFdbBase::FdbMsgLogConfig &config)
+void fdb_dump_logger_config(FdbMsgLogConfig &config)
 {
     gFdbLogConfig.fdb_disable_global_logger = !config.global_enable();
     gFdbLogConfig.fdb_disable_request = !config.enable_request();
@@ -173,7 +173,7 @@ void fdb_dump_logger_config(NFdbBase::FdbMsgLogConfig &config)
     gFdbLogConfig.fdb_static_content = config.static_content();
 }
 
-void fdb_dump_trace_config(NFdbBase::FdbTraceConfig &config)
+void fdb_dump_trace_config(FdbTraceConfig &config)
 {
     gFdbLogConfig.fdb_disable_global_trace = !config.global_enable();
     gFdbLogConfig.fdb_debug_trace_level = config.log_level();
@@ -186,7 +186,7 @@ void fdb_dump_trace_config(NFdbBase::FdbTraceConfig &config)
     gFdbLogConfig.fdb_max_log_file_size = config.max_log_file_size();
 }
 
-bool fdb_update_logger_config(NFdbBase::FdbMsgLogConfig &config, bool global_enabled)
+bool fdb_update_logger_config(FdbMsgLogConfig &config, bool global_enabled)
 {
     bool updated = false;
     if (gFdbLogConfig.fdb_disable_global_logger_configured)
@@ -256,7 +256,7 @@ bool fdb_update_logger_config(NFdbBase::FdbMsgLogConfig &config, bool global_ena
     return updated;
 }
 
-bool fdb_update_trace_config(NFdbBase::FdbTraceConfig &config, bool global_enabled)
+bool fdb_update_trace_config(FdbTraceConfig &config, bool global_enabled)
 {
     bool updated = false;
     if (gFdbLogConfig.fdb_disable_global_trace_configured)

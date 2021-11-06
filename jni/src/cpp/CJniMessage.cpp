@@ -145,7 +145,7 @@ JNIEXPORT void JNICALL Java_ipc_fdbus_FdbusMessage_fdb_1destroy
     // why 2? because msg_ref holds another ref count
     if (msg->needReply() && (msg_ref->use_count() <= 2))
     {
-        msg->doAutoReply(*msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
+        msg->doAutoReply(*msg_ref, FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
     }
 
     msg_ref->reset();

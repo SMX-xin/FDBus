@@ -75,10 +75,10 @@ void CIntraHostProxy::onOffline(const CFdbOnlineInfo &info)
 {
     mNameServer->onHostOnline(false, this);
     
-    NFdbBase::FdbMsgHostAddressList host_list;
+    FdbMsgHostAddressList host_list;
     mNameServer->getHostTbl(host_list, getSession(info.mSid));
     CFdbParcelableBuilder builder(host_list);
-    mNameServer->broadcast(NFdbBase::NTF_HOST_ONLINE_LOCAL, builder);
+    mNameServer->broadcast(NTF_HOST_ONLINE_LOCAL, builder);
 
     LOG_E("CIntraHostProxy: Name Proxy: Fail to connect address: %s. Reconnecting...\n",
             mHostUrl.c_str());
@@ -95,7 +95,7 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
         msg->decodeStatus(id, reason);
         LOG_I("CIntraHostProxy: onReply(): status is received: msg code: %d, id: %d, reason: %s\n",
               msg->code(), id, reason.c_str());
-        if (msg->code() == NFdbBase::REQ_HS_QUERY_EXPORTABLE_SERVICE)
+        if (msg->code() == REQ_HS_QUERY_EXPORTABLE_SERVICE)
         {
             mNameServer->finalizeExportableServiceQuery(0, msg);
         }
@@ -104,9 +104,9 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
 
     switch (msg->code())
     {
-        case NFdbBase::REQ_REGISTER_LOCAL_HOST:
+        case REQ_REGISTER_LOCAL_HOST:
         {
-            NFdbBase::FdbMsgHostRegisterAck ack;
+            FdbMsgHostRegisterAck ack;
             CFdbParcelableParser parser(ack);
             if (!msg->deserialize(parser))
             {
@@ -137,7 +137,7 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
             {
                 host_ip = mSelfIp.c_str();
             }
-            NFdbBase::FdbMsgHostAddress host_addr;
+            FdbMsgHostAddress host_addr;
             host_addr.set_ip_address(host_ip);
             host_addr.set_host_name(mNameServer->hostName());
             // The interface connecting to host server takes precedence
@@ -145,22 +145,22 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
             mNameServer->populateExportAddrList(host_addr.export_svc_address());
 
             CFdbParcelableBuilder builder(host_addr);
-            send(NFdbBase::REQ_LOCAL_HOST_READY, builder);
+            send(REQ_LOCAL_HOST_READY, builder);
 
             // The subscription of NTF_HOST_ONLINE shall be placed after REQ_LOCAL_HOST_READY
             // otherwise mHostTbl.find(session->sid()) in CHostServer::onHostOnlineReg()
             // fails
             {
                 CFdbMsgSubscribeList subscribe_list;
-                addNotifyItem(subscribe_list, NFdbBase::NTF_HOST_ONLINE);
-                addNotifyItem(subscribe_list, NFdbBase::NTF_EXPORT_SVC_ADDRESS_INTERNAL);
+                addNotifyItem(subscribe_list, NTF_HOST_ONLINE);
+                addNotifyItem(subscribe_list, NTF_EXPORT_SVC_ADDRESS_INTERNAL);
                 subscribe(subscribe_list, 0);
             }
         }
         break;
-        case NFdbBase::REQ_HS_QUERY_EXPORTABLE_SERVICE:
+        case REQ_HS_QUERY_EXPORTABLE_SERVICE:
         {
-            NFdbBase::FdbMsgAllExportableService svc_tbl;
+            FdbMsgAllExportableService svc_tbl;
             CFdbParcelableParser parser(svc_tbl);
             if (msg->deserialize(parser))
             {
@@ -185,7 +185,7 @@ void CIntraHostProxy::broadcastOneExtService(CFdbSvcAddress &exported_addr, bool
         // do not broadcast internally
         return;
     }
-    NFdbBase::FdbMsgAddressList addr_list;
+    FdbMsgAddressList addr_list;
     CSvcAddrUtils::populateFromHostInfo(exported_addr, addr_list,
                                         mNameServer->maxDomainExportableLevel(), remove);
     CFdbToken::tTokenList tokens;
@@ -197,7 +197,7 @@ void CIntraHostProxy::broadcastOneExtService(CFdbSvcAddress &exported_addr, bool
     // we should only keep one in the address list.
     if (msg)
     {
-        if (msg_code == NFdbBase::NTF_SERVICE_ONLINE)
+        if (msg_code == NTF_SERVICE_ONLINE)
         {
             mNameServer->broadcastSvcAddrLocal(tokens, addr_list, msg);
         }
@@ -209,7 +209,7 @@ void CIntraHostProxy::broadcastOneExtService(CFdbSvcAddress &exported_addr, bool
     }
     else
     {
-        if (msg_code == NFdbBase::NTF_SERVICE_ONLINE)
+        if (msg_code == NTF_SERVICE_ONLINE)
         {
             mNameServer->broadcastSvcAddrLocal(tokens, addr_list);
         }
@@ -263,14 +263,14 @@ void CIntraHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
 
     switch (msg->code())
     {
-        case NFdbBase::NTF_HOST_ONLINE:
+        case NTF_HOST_ONLINE:
         {
             onHostOnlineNotify(msg);
             break;
         }
-        case NFdbBase::NTF_EXPORT_SVC_ADDRESS_INTERNAL:
+        case NTF_EXPORT_SVC_ADDRESS_INTERNAL:
         {
-            NFdbBase::FdbMsgExportableSvcAddress svc_address_tbl;
+            FdbMsgExportableSvcAddress svc_address_tbl;
             CFdbParcelableParser parser(svc_address_tbl);
             if (!msg->deserialize(parser))
             {
@@ -285,10 +285,10 @@ void CIntraHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
             LOG_I("Removed service:\n");
             CSvcAddrUtils::printExternalSvcTbl(removed_svc_tbl, "    ");
 
-            broadcastExternalService(added_svc_tbl, false, NFdbBase::NTF_SERVICE_ONLINE);
-            broadcastExternalService(removed_svc_tbl, true, NFdbBase::NTF_SERVICE_ONLINE);
-            broadcastExternalService(added_svc_tbl, false, NFdbBase::NTF_SERVICE_ONLINE_MONITOR);
-            broadcastExternalService(removed_svc_tbl, true, NFdbBase::NTF_SERVICE_ONLINE_MONITOR);
+            broadcastExternalService(added_svc_tbl, false, NTF_SERVICE_ONLINE);
+            broadcastExternalService(removed_svc_tbl, true, NTF_SERVICE_ONLINE);
+            broadcastExternalService(added_svc_tbl, false, NTF_SERVICE_ONLINE_MONITOR);
+            broadcastExternalService(removed_svc_tbl, true, NTF_SERVICE_ONLINE_MONITOR);
 
             mSvcAddrTbl.clear();
             CSvcAddrUtils::populateToHostInfo(svc_address_tbl, mSvcAddrTbl);
@@ -300,7 +300,7 @@ void CIntraHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
     }
 }
 
-bool CIntraHostProxy::getNsAddress(NFdbBase::FdbMsgHostAddress &host_addr, CFdbSession *session,
+bool CIntraHostProxy::getNsAddress(FdbMsgHostAddress &host_addr, CFdbSession *session,
                               std::string &ns_ip, std::string &ns_url)
 {
     const char *most_best_secure_url = 0;
@@ -495,7 +495,7 @@ bool CIntraHostProxy::getNsAddress(NFdbBase::FdbMsgHostAddress &host_addr, CFdbS
 
 void CIntraHostProxy::onHostOnlineNotify(CFdbMessage *msg)
 {
-    NFdbBase::FdbMsgHostAddressList host_list;
+    FdbMsgHostAddressList host_list;
     auto session = msg->getSession();
     if (!session)
     {
@@ -511,11 +511,11 @@ void CIntraHostProxy::onHostOnlineNotify(CFdbMessage *msg)
     session->hostIp(host_ip);
 
     tFdbFilterSets registered_service_tbl;
-    mNameServer->getSubscribeTable(NFdbBase::NTF_SERVICE_ONLINE, registered_service_tbl);
+    mNameServer->getSubscribeTable(NTF_SERVICE_ONLINE, registered_service_tbl);
     tFdbFilterSets monitored_service_tbl;
-    mNameServer->getSubscribeTable(NFdbBase::NTF_SERVICE_ONLINE_MONITOR, monitored_service_tbl);
+    mNameServer->getSubscribeTable(NTF_SERVICE_ONLINE_MONITOR, monitored_service_tbl);
     CFdbParcelableBuilder builder(host_list);
-    mNameServer->broadcast(NFdbBase::NTF_HOST_ONLINE_LOCAL, builder);
+    mNameServer->broadcast(NTF_HOST_ONLINE_LOCAL, builder);
     auto &addr_list = host_list.address_list();
     std::vector<std::string> online_host_list;
     for (auto it = addr_list.vpool().begin(); it != addr_list.vpool().end(); ++it)
@@ -616,7 +616,7 @@ void CIntraHostProxy::hostOnline(FdbMsgCode_t code)
         host_ip = mSelfIp.c_str();
     }
 
-    NFdbBase::FdbMsgHostRegisterReq host_req;
+    FdbMsgHostRegisterReq host_req;
     host_req.set_ip_address(host_ip);
     host_req.set_host_name(mNameServer->hostName());
     // TODO: set cred!!!
@@ -626,12 +626,12 @@ void CIntraHostProxy::hostOnline(FdbMsgCode_t code)
 
 void CIntraHostProxy::hostOnline()
 {
-    hostOnline(NFdbBase::REQ_REGISTER_LOCAL_HOST);
+    hostOnline(REQ_REGISTER_LOCAL_HOST);
 }
 
 void CIntraHostProxy::hostOffline()
 {
-    hostOnline(NFdbBase::REQ_UNREGISTER_LOCAL_HOST);
+    hostOnline(REQ_UNREGISTER_LOCAL_HOST);
 }
 
 void CIntraHostProxy::forwardServiceListener(FdbMsgCode_t msg_code
@@ -645,7 +645,7 @@ void CIntraHostProxy::forwardServiceListener(FdbMsgCode_t msg_code
             continue;
         }
         auto ns_proxy = it->second;
-        if (msg_code == NFdbBase::NTF_SERVICE_ONLINE_MONITOR)
+        if (msg_code == NTF_SERVICE_ONLINE_MONITOR)
         {
             ns_proxy->addServiceMonitorListener(service_name, msg_ref);
         }
@@ -665,7 +665,7 @@ void CIntraHostProxy::recallServiceListener(FdbMsgCode_t msg_code, const char *s
             continue;
         }
         auto ns_proxy = it->second;
-        if (msg_code == NFdbBase::NTF_SERVICE_ONLINE_MONITOR)
+        if (msg_code == NTF_SERVICE_ONLINE_MONITOR)
         {
             ns_proxy->removeServiceMonitorListener(service_name);
         }
@@ -687,7 +687,7 @@ void CIntraHostProxy::deleteNameProxy(CInterNameProxy *proxy)
 }
 
 void CIntraHostProxy::prepareQueryService(tPendingServiceReqTbl *pending_tbl,
-                                          NFdbBase::FdbMsgServiceTable *svc_tbl)
+                                          FdbMsgServiceTable *svc_tbl)
 {
     for (auto np_it = mNameProxyTbl.begin(); np_it != mNameProxyTbl.end(); ++np_it)
     {
@@ -697,7 +697,7 @@ void CIntraHostProxy::prepareQueryService(tPendingServiceReqTbl *pending_tbl,
 
 bool CIntraHostProxy::sendQueryServiceReq(CBaseJob::Ptr &msg_ref,
                                           tPendingServiceReqTbl *pending_tbl,
-                                          NFdbBase::FdbMsgServiceTable *svc_tbl)
+                                          FdbMsgServiceTable *svc_tbl)
 {
     bool sent = false;
     for (auto np_it = mNameProxyTbl.begin(); np_it != mNameProxyTbl.end(); ++np_it)
@@ -711,7 +711,7 @@ bool CIntraHostProxy::sendQueryServiceReq(CBaseJob::Ptr &msg_ref,
     return sent;
 }
 
-void CIntraHostProxy::getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl)
+void CIntraHostProxy::getHostTbl(FdbMsgHostAddressList &host_tbl)
 {
     for (auto it = mNameProxyTbl.begin(); it != mNameProxyTbl.end(); ++it)
     {
@@ -726,16 +726,16 @@ void CIntraHostProxy::getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl)
     }
 }
 
-void CIntraHostProxy::postSvcTable(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl)
+void CIntraHostProxy::postSvcTable(FdbMsgExportableSvcAddress &svc_address_tbl)
 {
     CFdbParcelableBuilder builder(svc_address_tbl);
     if (connected())
     {
-        send(NFdbBase::REQ_POST_LOCAL_SVC_ADDRESS, builder);
+        send(REQ_POST_LOCAL_SVC_ADDRESS, builder);
     }
 }
 
-void CIntraHostProxy::dumpExportedSvcInfo(NFdbBase::FdbMsgExportableSvcAddress &svc_info_tbl)
+void CIntraHostProxy::dumpExportedSvcInfo(FdbMsgExportableSvcAddress &svc_info_tbl)
 {
     CSvcAddrUtils::populateFromHostInfo(mSvcAddrTbl, svc_info_tbl, FDB_EXPORTABLE_ANY);
 }

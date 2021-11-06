@@ -50,7 +50,7 @@ CFdbSession::~CFdbSession()
     while (!sn_generator.empty())
     {
         auto it = sn_generator.begin();
-        terminateMessage(it->second, NFdbBase::FDB_ST_PEER_VANISH,
+        terminateMessage(it->second, FDB_ST_PEER_VANISH,
                          "Message is destroyed due to broken connection.");
         mPendingMsgTable.deleteEntry(it);
     }
@@ -206,7 +206,7 @@ bool CFdbSession::sendMessage(CBaseJob::Ptr &ref)
     }
     else
     {
-        msg->setStatusMsg(NFdbBase::FDB_ST_UNABLE_TO_SEND, "Fail when sending message!");
+        msg->setStatusMsg(FDB_ST_UNABLE_TO_SEND, "Fail when sending message!");
         if (!msg->sync())
         {
             mContainer->owner()->doReply(ref);
@@ -270,7 +270,7 @@ void CFdbSession::onHup()
     endpoint->checkAutoRemove();
 }
 
-void CFdbSession::doRequest(NFdbBase::CFdbMessageHeader &head)
+void CFdbSession::doRequest(CFdbMessageHeader &head)
 {
     auto msg = new CFdbMessage(head, this);
     auto object = mContainer->owner()->getObject(msg, true);
@@ -289,7 +289,7 @@ void CFdbSession::doRequest(NFdbBase::CFdbMessageHeader &head)
                 }
                 else
                 {
-                    msg->sendStatus(this, NFdbBase::FDB_ST_AUTHENTICATION_FAIL,
+                    msg->sendStatus(this, FDB_ST_AUTHENTICATION_FAIL,
                                     "Authentication failed!");
                 }
             break;
@@ -302,7 +302,7 @@ void CFdbSession::doRequest(NFdbBase::CFdbMessageHeader &head)
                 {
                 }
                 // check if auto-reply is required
-                msg->autoReply(this, msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK,
+                msg->autoReply(this, msg_ref, FDB_ST_AUTO_REPLY_OK,
                                "Automatically reply to request.");
             break;
             case FDB_MT_GET_EVENT:
@@ -312,7 +312,7 @@ void CFdbSession::doRequest(NFdbBase::CFdbMessageHeader &head)
                 }
                 else
                 {
-                    msg->sendStatus(this, NFdbBase::FDB_ST_AUTHENTICATION_FAIL,
+                    msg->sendStatus(this, FDB_ST_AUTHENTICATION_FAIL,
                                     "Authentication failed!");
                 }
             break;
@@ -323,7 +323,7 @@ void CFdbSession::doRequest(NFdbBase::CFdbMessageHeader &head)
                 }
                 else
                 {
-                    msg->sendStatus(this, NFdbBase::FDB_ST_AUTHENTICATION_FAIL,
+                    msg->sendStatus(this, FDB_ST_AUTHENTICATION_FAIL,
                                     "Authentication failed!");
                 }
             break;
@@ -334,11 +334,11 @@ void CFdbSession::doRequest(NFdbBase::CFdbMessageHeader &head)
     else
     {
         msg->enableLog(true);
-        msg->sendStatus(this, NFdbBase::FDB_ST_OBJECT_NOT_FOUND, "Object is not found.");
+        msg->sendStatus(this, FDB_ST_OBJECT_NOT_FOUND, "Object is not found.");
     }
 }
 
-void CFdbSession::doResponse(NFdbBase::CFdbMessageHeader &head)
+void CFdbSession::doResponse(CFdbMessageHeader &head)
 {
     bool found;
     PendingMsgTable_t::EntryContainer_t::iterator it;
@@ -351,7 +351,7 @@ void CFdbSession::doResponse(NFdbBase::CFdbMessageHeader &head)
         {
             LOG_E("CFdbSession: object id of response %d does not match that in request: %d\n",
                     object_id, msg->objectId());
-            terminateMessage(msg_ref, NFdbBase::FDB_ST_OBJECT_NOT_FOUND, "Object ID does not match.");
+            terminateMessage(msg_ref, FDB_ST_OBJECT_NOT_FOUND, "Object ID does not match.");
             mPendingMsgTable.deleteEntry(it);
             delete[] mPayloadBuffer;
             mPayloadBuffer = 0;
@@ -400,7 +400,7 @@ void CFdbSession::doResponse(NFdbBase::CFdbMessageHeader &head)
     }
 }
 
-void CFdbSession::doBroadcast(NFdbBase::CFdbMessageHeader &head)
+void CFdbSession::doBroadcast(CFdbMessageHeader &head)
 {
     CFdbMessage *msg = 0;
     if (head.flag() & MSG_FLAG_INITIAL_RESPONSE)
@@ -428,7 +428,7 @@ void CFdbSession::doBroadcast(NFdbBase::CFdbMessageHeader &head)
     }
 }
 
-void CFdbSession::doSubscribeReq(NFdbBase::CFdbMessageHeader &head, bool subscribe)
+void CFdbSession::doSubscribeReq(CFdbMessageHeader &head, bool subscribe)
 {
     auto object_id = head.object_id();
     auto msg = new CFdbMessage(head, this);
@@ -491,12 +491,12 @@ void CFdbSession::doSubscribeReq(NFdbBase::CFdbMessageHeader &head, bool subscri
         {
             if (ret == -2)
             {
-                error_code = NFdbBase::FDB_ST_AUTHENTICATION_FAIL;
+                error_code = FDB_ST_AUTHENTICATION_FAIL;
                 error_msg = "Authentication failed for some events!";
             }
             else
             {
-                error_code = NFdbBase::FDB_ST_MSG_DECODE_FAIL;
+                error_code = FDB_ST_MSG_DECODE_FAIL;
                 error_msg = "Not valid CFdbMsgSubscribeList message!";
                 LOG_E("CFdbSession: Session %d: Unable to deserialize subscribe message!\n", mSid);
             }
@@ -513,7 +513,7 @@ void CFdbSession::doSubscribeReq(NFdbBase::CFdbMessageHeader &head, bool subscri
     }
     else
     {
-        error_code = NFdbBase::FDB_ST_OBJECT_NOT_FOUND;
+        error_code = FDB_ST_OBJECT_NOT_FOUND;
         error_msg = "Object is not found.";
         goto _reply_status;
         
@@ -525,7 +525,7 @@ _reply_status:
     msg->sendStatus(this, error_code, error_msg);
 }
 
-void CFdbSession::doUpdate(NFdbBase::CFdbMessageHeader &head)
+void CFdbSession::doUpdate(CFdbMessageHeader &head)
 {
     auto msg = new CFdbMessage(head, this);
     auto object = mContainer->owner()->getObject(msg, true);
@@ -539,7 +539,7 @@ void CFdbSession::doUpdate(NFdbBase::CFdbMessageHeader &head)
     }
     else
     {
-        msg->sendStatus(this, NFdbBase::FDB_ST_OBJECT_NOT_FOUND, "Object is not found.");
+        msg->sendStatus(this, FDB_ST_OBJECT_NOT_FOUND, "Object is not found.");
     }
 }
 
@@ -717,7 +717,7 @@ void CFdbSession::scanLifeTime()
         msg->incLifeTime();
         if (msg->lifeTime() > FDB_MAX_MSG_LIFETIME)
         {
-            terminateMessage(msg_ref, NFdbBase::FDB_ST_TIMEOUT,
+            terminateMessage(msg_ref, FDB_ST_TIMEOUT,
                              "Message is destroyed since no reply from remote.");
             mPendingMsgTable.deleteEntry(the_it);
             force_terminated++;

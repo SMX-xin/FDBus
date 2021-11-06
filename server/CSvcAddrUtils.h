@@ -25,12 +25,9 @@
 namespace ipc {
 namespace fdbus {
 class CFdbSession;
-
-namespace NFdbBase {
-    class FdbMsgExportableSvcAddress;
-    class FdbMsgAddressList;
-    class FdbMsgAddressItem;
-}
+class FdbMsgExportableSvcAddress;
+class FdbMsgAddressList;
+class FdbMsgAddressItem;
 
 template <class E>
 class CFdbParcelableArray;
@@ -63,34 +60,34 @@ class CSvcAddrUtils
 {
 public:
     static void populateFromHostInfo(const CFdbSvcAddress &exported_addr,
-                                     NFdbBase::FdbMsgAddressList &export_addr_list,
+                                     FdbMsgAddressList &export_addr_list,
                                      int32_t exportable_level, bool remove = false);
     static void populateFromHostInfo(const tSvcAddrDescTbl &svc_addr_tbl,
-                                     NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl,
+                                     FdbMsgExportableSvcAddress &svc_address_tbl,
                                      int32_t exportable_level);
-    static void populateToHostInfo(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl,
+    static void populateToHostInfo(FdbMsgExportableSvcAddress &svc_address_tbl,
                                    tSvcAddrDescTbl &svc_addr_tbl);
-    static void compareSvcTable(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl,
+    static void compareSvcTable(FdbMsgExportableSvcAddress &svc_address_tbl,
                                 tSvcAddrDescTbl &mSvcAddrTbl,
                                 tSvcAddrDescTbl &added_svc_tbl,
                                 tSvcAddrDescTbl &removed_svc_tbl);
     static void printExternalSvc(const CFdbSvcAddress &svc, const char *prefix);
     static void printExternalSvcTbl(const tSvcAddrDescTbl &svc_tbl, const char *prefix);
     static void removeDuplicateService(tSvcAddrDescTbl &original, const tSvcAddrDescTbl &duplicate);
-    static void validateUrl(NFdbBase::FdbMsgExportableSvcAddress &msg_addr_tbl, CFdbSession *session);
-    static void validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdbSession *session);
-    static void verifyUrl(CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> &addr_pool,
+    static void validateUrl(FdbMsgExportableSvcAddress &msg_addr_tbl, CFdbSession *session);
+    static void validateUrl(FdbMsgAddressList &msg_addr_list, CFdbSession *session);
+    static void verifyUrl(CFdbParcelableArray<FdbMsgAddressItem> &addr_pool,
                                     CFdbSession *session);
-    static void verifyUrl(NFdbBase::FdbMsgExportableSvcAddress &msg_addr_tbl, CFdbSession *session);
+    static void verifyUrl(FdbMsgExportableSvcAddress &msg_addr_tbl, CFdbSession *session);
 
 private:
-    static void populateToHostInfo(NFdbBase::FdbMsgAddressList &addr_list, CFdbSvcAddress &exported_addr);
+    static void populateToHostInfo(FdbMsgAddressList &addr_list, CFdbSvcAddress &exported_addr);
     static void setServiceInfo(const CFdbSvcAddress &exported_addr,
-                               NFdbBase::FdbMsgAddressList &export_addr_list);
+                               FdbMsgAddressList &export_addr_list);
     static bool getExportable(int32_t exportable, int32_t &level, bool &at_least);
     static bool checkExportable(int32_t current, int32_t desired, bool at_least);
     static void setAddressItem(const CFdbSocketAddrTbl &exported_item,
-                               NFdbBase::FdbMsgAddressItem *msg_item);
+                               FdbMsgAddressItem *msg_item);
     static CFdbInterfaceTable mInterfaceTable;
 };
 }

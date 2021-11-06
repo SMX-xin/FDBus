@@ -59,13 +59,13 @@ protected:
         
         switch (msg->code())
         {
-            case NFdbBase::REQ_QUERY_HOST_LOCAL:
+            case REQ_QUERY_HOST_LOCAL:
             {
-                NFdbBase::FdbMsgHostAddressList host_list;
+                FdbMsgHostAddressList host_list;
                 CFdbParcelableParser parser(host_list);
                 if (!msg->deserialize(parser))
                 {
-                    LOG_E("CNameServerProxy: unable to decode NFdbBase::FdbMsgHostAddressList.\n");
+                    LOG_E("CNameServerProxy: unable to decode FdbMsgHostAddressList.\n");
                 }
                 else
                 {
@@ -85,13 +85,13 @@ protected:
         auto msg = castToMessage<CFdbMessage *>(msg_ref);
         switch (msg->code())
         {
-            case NFdbBase::NTF_HOST_ONLINE_LOCAL:
+            case NTF_HOST_ONLINE_LOCAL:
             {
-                NFdbBase::FdbMsgHostAddressList host_list;
+                FdbMsgHostAddressList host_list;
                 CFdbParcelableParser parser(host_list);
                 if (!msg->deserialize(parser))
                 {
-                    LOG_E("CNameServerProxy: unable to decode NFdbBase::FdbMsgHostAddressList.\n");
+                    LOG_E("CNameServerProxy: unable to decode FdbMsgHostAddressList.\n");
                 }
                 else
                 {
@@ -109,12 +109,12 @@ protected:
         if (ls_follow)
         {
             CFdbMsgSubscribeList subscribe_list;
-            addNotifyItem(subscribe_list, NFdbBase::NTF_HOST_ONLINE_LOCAL);
+            addNotifyItem(subscribe_list, NTF_HOST_ONLINE_LOCAL);
             subscribe(subscribe_list, 0, info.mQOS);
         }
         else
         {
-            invoke(NFdbBase::REQ_QUERY_HOST_LOCAL, 0, info.mQOS);
+            invoke(REQ_QUERY_HOST_LOCAL, 0, info.mQOS);
         }
     }
     
@@ -124,7 +124,7 @@ private:
         exit(0);
     }
 
-    void printHosts(NFdbBase::FdbMsgHostAddressList &host_list, bool monitor)
+    void printHosts(FdbMsgHostAddressList &host_list, bool monitor)
     {
         auto &addr_list = host_list.address_list();
         for (auto it = addr_list.vpool().begin(); it != addr_list.vpool().end(); ++it)

@@ -24,36 +24,33 @@
 
 namespace ipc {
 namespace fdbus {
-namespace NFdbBase
+enum FdbMsgStatusCode
 {
-    enum FdbMsgStatusCode
-    {
-        FDB_ST_OK              = 0,
-        FDB_ST_AUTO_REPLY_OK   = -11,
-        FDB_ST_SUBSCRIBE_OK    = -12,
-        FDB_ST_SUBSCRIBE_FAIL  = -13,
-        FDB_ST_UNSUBSCRIBE_OK  = -14,
-        FDB_ST_UNSUBSCRIBE_FAIL= -15,
-        FDB_ST_TIMEOUT         = -16,
-        FDB_ST_INVALID_ID      = -17,
-        FDB_ST_PEER_VANISH     = -18,
-        FDB_ST_DEAD_LOCK       = -19,
-        FDB_ST_UNABLE_TO_SEND  = -20,
+    FDB_ST_OK              = 0,
+    FDB_ST_AUTO_REPLY_OK   = -11,
+    FDB_ST_SUBSCRIBE_OK    = -12,
+    FDB_ST_SUBSCRIBE_FAIL  = -13,
+    FDB_ST_UNSUBSCRIBE_OK  = -14,
+    FDB_ST_UNSUBSCRIBE_FAIL= -15,
+    FDB_ST_TIMEOUT         = -16,
+    FDB_ST_INVALID_ID      = -17,
+    FDB_ST_PEER_VANISH     = -18,
+    FDB_ST_DEAD_LOCK       = -19,
+    FDB_ST_UNABLE_TO_SEND  = -20,
 
-        FDB_ST_NON_EXIST       = -21,
-        FDB_ST_ALREADY_EXIST   = -22,
-        FDB_ST_MSG_DECODE_FAIL = -23,
-        FDB_ST_BAD_PARAMETER   = -24,
-        FDB_ST_NOT_AVAILABLE   = -25,
-        FDB_ST_INTERNAL_FAIL   = -26,
-        FDB_ST_OUT_OF_MEMORY   = -27,
-        FDB_ST_NOT_IMPLEMENTED = -28,
+    FDB_ST_NON_EXIST       = -21,
+    FDB_ST_ALREADY_EXIST   = -22,
+    FDB_ST_MSG_DECODE_FAIL = -23,
+    FDB_ST_BAD_PARAMETER   = -24,
+    FDB_ST_NOT_AVAILABLE   = -25,
+    FDB_ST_INTERNAL_FAIL   = -26,
+    FDB_ST_OUT_OF_MEMORY   = -27,
+    FDB_ST_NOT_IMPLEMENTED = -28,
 
-        FDB_ST_OBJECT_NOT_FOUND= -29,
-        FDB_ST_AUTHENTICATION_FAIL = -30,
-        FDB_ST_UNKNOWN = -128
-    };
-}
+    FDB_ST_OBJECT_NOT_FOUND= -29,
+    FDB_ST_AUTHENTICATION_FAIL = -30,
+    FDB_ST_UNKNOWN = -128
+};
 
 enum EFdbMessageType {
     FDB_MT_UNKNOWN = 0,
@@ -192,9 +189,7 @@ class CFdbBaseObject;
 class CBaseEndpoint;
 class CFdbBaseContext;
 class CBaseSession;
-namespace NFdbBase {
-    class CFdbMessageHeader;
-}
+class CFdbMessageHeader;
 class IFdbMsgBuilder;
 class IFdbMsgParser;
 
@@ -235,7 +230,7 @@ public:
     }
 
     CFdbMessage(FdbMsgCode_t code = FDB_INVALID_ID, EFdbQOS qos = FDB_QOS_DEFAULT);
-    CFdbMessage(NFdbBase::CFdbMessageHeader &head
+    CFdbMessage(CFdbMessageHeader &head
                 , CBaseSession *session);
     CFdbMessage(const CFdbMessage *msg);
     virtual ~CFdbMessage();
@@ -580,7 +575,7 @@ public:
 protected:
     virtual bool allocCopyRawBuffer(const void *src, int32_t payload_size);
     virtual void freeRawBuffer();
-    virtual void onAsyncError(Ptr &ref, NFdbBase::FdbMsgStatusCode code, const char *reason) {}
+    virtual void onAsyncError(Ptr &ref, FdbMsgStatusCode code, const char *reason) {}
 
 private:
     CFdbMessage(FdbMsgCode_t code
@@ -599,7 +594,7 @@ private:
                 , FdbObjectId_t dest_oid = FDB_INVALID_ID
                 , EFdbQOS qos = FDB_QOS_DEFAULT);
     
-    virtual CFdbMessage *clone(NFdbBase::CFdbMessageHeader &head
+    virtual CFdbMessage *clone(CFdbMessageHeader &head
                                , CFdbSession *session)
     {
         return 0;
@@ -732,7 +727,7 @@ private:
         return !!(mFlag & MSG_FLAG_SYNC_REPLY);
     }
 
-    void update(NFdbBase::CFdbMessageHeader &head, CFdbMsgPrefix &prefix);
+    void update(CFdbMessageHeader &head, CFdbMsgPrefix &prefix);
 
     void setDestination(CFdbBaseObject *obj, FdbSessionId_t dest_sid = FDB_INVALID_ID);
     void setToken(CFdbBaseObject *obj);
@@ -755,8 +750,8 @@ private:
     bool sendSideband();
     static bool replySideband(CBaseJob::Ptr &msg_ref, IFdbMsgBuilder &data);
     static bool replySideband(CBaseJob::Ptr &msg_ref, const void *buffer = 0, int32_t size = 0);
-    void encodeDebugInfo(NFdbBase::CFdbMessageHeader &msg_hdr);
-    void decodeDebugInfo(NFdbBase::CFdbMessageHeader &msg_hdr);
+    void encodeDebugInfo(CFdbMessageHeader &msg_hdr);
+    void decodeDebugInfo(CFdbMessageHeader &msg_hdr);
 
     static bool replyEventCache(CBaseJob::Ptr &msg_ref , const void *buffer = 0 , int32_t size = 0);
     void dispatchMsg(Ptr &ref);

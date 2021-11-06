@@ -84,7 +84,7 @@ void CFdbUDPSession::onHup()
     delete this;
 }
 
-void CFdbUDPSession::doBroadcast(NFdbBase::CFdbMessageHeader &head)
+void CFdbUDPSession::doBroadcast(CFdbMessageHeader &head)
 {
     auto msg = new CFdbMessage(head, this);
     auto object = mContainer->owner()->getObject(msg, false);
@@ -96,7 +96,7 @@ void CFdbUDPSession::doBroadcast(NFdbBase::CFdbMessageHeader &head)
     }
 }
 
-void CFdbUDPSession::doRequest(NFdbBase::CFdbMessageHeader &head)
+void CFdbUDPSession::doRequest(CFdbMessageHeader &head)
 {
     auto msg = new CFdbMessage(head, this);
     auto object = mContainer->owner()->getObject(msg, true);

@@ -451,7 +451,7 @@ void CFdbBaseObject::callSubscribe(CBaseJob::Ptr &msg_ref)
     {
         LOG_E("CFdbBaseObject: except is caught at callSubscribe for service %s!\n", mName.c_str());
     }
-    CFdbMessage::autoReply(msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK,
+    CFdbMessage::autoReply(msg_ref, FDB_ST_AUTO_REPLY_OK,
                             "Automatically reply to subscribe request.");
 }
 
@@ -470,7 +470,7 @@ void CFdbBaseObject::callInvoke(CBaseJob::Ptr &msg_ref)
     {
         LOG_E("CFdbBaseObject: except is caught at callInvoke for service %s!\n", mName.c_str());
     }
-    CFdbMessage::autoReply(msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
+    CFdbMessage::autoReply(msg_ref, FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
 }
 
 void CFdbBaseObject::callOnline(const CFdbOnlineInfo &info, bool online)
@@ -648,7 +648,7 @@ void CFdbBaseObject::doSubscribe(CBaseJob::Ptr &msg_ref)
             LOG_E("CFdbBaseObject: except is caught at doSubscribe for service %s!\n", mName.c_str());
         }
 
-        CFdbMessage::autoReply(msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to subscribe request.");
+        CFdbMessage::autoReply(msg_ref, FDB_ST_AUTO_REPLY_OK, "Automatically reply to subscribe request.");
         return;
     }
 
@@ -679,13 +679,13 @@ void CFdbBaseObject::doGetEvent(CBaseJob::Ptr &msg_ref)
         }
         else
         {
-            msg->statusf(msg_ref, NFdbBase::FDB_ST_NON_EXIST, "Event %d topic %s doesn't exists!",
+            msg->statusf(msg_ref, FDB_ST_NON_EXIST, "Event %d topic %s doesn't exists!",
                          msg->code(), msg->topic().c_str());
         }
     }
     else
     {
-        msg->status(msg_ref, NFdbBase::FDB_ST_NON_EXIST, "Event cache is not enabled!");
+        msg->status(msg_ref, FDB_ST_NON_EXIST, "Event cache is not enabled!");
     }
 }
 
@@ -730,7 +730,7 @@ void CFdbBaseObject::doPublish(CBaseJob::Ptr &msg_ref)
         }
     }
     // check if auto-reply is required
-    CFdbMessage::autoReply(msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to publish request.");
+    CFdbMessage::autoReply(msg_ref, FDB_ST_AUTO_REPLY_OK, "Automatically reply to publish request.");
 }
 
 bool CFdbBaseObject::invoke(FdbSessionId_t receiver
@@ -1463,7 +1463,7 @@ void CFdbBaseObject::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
     {
         case FDB_SIDEBAND_QUERY_EVT_CACHE:
         {
-            NFdbBase::FdbMsgEventCache msg_cache;
+            FdbMsgEventCache msg_cache;
             for (auto it_filters = mEventCache.begin(); it_filters != mEventCache.end(); ++it_filters)
             {
                 auto event_code = it_filters->first;
@@ -1556,7 +1556,7 @@ public:
             mRegHandle = *reg_handle;
         }
     }
-    CAFCSubscribeMsg(NFdbBase::CFdbMessageHeader &head
+    CAFCSubscribeMsg(CFdbMessageHeader &head
                      , CFdbSession *session
                      , CFdbEventDispatcher::tRegistryHandleTbl &reg_handle)
         : CFdbMessage(head, session)
@@ -1570,7 +1570,7 @@ public:
 
     CFdbEventDispatcher::tRegistryHandleTbl mRegHandle;
 protected:
-    CFdbMessage *clone(NFdbBase::CFdbMessageHeader &head
+    CFdbMessage *clone(CFdbMessageHeader &head
                       , CFdbSession *session)
     {
         return new CAFCSubscribeMsg(head, session, mRegHandle);

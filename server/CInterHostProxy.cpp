@@ -40,9 +40,9 @@ void CInterHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
     }
     switch (msg->code())
     {
-        case NFdbBase::NTF_EXPORT_SVC_ADDRESS_EXTERNAL:
+        case NTF_EXPORT_SVC_ADDRESS_EXTERNAL:
         {
-            NFdbBase::FdbMsgExportableSvcAddress svc_address_tbl;
+            FdbMsgExportableSvcAddress svc_address_tbl;
             CFdbParcelableParser parser(svc_address_tbl);
             if (!msg->deserialize(parser))
             {
@@ -62,11 +62,11 @@ void CInterHostProxy::onOnline(const CFdbOnlineInfo &info)
 {
     CBaseHostProxy::onOnline(info);
 
-    NFdbBase::FdbMsgDomainRegisterReq domain_req;
+    FdbMsgDomainRegisterReq domain_req;
     domain_req.set_domain_name(mHostServer->name());
     // TODO set cred!!!
     CFdbParcelableBuilder builder(domain_req);
-    invoke(NFdbBase::REQ_REGISTER_EXTERNAL_DOMAIN, builder);
+    invoke(REQ_REGISTER_EXTERNAL_DOMAIN, builder);
 
     LOG_I("CInterHostProxy: connected to host server: %s\n.", mHostUrl.c_str());
 }
@@ -76,7 +76,7 @@ void CInterHostProxy::onOffline(const CFdbOnlineInfo &info)
     CBaseHostProxy::onOffline(info);
     // clear service table and propagand to related domains
     // TODO: should we do this???
-    NFdbBase::FdbMsgExportableSvcAddress svc_address_tbl;
+    FdbMsgExportableSvcAddress svc_address_tbl;
     mHostServer->updateUpstreamSvcTable(mSvcAddrTbl, svc_address_tbl);
 }
 
@@ -94,9 +94,9 @@ void CInterHostProxy::onReply(CBaseJob::Ptr &msg_ref)
 
     switch (msg->code())
     {
-        case NFdbBase::REQ_REGISTER_EXTERNAL_DOMAIN:
+        case REQ_REGISTER_EXTERNAL_DOMAIN:
         {
-            NFdbBase::FdbMsgHostRegisterAck ack;
+            FdbMsgHostRegisterAck ack;
             CFdbParcelableParser parser(ack);
             if (!msg->deserialize(parser))
             {
@@ -109,27 +109,27 @@ void CInterHostProxy::onReply(CBaseJob::Ptr &msg_ref)
             }
             mDomainName = ack.domain_name();
 
-            NFdbBase::FdbMsgDomainAddress domain_addr;
+            FdbMsgDomainAddress domain_addr;
             domain_addr.set_domain_name(mHostServer->name());
             mHostServer->buildAddrTblForUpstreamHost(domain_addr.export_svc_address());
 
             CFdbParcelableBuilder builder(domain_addr);
-            send(NFdbBase::REQ_EXTERNAL_HOST_READY, builder);
+            send(REQ_EXTERNAL_HOST_READY, builder);
             {
                 CFdbMsgSubscribeList subscribe_list;
-                addNotifyItem(subscribe_list, NFdbBase::NTF_EXPORT_SVC_ADDRESS_EXTERNAL);
+                addNotifyItem(subscribe_list, NTF_EXPORT_SVC_ADDRESS_EXTERNAL);
                 subscribe(subscribe_list, 0);
             }
         }
     }
 }
 
-void CInterHostProxy::postSvcTable(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl)
+void CInterHostProxy::postSvcTable(FdbMsgExportableSvcAddress &svc_address_tbl)
 {
     CFdbParcelableBuilder builder(svc_address_tbl);
     if (connected())
     {
-        send(NFdbBase::REQ_POST_DOMAIN_SVC_ADDRESS, builder);
+        send(REQ_POST_DOMAIN_SVC_ADDRESS, builder);
     }
 }
 }

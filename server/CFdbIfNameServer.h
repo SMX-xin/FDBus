@@ -28,7 +28,6 @@ namespace ipc {
 namespace fdbus {
 typedef std::list<std::string> tPendingServiceReqTbl;
 
-namespace NFdbBase {
 enum FdbNsMsgCode
 {
     REQ_ALLOC_SERVICE_ADDRESS = 0,
@@ -287,7 +286,7 @@ public:
     {
         return mAddressList.Add();
     }
-    NFdbBase::FdbMsgTokens &token_list()
+    FdbMsgTokens &token_list()
     {
         mOptions |= mMaskTokenList;
         return mTokenList;
@@ -872,7 +871,7 @@ public:
     {
         mDomainName = dn;
     }
-    NFdbBase::FdbMsgTokens &token_list()
+    FdbMsgTokens &token_list()
     {
         mOptions |= mMaskTokenList;
         return mTokenList;
@@ -1460,7 +1459,6 @@ private:
     FdbMsgExportableSvcAddress mDownstreamTable;
 };
 
-}
 }
 }
 

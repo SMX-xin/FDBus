@@ -143,7 +143,7 @@ void CBaseSession::processPayload()
         return;
     }
 
-    NFdbBase::CFdbMessageHeader head;
+    CFdbMessageHeader head;
     CFdbParcelableParser parser(head);
     if (!parser.parse(data, mMsgPrefix.mHeadLength))
     {

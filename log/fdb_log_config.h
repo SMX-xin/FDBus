@@ -23,11 +23,8 @@
 
 namespace ipc {
 namespace fdbus {
-namespace NFdbBase
-{
-    class FdbMsgLogConfig;
-    class FdbTraceConfig;
-}
+class FdbMsgLogConfig;
+class FdbTraceConfig;
 
 enum EFdbCfgMode
 {
@@ -107,14 +104,14 @@ struct CFdbLogParams
 
 bool initLogConfig(int argc, char **argv, bool is_viewer);
 void fdb_print_configuration();
-void fdb_fill_logger_config(NFdbBase::FdbMsgLogConfig &config, bool global_enabled);
-void fdb_fill_trace_config(NFdbBase::FdbTraceConfig &config, bool global_enabled);
+void fdb_fill_logger_config(FdbMsgLogConfig &config, bool global_enabled);
+void fdb_fill_trace_config(FdbTraceConfig &config, bool global_enabled);
 
-void fdb_dump_logger_config(NFdbBase::FdbMsgLogConfig &config);
-void fdb_dump_trace_config(NFdbBase::FdbTraceConfig &config);
+void fdb_dump_logger_config(FdbMsgLogConfig &config);
+void fdb_dump_trace_config(FdbTraceConfig &config);
 
-bool fdb_update_logger_config(NFdbBase::FdbMsgLogConfig &config, bool global_enabled);
-bool fdb_update_trace_config(NFdbBase::FdbTraceConfig &config, bool global_enabled);
+bool fdb_update_logger_config(FdbMsgLogConfig &config, bool global_enabled);
+bool fdb_update_trace_config(FdbTraceConfig &config, bool global_enabled);
 
 extern CFdbLogParams gFdbLogConfig;
 }

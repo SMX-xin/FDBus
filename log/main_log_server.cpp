@@ -59,7 +59,7 @@ protected:
         auto msg = castToMessage<CFdbMessage *>(msg_ref);
         switch (msg->code())
         {
-            case NFdbBase::REQ_FDBUS_LOG:
+            case REQ_FDBUS_LOG:
             {
                 if (!gFdbLogConfig.fdb_disable_std_output || mFileManager.logEnabled())
                 {
@@ -76,12 +76,12 @@ protected:
                         mFileManager.store(ostream.str());
                     }
                 }
-                forwardLogData(NFdbBase::NTF_FDBUS_LOG, msg);
+                forwardLogData(NTF_FDBUS_LOG, msg);
             }
             break;
-            case NFdbBase::REQ_SET_LOGGER_CONFIG:
+            case REQ_SET_LOGGER_CONFIG:
             {
-                NFdbBase::FdbMsgLogConfig in_config;
+                FdbMsgLogConfig in_config;
                 CFdbParcelableParser parser(in_config);
                 if (!msg->deserialize(parser))
                 {
@@ -92,22 +92,22 @@ protected:
                 mEnableGlogalLogger = checkLogEnabled(gFdbLogConfig.fdb_disable_global_logger,
                                                             mLoggerClientTbl.empty());
 
-                NFdbBase::FdbMsgLogConfig out_config;
+                FdbMsgLogConfig out_config;
                 fdb_fill_logger_config(out_config, mEnableGlogalLogger);
                 CFdbParcelableBuilder builder(out_config);
-                broadcast(NFdbBase::NTF_LOGGER_CONFIG, builder);
+                broadcast(NTF_LOGGER_CONFIG, builder);
                 msg->reply(msg_ref, builder);
             }
             break;
-            case NFdbBase::REQ_GET_LOGGER_CONFIG:
+            case REQ_GET_LOGGER_CONFIG:
             {
-                NFdbBase::FdbMsgLogConfig out_config;
+                FdbMsgLogConfig out_config;
                 fdb_fill_logger_config(out_config, mEnableGlogalLogger);
                 CFdbParcelableBuilder builder(out_config);
                 msg->reply(msg_ref, builder);
             }
             break;
-            case NFdbBase::REQ_TRACE_LOG:
+            case REQ_TRACE_LOG:
             {
                 if (!gFdbLogConfig.fdb_disable_std_output || mFileManager.logEnabled())
                 {
@@ -124,12 +124,12 @@ protected:
                         mFileManager.store(ostream.str());
                     }
                 }
-                forwardLogData(NFdbBase::NTF_TRACE_LOG, msg);
+                forwardLogData(NTF_TRACE_LOG, msg);
             }
             break;
-            case NFdbBase::REQ_SET_TRACE_CONFIG:
+            case REQ_SET_TRACE_CONFIG:
             {
-                NFdbBase::FdbTraceConfig in_config;
+                FdbTraceConfig in_config;
                 CFdbParcelableParser parser(in_config);
                 if (!msg->deserialize(parser))
                 {
@@ -146,24 +146,24 @@ protected:
                 mEnableGlobalTrace = checkLogEnabled(gFdbLogConfig.fdb_disable_global_trace,
                                                             mTraceClientTbl.empty());
 
-                NFdbBase::FdbTraceConfig out_config;
+                FdbTraceConfig out_config;
                 fdb_fill_trace_config(out_config, mEnableGlobalTrace);
                 CFdbParcelableBuilder builder(out_config);
-                broadcast(NFdbBase::NTF_TRACE_CONFIG, builder);
+                broadcast(NTF_TRACE_CONFIG, builder);
                 msg->reply(msg_ref, builder);
             }
             break;
-            case NFdbBase::REQ_GET_TRACE_CONFIG:
+            case REQ_GET_TRACE_CONFIG:
             {
-                NFdbBase::FdbTraceConfig out_config;
+                FdbTraceConfig out_config;
                 fdb_fill_trace_config(out_config, mEnableGlobalTrace);
                 CFdbParcelableBuilder builder(out_config);
                 msg->reply(msg_ref, builder);
             }
             break;
-            case NFdbBase::REQ_LOG_START:
+            case REQ_LOG_START:
             {
-                NFdbBase::FdbLogStart log_start;
+                FdbLogStart log_start;
                 CFdbParcelableParser parser(log_start);
                 if (!msg->deserialize(parser))
                 {
@@ -172,10 +172,10 @@ protected:
                 }
                 auto session = msg->getSession();
 
-                subscribe(session, NFdbBase::NTF_FDBUS_LOG, objId(), 0, FDB_SUB_TYPE_NORMAL);
+                subscribe(session, NTF_FDBUS_LOG, objId(), 0, FDB_SUB_TYPE_NORMAL);
                 onSubscribeFDBusLogger(msg->session());
 
-                subscribe(session, NFdbBase::NTF_TRACE_LOG, objId(), 0, FDB_SUB_TYPE_NORMAL);
+                subscribe(session, NTF_TRACE_LOG, objId(), 0, FDB_SUB_TYPE_NORMAL);
                 onSubscribeTraceLogger(msg->session());
 
                 auto cache_size = log_start.cache_size();
@@ -185,7 +185,7 @@ protected:
                 }
                 mLogCache.dump(this, session, cache_size);
             }
-            case NFdbBase::REQ_LOG_SYNC:
+            case REQ_LOG_SYNC:
             {
                 mFileManager.sync();
                 msg->reply(msg_ref);
@@ -204,28 +204,28 @@ protected:
         {
             switch (sub_item->msg_code())
             {
-                case NFdbBase::NTF_LOGGER_CONFIG:
+                case NTF_LOGGER_CONFIG:
                 {
-                    NFdbBase::FdbMsgLogConfig cfg;
+                    FdbMsgLogConfig cfg;
                     fdb_fill_logger_config(cfg, mEnableGlogalLogger);
                     CFdbParcelableBuilder builder(cfg);
-                    msg->broadcast(NFdbBase::NTF_LOGGER_CONFIG, builder);
+                    msg->broadcast(NTF_LOGGER_CONFIG, builder);
                 }
                 break;
-                case NFdbBase::NTF_TRACE_CONFIG:
+                case NTF_TRACE_CONFIG:
                 {
-                    NFdbBase::FdbTraceConfig cfg;
+                    FdbTraceConfig cfg;
                     fdb_fill_trace_config(cfg, mEnableGlobalTrace);
                     CFdbParcelableBuilder builder(cfg);
-                    msg->broadcast(NFdbBase::NTF_TRACE_CONFIG, builder);
+                    msg->broadcast(NTF_TRACE_CONFIG, builder);
                 }
                 break;
-                case NFdbBase::NTF_FDBUS_LOG:
+                case NTF_FDBUS_LOG:
                 {
                     onSubscribeFDBusLogger(msg->session());
                 }
                 break;
-                case NFdbBase::NTF_TRACE_LOG:
+                case NTF_TRACE_LOG:
                 {
                     onSubscribeTraceLogger(msg->session());
                 }
@@ -250,10 +250,10 @@ protected:
             if (mLoggerClientTbl.empty())
             {
                 mEnableGlogalLogger = checkLogEnabled(gFdbLogConfig.fdb_disable_global_logger, true);
-                NFdbBase::FdbMsgLogConfig cfg;
+                FdbMsgLogConfig cfg;
                 fdb_fill_logger_config(cfg, mEnableGlogalLogger);
                 CFdbParcelableBuilder builder(cfg);
-                broadcast(NFdbBase::NTF_LOGGER_CONFIG, builder);
+                broadcast(NTF_LOGGER_CONFIG, builder);
             }
         }
         }
@@ -266,10 +266,10 @@ protected:
             if (mTraceClientTbl.empty())
             {
                 mEnableGlobalTrace = checkLogEnabled(gFdbLogConfig.fdb_disable_global_trace, true);
-                NFdbBase::FdbTraceConfig cfg;
+                FdbTraceConfig cfg;
                 fdb_fill_trace_config(cfg, mEnableGlobalTrace);
                 CFdbParcelableBuilder builder(cfg);
-                broadcast(NFdbBase::NTF_TRACE_CONFIG, builder);
+                broadcast(NTF_TRACE_CONFIG, builder);
             }
         }
         }
@@ -333,10 +333,10 @@ private:
         }
         if (is_first)
         {
-            NFdbBase::FdbMsgLogConfig cfg;
+            FdbMsgLogConfig cfg;
             fdb_fill_logger_config(cfg, mEnableGlogalLogger);
             CFdbParcelableBuilder builder(cfg);
-            broadcast(NFdbBase::NTF_LOGGER_CONFIG, builder);
+            broadcast(NTF_LOGGER_CONFIG, builder);
         }
     }
 
@@ -351,10 +351,10 @@ private:
         }
         if (is_first)
         {
-            NFdbBase::FdbTraceConfig cfg;
+            FdbTraceConfig cfg;
             fdb_fill_trace_config(cfg, mEnableGlobalTrace);
             CFdbParcelableBuilder builder(cfg);
-            broadcast(NFdbBase::NTF_TRACE_CONFIG, builder);
+            broadcast(NTF_TRACE_CONFIG, builder);
         }
     }
 
@@ -364,8 +364,8 @@ private:
         int32_t size = msg->getPayloadSize();
         mLogCache.push(payload, size, code);
 
-        if (((code == NFdbBase::NTF_FDBUS_LOG) && !mLoggerClientTbl.empty()) ||
-            ((code == NFdbBase::NTF_TRACE_LOG) && !mTraceClientTbl.empty()))
+        if (((code == NTF_FDBUS_LOG) && !mLoggerClientTbl.empty()) ||
+            ((code == NTF_TRACE_LOG) && !mTraceClientTbl.empty()))
         {
             broadcastLogNoQueue(code, payload, size, 0);
         }

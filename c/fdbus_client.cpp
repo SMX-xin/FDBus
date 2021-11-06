@@ -119,14 +119,14 @@ void CCClient::onReply(CBaseJob::Ptr &msg_ref)
         return;
     }
 
-    int32_t error_code = NFdbBase::FDB_ST_OK;
+    int32_t error_code = FDB_ST_OK;
     if (fdb_msg->isStatus())
     {
         std::string reason;
         if (!fdb_msg->decodeStatus(error_code, reason))
         {
             FDB_LOG_E("onReply: fail to decode status!\n");
-            error_code = NFdbBase::FDB_ST_MSG_DECODE_FAIL;
+            error_code = FDB_ST_MSG_DECODE_FAIL;
         }
     }
 
@@ -158,14 +158,14 @@ void CCClient::onGetEvent(CBaseJob::Ptr &msg_ref)
     }
 
     auto *fdb_msg = castToMessage<CFdbMessage *>(msg_ref);
-    int32_t error_code = NFdbBase::FDB_ST_OK;
+    int32_t error_code = FDB_ST_OK;
     if (fdb_msg->isStatus())
     {
         std::string reason;
         if (!fdb_msg->decodeStatus(error_code, reason))
         {
             FDB_LOG_E("onReply: fail to decode status!\n");
-            error_code = NFdbBase::FDB_ST_MSG_DECODE_FAIL;
+            error_code = FDB_ST_MSG_DECODE_FAIL;
         }
     }
 
@@ -341,14 +341,14 @@ fdb_bool_t fdb_client_invoke_callback(fdb_client_t *handle,
             (CBaseJob::Ptr &msg_ref, CFdbBaseObject *obj)
             {
                 auto *fdb_msg = castToMessage<CFdbMessage *>(msg_ref);
-                int32_t error_code = NFdbBase::FDB_ST_OK;
+                int32_t error_code = FDB_ST_OK;
                 if (fdb_msg->isStatus())
                 {
                     std::string reason;
                     if (!fdb_msg->decodeStatus(error_code, reason))
                     {
                         FDB_LOG_E("onReply: fail to decode status!\n");
-                        error_code = NFdbBase::FDB_ST_MSG_DECODE_FAIL;
+                        error_code = FDB_ST_MSG_DECODE_FAIL;
                     }
                 }
 
@@ -379,7 +379,7 @@ fdb_bool_t fdb_client_invoke_sync(fdb_client_t *handle,
 {
     if (ret_msg)
     {
-        ret_msg->status = NFdbBase::FDB_ST_UNKNOWN;
+        ret_msg->status = FDB_ST_UNKNOWN;
         ret_msg->_msg_buffer = 0;
         ret_msg->topic = 0;
     }
@@ -399,14 +399,14 @@ fdb_bool_t fdb_client_invoke_sync(fdb_client_t *handle,
         return fdb_false;
     }
 
-    int32_t error_code = NFdbBase::FDB_ST_OK;
+    int32_t error_code = FDB_ST_OK;
     if (fdb_msg->isStatus())
     {
         std::string reason;
         if (!fdb_msg->decodeStatus(error_code, reason))
         {
             FDB_LOG_E("onReply: fail to decode status!\n");
-            error_code = NFdbBase::FDB_ST_MSG_DECODE_FAIL;
+            error_code = FDB_ST_MSG_DECODE_FAIL;
         }
     }
 
@@ -563,7 +563,7 @@ fdb_bool_t fdb_client_get_event_sync(fdb_client_t *handle,
 {
     if (ret_msg)
     {
-        ret_msg->status = NFdbBase::FDB_ST_UNKNOWN;
+        ret_msg->status = FDB_ST_UNKNOWN;
         ret_msg->_msg_buffer = 0;
         ret_msg->topic = 0;
     }
@@ -582,14 +582,14 @@ fdb_bool_t fdb_client_get_event_sync(fdb_client_t *handle,
         return fdb_false;
     }
     
-    int32_t error_code = NFdbBase::FDB_ST_OK;
+    int32_t error_code = FDB_ST_OK;
     if (fdb_msg->isStatus())
     {
         std::string reason;
         if (!fdb_msg->decodeStatus(error_code, reason))
         {
             FDB_LOG_E("onReply: fail to decode status!\n");
-            error_code = NFdbBase::FDB_ST_MSG_DECODE_FAIL;
+            error_code = FDB_ST_MSG_DECODE_FAIL;
         }
     }
     

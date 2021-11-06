@@ -21,7 +21,6 @@
 
 namespace ipc {
 namespace fdbus {
-namespace NFdbBase {
 class FdbMsgTokens : public IFdbParcelable
 {
 public:
@@ -53,7 +52,6 @@ public:
 private:
     CFdbParcelableArray<std::string> mTokens;
 };
-}
 }
 }
 #endif

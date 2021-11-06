@@ -118,11 +118,11 @@ protected:
     virtual bool sendMessage(CFdbMessage* msg) { return false; }
 
     virtual bool receiveData(uint8_t *buf, int32_t size) {return false;}
-    virtual void doRequest(NFdbBase::CFdbMessageHeader &head) {}
-    virtual void doResponse(NFdbBase::CFdbMessageHeader &head) {}
-    virtual void doBroadcast(NFdbBase::CFdbMessageHeader &head) {}
-    virtual void doSubscribeReq(NFdbBase::CFdbMessageHeader &head, bool subscribe) {}
-    virtual void doUpdate(NFdbBase::CFdbMessageHeader &head) {}
+    virtual void doRequest(CFdbMessageHeader &head) {}
+    virtual void doResponse(CFdbMessageHeader &head) {}
+    virtual void doBroadcast(CFdbMessageHeader &head) {}
+    virtual void doSubscribeReq(CFdbMessageHeader &head, bool subscribe) {}
+    virtual void doUpdate(CFdbMessageHeader &head) {}
 
     void doStatistics(EFdbMessageType type, uint32_t flag, CStatisticsData &stat_data);
 

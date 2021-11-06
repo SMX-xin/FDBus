@@ -70,13 +70,13 @@ protected:
         
         switch (msg->code())
         {
-            case NFdbBase::REQ_QUERY_SERVICE:
+            case REQ_QUERY_SERVICE:
             {
-                NFdbBase::FdbMsgServiceTable svc_tbl;
+                FdbMsgServiceTable svc_tbl;
                 CFdbParcelableParser parser(svc_tbl);
                 if (!msg->deserialize(parser))
                 {
-                    LOG_E("CNameServerProxy: unable to decode NFdbBase::FdbMsgServiceTable.\n");
+                    LOG_E("CNameServerProxy: unable to decode FdbMsgServiceTable.\n");
                     quit();
                 }
                 const char *prev_ip = "";
@@ -123,13 +123,13 @@ protected:
                 printExportableSvcTable(svc_tbl.exported_service_tbl(), "");
             }
             break;
-            case NFdbBase::REQ_NS_QUERY_EXPORTABLE_SERVICE:
+            case REQ_NS_QUERY_EXPORTABLE_SERVICE:
             {
-                NFdbBase::FdbMsgAllExportableService exp_service;
+                FdbMsgAllExportableService exp_service;
                 CFdbParcelableParser parser(exp_service);
                 if (!msg->deserialize(parser))
                 {
-                    LOG_E("CNameServerProxy: unable to decode NFdbBase::FdbMsgAllExportableService.\n");
+                    LOG_E("CNameServerProxy: unable to decode FdbMsgAllExportableService.\n");
                     quit();
                 }
                 std::cout << "[domain(local) services]" << std::endl;
@@ -154,13 +154,13 @@ protected:
         auto msg = castToMessage<CFdbMessage *>(msg_ref);
         switch (msg->code())
         {
-            case NFdbBase::NTF_SERVICE_ONLINE_MONITOR:
+            case NTF_SERVICE_ONLINE_MONITOR:
             {
-                NFdbBase::FdbMsgAddressList msg_addr_list;
+                FdbMsgAddressList msg_addr_list;
                 CFdbParcelableParser parser(msg_addr_list);
                 if (!msg->deserialize(parser))
                 {
-                    LOG_E("CNameServerProxy: unable to decode NFdbBase::FdbMsgAddressList.\n");
+                    LOG_E("CNameServerProxy: unable to decode FdbMsgAddressList.\n");
                     return;
                 }
                 const char *location = msg_addr_list.is_local() ? "(local)" : "(remote)";
@@ -199,7 +199,7 @@ protected:
                 
                 if (ls_verbose)
                 {
-                    invoke(NFdbBase::REQ_QUERY_SERVICE);
+                    invoke(REQ_QUERY_SERVICE);
                 }
             }
             break;
@@ -217,17 +217,17 @@ protected:
         if (ls_exportable_service)
         {
             ls_follow = false;
-            invoke(NFdbBase::REQ_NS_QUERY_EXPORTABLE_SERVICE, (const void *)0, 0, 0, info.mQOS);
+            invoke(REQ_NS_QUERY_EXPORTABLE_SERVICE, (const void *)0, 0, 0, info.mQOS);
         }
         else if (ls_follow)
         {
             CFdbMsgSubscribeList subscribe_list;
-            addNotifyItem(subscribe_list, NFdbBase::NTF_SERVICE_ONLINE_MONITOR);
+            addNotifyItem(subscribe_list, NTF_SERVICE_ONLINE_MONITOR);
             subscribe(subscribe_list, 0, info.mQOS);
         }
         else
         {
-            invoke(NFdbBase::REQ_QUERY_SERVICE, (const void *)0, 0, 0, info.mQOS);
+            invoke(REQ_QUERY_SERVICE, (const void *)0, 0, 0, info.mQOS);
         }
     }
     
@@ -236,7 +236,7 @@ private:
     {
         exit(0);
     }
-    void printExportableSvcTable(NFdbBase::FdbMsgExportableSvcAddress &exp_service, const char *prefix)
+    void printExportableSvcTable(FdbMsgExportableSvcAddress &exp_service, const char *prefix)
     {
         auto &addr_list_tbl = exp_service.svc_address_list();
         std::string prev_host_name;

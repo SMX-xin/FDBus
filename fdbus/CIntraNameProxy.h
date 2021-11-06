@@ -65,7 +65,7 @@ protected:
     void onBroadcast(CBaseJob::Ptr &msg_ref);
     void onOnline(const CFdbOnlineInfo &info);
     void onOffline(const CFdbOnlineInfo &info);
-    void validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdbSession *session);
+    void validateUrl(FdbMsgAddressList &msg_addr_list, CFdbSession *session);
     
 private:
     std::string mHostName;
@@ -104,9 +104,9 @@ private:
     void onConnectTimer(CMethodLoopTimer<CIntraNameProxy> *timer);
     
     void doConnectToServer(CFdbBaseContext *context, FdbEndpointId_t ep_id,
-                           NFdbBase::FdbMsgAddressList &msg_addr_list, bool is_init_response);
+                           FdbMsgAddressList &msg_addr_list, bool is_init_response);
     void doBindAddress(CFdbBaseContext *context, FdbEndpointId_t ep_id,
-                       NFdbBase::FdbMsgAddressList &msg_addr_list, bool force_rebind);
+                       FdbMsgAddressList &msg_addr_list, bool force_rebind);
     void doRegisterNsWatchdogListener(tNsWatchdogListenerFn &watchdog_listener);
     void connectToServer(CFdbMessage *msg, FdbContextId_t ctx_id, FdbEndpointId_t ep_id);
     void bindAddress(CFdbMessage *msg, FdbContextId_t ctx_id, FdbEndpointId_t ep_id);

@@ -36,10 +36,7 @@ struct CFdbSessionInfo
 };
 
 class CFdbMessage;
-
-namespace NFdbBase {
-    class CFdbMessageHeader;
-}
+class CFdbMessageHeader;
 class CFdbSession : public CBaseSession
 {
 public:
@@ -97,11 +94,11 @@ public:
 protected:
     void onError();
     void onHup();
-    void doRequest(NFdbBase::CFdbMessageHeader &head);
-    void doResponse(NFdbBase::CFdbMessageHeader &head);
-    void doBroadcast(NFdbBase::CFdbMessageHeader &head);
-    void doSubscribeReq(NFdbBase::CFdbMessageHeader &head, bool subscribe);
-    void doUpdate(NFdbBase::CFdbMessageHeader &head);
+    void doRequest(CFdbMessageHeader &head);
+    void doResponse(CFdbMessageHeader &head);
+    void doBroadcast(CFdbMessageHeader &head);
+    void doSubscribeReq(CFdbMessageHeader &head, bool subscribe);
+    void doUpdate(CFdbMessageHeader &head);
     int32_t writeStream(const uint8_t *data, int32_t size);
     bool receiveData(uint8_t *buf, int32_t size);
 private:

@@ -25,9 +25,7 @@ namespace ipc {
 namespace fdbus {
 struct CFdbSocketAddr;
 struct CFdbMsgPrefix;
-namespace NFdbBase {
-    class CFdbMessageHeader;
-}
+class CFdbMessageHeader;
 
 class CFdbUDPSession : public CBaseSession
 {
@@ -44,8 +42,8 @@ public:
 protected:
     void onError();
     void onHup();
-    void doRequest(NFdbBase::CFdbMessageHeader &head);
-    void doBroadcast(NFdbBase::CFdbMessageHeader &head);
+    void doRequest(CFdbMessageHeader &head);
+    void doBroadcast(CFdbMessageHeader &head);
     bool receiveData(uint8_t *buf, int32_t size);
 };
 }

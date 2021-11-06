@@ -29,10 +29,7 @@ class CBaseClient;
 class CBaseWorker;
 class CFdbSession;
 class CFdbBaseContext;
-
-namespace NFdbBase {
-    class FdbMsgAddressList;
-}
+class FdbMsgAddressList;
 
 class CClientSocket : public CFdbSessionContainer
 {

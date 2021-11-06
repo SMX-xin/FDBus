@@ -30,16 +30,14 @@
 
 namespace ipc {
 namespace fdbus {
-namespace NFdbBase {
-    class FdbMsgServiceTable;
-    class FdbMsgAddressList;
-    class FdbMsgServiceInfo;
-    class FdbMsgAddressItem;
-    class FdbMsgHostAddress;
-    class FdbMsgExportableSvcAddress;
-    class FdbMsgHostAddressList;
-    class FdbMsgAllExportableService;
-}
+class FdbMsgServiceTable;
+class FdbMsgAddressList;
+class FdbMsgServiceInfo;
+class FdbMsgAddressItem;
+class FdbMsgHostAddress;
+class FdbMsgExportableSvcAddress;
+class FdbMsgHostAddressList;
+class FdbMsgAllExportableService;
 
 class CFdbMessage;
 class CIntraHostProxy;
@@ -80,20 +78,20 @@ public:
     ~CNameServer();
     bool online(char **url_host_server_array = 0, uint32_t num_host_servers = 0,
                 char **interfaces = 0, uint32_t num_interfaces = 0);
-    void populateServerTable(CFdbSession *session, NFdbBase::FdbMsgServiceTable &svc_tbl, bool is_local);
+    void populateServerTable(CFdbSession *session, FdbMsgServiceTable &svc_tbl, bool is_local);
 
     void notifyRemoteNameServerDrop(const char *host_name);
     void onHostOnline(bool online, CIntraHostProxy *host_proxy);
-    void populateNsAddrList(NFdbBase::FdbMsgHostAddress &host_address);
-    void populateExportAddrList(NFdbBase::FdbMsgExportableSvcAddress &export_svc_addr_list);
+    void populateNsAddrList(FdbMsgHostAddress &host_address);
+    void populateExportAddrList(FdbMsgExportableSvcAddress &export_svc_addr_list);
     bool isLocalService(CFdbSvcAddress &exported_addr);
     std::string &hostName() /* local */
     {
         return mHostName;
     }
-    void getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl, CFdbSession *session);
-    void finalizeServiceQuery(NFdbBase::FdbMsgServiceTable *svc_tbl, CFdbMessage *msg);
-    void finalizeExportableServiceQuery(NFdbBase::FdbMsgAllExportableService *svc_tbl,
+    void getHostTbl(FdbMsgHostAddressList &host_tbl, CFdbSession *session);
+    void finalizeServiceQuery(FdbMsgServiceTable *svc_tbl, CFdbMessage *msg);
+    void finalizeExportableServiceQuery(FdbMsgAllExportableService *svc_tbl,
                                         CFdbMessage *msg);
     int32_t maxDomainExportableLevel() const
     {
@@ -170,7 +168,7 @@ private:
     int32_t mMinUpstreamExportableLevel;
     std::string mDomainName;
 
-    void populateAddrList(const tAddressDescTbl &addr_tbl, NFdbBase::FdbMsgAddressList &list,
+    void populateAddrList(const tAddressDescTbl &addr_tbl, FdbMsgAddressList &list,
                           EFdbSocketType type, int32_t max_exported_level);
 
     void onAllocServiceAddressReq(CBaseJob::Ptr &msg_ref);
@@ -209,59 +207,59 @@ private:
     bool addressRegistered(const tAddressDescTbl &addr_list, CFdbSocketAddr &sckt_addr);
     void addOneServiceAddress(CSvcRegistryEntry &addr_tbl,
                               EFdbSocketType skt_type,
-                              NFdbBase::FdbMsgAddressList *msg_addr_list);
+                              FdbMsgAddressList *msg_addr_list);
     bool addServiceAddress(CSvcRegistryEntry &addr_tbl,
                            EFdbSocketType skt_type,
-                           NFdbBase::FdbMsgAddressList *msg_addr_list);
-    void setHostInfo(CFdbSession *session, NFdbBase::FdbMsgServiceInfo *msg_svc_info, const char *svc_name);
+                           FdbMsgAddressList *msg_addr_list);
+    void setHostInfo(CFdbSession *session, FdbMsgServiceInfo *msg_svc_info, const char *svc_name);
     void broadServiceAddress(tRegistryTbl::iterator &reg_it, CFdbMessage *msg, FdbMsgCode_t msg_code);
     bool bindNsAddress(tAddressDescTbl &addr_tbl);
     bool rebindToAddress(CFdbAddressDesc *addr_desc, const CSvcRegistryEntry &addr_tbl);
     void populateTokensRemote(const CFdbToken::tTokenList &tokens,
-                               NFdbBase::FdbMsgAddressList &addr_list,
+                               FdbMsgAddressList &addr_list,
                                CFdbSession *session);
     void broadcastSvcAddrRemote(const CFdbToken::tTokenList &tokens,
-                                 NFdbBase::FdbMsgAddressList &addr_list,
+                                 FdbMsgAddressList &addr_list,
                                  CFdbMessage *msg);
     void broadcastSvcAddrRemote(const CFdbToken::tTokenList &tokens,
-                                 NFdbBase::FdbMsgAddressList &addr_list,
+                                 FdbMsgAddressList &addr_list,
                                  CFdbSession *session);
     void broadcastSvcAddrRemote(const CFdbToken::tTokenList &tokens,
-                                 NFdbBase::FdbMsgAddressList &addr_list);
+                                 FdbMsgAddressList &addr_list);
     void populateTokensLocal(const CFdbToken::tTokenList &tokens,
-                              NFdbBase::FdbMsgAddressList &addr_list,
+                              FdbMsgAddressList &addr_list,
                               CFdbSession *session);
     void broadcastSvcAddrLocal(const CFdbToken::tTokenList &tokens,
-                                NFdbBase::FdbMsgAddressList &addr_list,
+                                FdbMsgAddressList &addr_list,
                                 CFdbMessage *msg);
     void broadcastSvcAddrLocal(const CFdbToken::tTokenList &tokens,
-                                NFdbBase::FdbMsgAddressList &addr_list,
+                                FdbMsgAddressList &addr_list,
                                 CFdbSession *session);
     void broadcastSvcAddrLocal(const CFdbToken::tTokenList &tokens,
-                                NFdbBase::FdbMsgAddressList &addr_list);
+                                FdbMsgAddressList &addr_list);
     bool hasPendingAddress(const CSvcRegistryEntry &entry);
 
     int32_t getSecurityLevel(CFdbSession *session, const char *svc_name);
 
     bool checkExportable(const CFdbAddressDesc &addr_desc, int32_t max_exported_level);
-    void populateAddressItem(const CFdbAddressDesc &addr_desc, NFdbBase::FdbMsgAddressItem *item);
-    void prepareAddress(const CFdbAddressDesc &addr_desc, NFdbBase::FdbMsgAddressList &list,
+    void populateAddressItem(const CFdbAddressDesc &addr_desc, FdbMsgAddressItem *item);
+    void prepareAddress(const CFdbAddressDesc &addr_desc, FdbMsgAddressList &list,
                         int32_t max_exported_level);
-    void prepareAddress(const CFdbAddressDesc &addr_desc, NFdbBase::FdbMsgHostAddress &host_address,
+    void prepareAddress(const CFdbAddressDesc &addr_desc, FdbMsgHostAddress &host_address,
                         int32_t max_exported_level);
     bool allocateUDPPort(const char *ip_address, int32_t &port);
-    void allocateUDPPortForClients(NFdbBase::FdbMsgAddressList &addr_list);
+    void allocateUDPPortForClients(FdbMsgAddressList &addr_list);
     CFdbAddressDesc *findUDPPort(const char *ip_address, int32_t port);
-    void setServiceInfo(NFdbBase::FdbMsgAddressList &addr_list, const char *svc_name,
+    void setServiceInfo(FdbMsgAddressList &addr_list, const char *svc_name,
                         const char *endpoint_name, bool is_local, CBASE_tProcId pid);
-    void setServiceInfo(NFdbBase::FdbMsgAddressList &addr_list, const CSvcRegistryEntry &registry,
+    void setServiceInfo(FdbMsgAddressList &addr_list, const CSvcRegistryEntry &registry,
                         bool is_local, CBASE_tProcId pid);
     
     void importNetInterface(const char *net_interface, bool is_if_name);
     void prepareAddressesToNotify(std::string &best_local_url, CSvcRegistryEntry &reg_entry,
-                                  NFdbBase::FdbMsgAddressList &local_addr_list,
-                                  NFdbBase::FdbMsgAddressList &remote_tcp_addr_list,
-                                  NFdbBase::FdbMsgAddressList &all_addr_list);
+                                  FdbMsgAddressList &local_addr_list,
+                                  FdbMsgAddressList &remote_tcp_addr_list,
+                                  FdbMsgAddressList &all_addr_list);
 
     friend class CInterNameProxy;
     friend class CIntraHostProxy;

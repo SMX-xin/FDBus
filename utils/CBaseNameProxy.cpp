@@ -25,14 +25,14 @@ CBaseNameProxy::CBaseNameProxy()
     : CBaseClient("")
 {}
 
-void CBaseNameProxy::subscribeListener(NFdbBase::FdbNsMsgCode code, const char *svc_name)
+void CBaseNameProxy::subscribeListener(FdbNsMsgCode code, const char *svc_name)
 {
     CFdbMsgSubscribeList subscribe_list;
     addNotifyItem(subscribe_list, code, svc_name);
     subscribe(subscribe_list);
 }
 
-void CBaseNameProxy::unsubscribeListener(NFdbBase::FdbNsMsgCode code, const char *svc_name)
+void CBaseNameProxy::unsubscribeListener(FdbNsMsgCode code, const char *svc_name)
 {
     CFdbMsgSubscribeList subscribe_list;
     addNotifyItem(subscribe_list, code, svc_name);

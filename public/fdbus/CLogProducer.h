@@ -28,7 +28,6 @@ namespace fdbus {
 #define FDB_LOG_QOS FDB_QOS_TRY_SECURE_RELIABLE
 
 class CBaseEndpoint;
-namespace NFdbBase {
 enum FdbMessageLoggerCode
 {
     REQ_FDBUS_LOG               = 0,
@@ -365,7 +364,6 @@ public:
 private:
     int32_t mCacheSize;
 };
-}
 
 class CFdbRawMsgBuilder;
 class CFdbLogCache;

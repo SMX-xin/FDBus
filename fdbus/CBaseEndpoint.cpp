@@ -40,7 +40,7 @@ public:
     {}
     CBaseJob::Ptr mReq;
 protected:
-    void onAsyncError(Ptr &ref, NFdbBase::FdbMsgStatusCode code, const char *reason)
+    void onAsyncError(Ptr &ref, FdbMsgStatusCode code, const char *reason)
     {
         auto reply_msg = castToMessage<CFdbMessage *>(mReq);
         reply_msg->status(mReq, code, reason);
@@ -800,7 +800,7 @@ void CBaseEndpoint::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
     {
         case FDB_SIDEBAND_SESSION_INFO:
         {
-            NFdbBase::FdbSessionInfo sinfo;
+            FdbSessionInfo sinfo;
             CFdbParcelableParser parser(sinfo);
             if (!msg->deserialize(parser))
             {
@@ -827,7 +827,7 @@ void CBaseEndpoint::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
         break;
         case FDB_SIDEBAND_QUERY_SESSION_INFO:
         {
-            NFdbBase::FdbMsgClientTable clt_tbl;
+            FdbMsgClientTable clt_tbl;
             clt_tbl.set_endpoint_name(name().c_str());
             clt_tbl.set_server_name(nsName().c_str());
             if (mContext)
@@ -870,8 +870,8 @@ void CBaseEndpoint::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
                         session->getUDPDestAddr(peer_udp_port);
                         cinfo->set_udp_port(peer_udp_port);
                         int32_t dog_status = mWatchdog ?
-                                    mWatchdog->queryDog(session) : NFdbBase::FDB_DOG_ST_NON_EXIST;
-                        cinfo->set_dog_status((NFdbBase::FdbMsgDogStatus)dog_status);
+                                    mWatchdog->queryDog(session) : FDB_DOG_ST_NON_EXIST;
+                        cinfo->set_dog_status((FdbMsgDogStatus)dog_status);
                         cinfo->set_pid(session->pid());
                         cinfo->set_sid(session->sid());
 
@@ -914,7 +914,7 @@ void CBaseEndpoint::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
         break;
         case FDB_SIDEBAND_QUERY_PEER_SESSION_INFO:
         {
-            NFdbBase::FdbMsgQueryPeerInfo query;
+            FdbMsgQueryPeerInfo query;
             CFdbParcelableParser parser(query);
             if (!msg->deserialize(parser))
             {
@@ -929,7 +929,7 @@ void CBaseEndpoint::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
             }
             else
             {
-                msg->statusf(msg_ref, NFdbBase::FDB_ST_NON_EXIST, "Session %d doesn't exist!", query.sid());
+                msg->statusf(msg_ref, FDB_ST_NON_EXIST, "Session %d doesn't exist!", query.sid());
             }
         }
         break;
@@ -1000,7 +1000,7 @@ void CBaseEndpoint::updateSessionInfo(CFdbSession *session)
             udp_port = socket_info.mAddress->mPort;
         }
     }
-    NFdbBase::FdbSessionInfo sinfo_sent;
+    FdbSessionInfo sinfo_sent;
     sinfo_sent.set_sender_name(mName.c_str());
     sinfo_sent.set_pid((uint32_t)CBaseThread::getPid());
     if (FDB_VALID_PORT(udp_port))

@@ -25,7 +25,7 @@ namespace fdbus {
 CFdbInterfaceTable CSvcAddrUtils::mInterfaceTable;
 
 void CSvcAddrUtils::setServiceInfo(const CFdbSvcAddress &exported_addr,
-                                   NFdbBase::FdbMsgAddressList &export_addr_list)
+                                   FdbMsgAddressList &export_addr_list)
 {
     export_addr_list.set_service_name(exported_addr.mSvcName);
     export_addr_list.set_endpoint_name(exported_addr.mEndpointName);
@@ -77,7 +77,7 @@ bool CSvcAddrUtils::checkExportable(int32_t current, int32_t desired, bool at_le
 }
 
 void CSvcAddrUtils::setAddressItem(const CFdbSocketAddrTbl &exported_item,
-                                   NFdbBase::FdbMsgAddressItem *msg_item)
+                                   FdbMsgAddressItem *msg_item)
 {
     msg_item->fromSocketAddress(exported_item.mAddress);
     msg_item->set_udp_port(exported_item.mUDPPort);
@@ -85,7 +85,7 @@ void CSvcAddrUtils::setAddressItem(const CFdbSocketAddrTbl &exported_item,
 }
 
 void CSvcAddrUtils::populateFromHostInfo(const CFdbSvcAddress &exported_addr,
-                                         NFdbBase::FdbMsgAddressList &export_addr_list,
+                                         FdbMsgAddressList &export_addr_list,
                                          int32_t exportable_level, bool remove)
 {
     setServiceInfo(exported_addr, export_addr_list);
@@ -111,13 +111,13 @@ void CSvcAddrUtils::populateFromHostInfo(const CFdbSvcAddress &exported_addr,
 }
 
 void CSvcAddrUtils::populateFromHostInfo(const tSvcAddrDescTbl &svc_addr_tbl,
-                                         NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl,
+                                         FdbMsgExportableSvcAddress &svc_address_tbl,
                                          int32_t exportable_level)
 {
     for (auto svc_it = svc_addr_tbl.begin(); svc_it != svc_addr_tbl.end(); ++svc_it)
     {
         auto &exported_addr = *svc_it;
-        NFdbBase::FdbMsgAddressList *export_addr_list = 0;
+        FdbMsgAddressList *export_addr_list = 0;
         bool at_least;
         int32_t level;
         if (!getExportable(exportable_level, level, at_least))
@@ -142,7 +142,7 @@ void CSvcAddrUtils::populateFromHostInfo(const tSvcAddrDescTbl &svc_addr_tbl,
     }
 }
 
-void CSvcAddrUtils::populateToHostInfo(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl,
+void CSvcAddrUtils::populateToHostInfo(FdbMsgExportableSvcAddress &svc_address_tbl,
                                      tSvcAddrDescTbl &svc_addr_tbl)
 {
     auto &addr_tbl = svc_address_tbl.svc_address_list();
@@ -155,7 +155,7 @@ void CSvcAddrUtils::populateToHostInfo(NFdbBase::FdbMsgExportableSvcAddress &svc
     }
 }
 
-void CSvcAddrUtils::populateToHostInfo(NFdbBase::FdbMsgAddressList &addr_list, CFdbSvcAddress &exported_addr)
+void CSvcAddrUtils::populateToHostInfo(FdbMsgAddressList &addr_list, CFdbSvcAddress &exported_addr)
 {
     if (addr_list.address_list().vpool().empty())
     {
@@ -179,7 +179,7 @@ void CSvcAddrUtils::populateToHostInfo(NFdbBase::FdbMsgAddressList &addr_list, C
     }
 }
 
-void CSvcAddrUtils::compareSvcTable(NFdbBase::FdbMsgExportableSvcAddress &new_address_tbl,
+void CSvcAddrUtils::compareSvcTable(FdbMsgExportableSvcAddress &new_address_tbl,
                                     tSvcAddrDescTbl &current_svc_tbl,
                                     tSvcAddrDescTbl &added_svc_tbl,
                                     tSvcAddrDescTbl &removed_svc_tbl)
@@ -306,7 +306,7 @@ void CSvcAddrUtils::removeDuplicateService(tSvcAddrDescTbl &original, const tSvc
     }
 }
 
-void CSvcAddrUtils::validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdbSession *session)
+void CSvcAddrUtils::validateUrl(FdbMsgAddressList &msg_addr_list, CFdbSession *session)
 {
     // empty means dropping, so should broadcast anyway
     if (!session || msg_addr_list.address_list().pool().empty())
@@ -321,11 +321,11 @@ void CSvcAddrUtils::validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdb
     std::string peer_ip;
     session->peerIp(peer_ip);
 
-    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem>::tPool &pool =
+    CFdbParcelableArray<FdbMsgAddressItem>::tPool &pool =
                                     msg_addr_list.address_list().vpool();
-    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> best_candidates;
-    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> all_if_candidates;
-    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> fallback_candidates;
+    CFdbParcelableArray<FdbMsgAddressItem> best_candidates;
+    CFdbParcelableArray<FdbMsgAddressItem> all_if_candidates;
+    CFdbParcelableArray<FdbMsgAddressItem> fallback_candidates;
     for (auto it = pool.begin(); it != pool.end(); ++it)
     {
         if ((it->address_type() == FDB_SOCKET_IPC) || (it->tcp_ipc_address() == FDB_LOCAL_HOST))
@@ -369,7 +369,7 @@ void CSvcAddrUtils::validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdb
     }
 }
 
-void CSvcAddrUtils::validateUrl(NFdbBase::FdbMsgExportableSvcAddress &msg_addr_tbl, CFdbSession *session)
+void CSvcAddrUtils::validateUrl(FdbMsgExportableSvcAddress &msg_addr_tbl, CFdbSession *session)
 {
     auto &addr_tbl = msg_addr_tbl.svc_address_list();
     for (auto svc_it = addr_tbl.vpool().begin(); svc_it != addr_tbl.vpool().end(); ++svc_it)
@@ -378,7 +378,7 @@ void CSvcAddrUtils::validateUrl(NFdbBase::FdbMsgExportableSvcAddress &msg_addr_t
     }
 }
 
-void CSvcAddrUtils::verifyUrl(CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> &addr_pool,
+void CSvcAddrUtils::verifyUrl(CFdbParcelableArray<FdbMsgAddressItem> &addr_pool,
                                 CFdbSession *session)
 {
     if (!session || addr_pool.pool().empty())
@@ -412,7 +412,7 @@ void CSvcAddrUtils::verifyUrl(CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> &
     }
 }
 
-void CSvcAddrUtils::verifyUrl(NFdbBase::FdbMsgExportableSvcAddress &msg_addr_tbl, CFdbSession *session)
+void CSvcAddrUtils::verifyUrl(FdbMsgExportableSvcAddress &msg_addr_tbl, CFdbSession *session)
 {
     auto &addr_tbl = msg_addr_tbl.svc_address_list();
     for (auto svc_it = addr_tbl.vpool().begin(); svc_it != addr_tbl.vpool().end(); ++svc_it)

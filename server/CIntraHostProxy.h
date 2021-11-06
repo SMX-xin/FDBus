@@ -29,12 +29,10 @@ class CInterNameProxy;
 class CNameServer;
 class CFdbSession;
 
-namespace NFdbBase {
-    class FdbMsgServiceTable;
-    class FdbMsgHostAddressList;
-    class FdbMsgExportableSvcAddress;
-    class FdbMsgHostAddress;
-}
+class FdbMsgServiceTable;
+class FdbMsgHostAddressList;
+class FdbMsgExportableSvcAddress;
+class FdbMsgHostAddress;
 
 class CIntraHostProxy : public CBaseHostProxy
 {
@@ -52,20 +50,20 @@ public:
     }
     void deleteNameProxy(CInterNameProxy *proxy);
     void prepareQueryService(tPendingServiceReqTbl *pending_tbl,
-                             NFdbBase::FdbMsgServiceTable *svc_tbl);
+                             FdbMsgServiceTable *svc_tbl);
     bool sendQueryServiceReq(CBaseJob::Ptr &msg_ref,
                              tPendingServiceReqTbl *pending_tbl,
-                             NFdbBase::FdbMsgServiceTable *svc_tbl);
+                             FdbMsgServiceTable *svc_tbl);
 
-    void getHostTbl(NFdbBase::FdbMsgHostAddressList &host_tbl);
+    void getHostTbl(FdbMsgHostAddressList &host_tbl);
     std::string &getSelfIp()
     {
         return mSelfIp;
     }
-    void postSvcTable(NFdbBase::FdbMsgExportableSvcAddress &svc_address_tbl);
+    void postSvcTable(FdbMsgExportableSvcAddress &svc_address_tbl);
     void broadcastExternalService(bool remove,FdbMsgCode_t msg_code,
                                   const char *svc_name = 0, CFdbMessage *msg = 0);
-    void dumpExportedSvcInfo(NFdbBase::FdbMsgExportableSvcAddress &svc_info_tbl);
+    void dumpExportedSvcInfo(FdbMsgExportableSvcAddress &svc_info_tbl);
     bool sendQueryExportableServiceReq(CFdbMessage *msg);
 protected:
     void onReply(CBaseJob::Ptr &msg_ref);
@@ -87,9 +85,9 @@ private:
     void hostOffline();
     void isolate(tNameProxyTbl::iterator &it);
 
-    bool importTokens(const NFdbBase::FdbMsgHostAddress &host_addr,
+    bool importTokens(const FdbMsgHostAddress &host_addr,
                                         CBaseEndpoint *endpoint);
-    bool getNsAddress(NFdbBase::FdbMsgHostAddress &host_addr, CFdbSession *session,
+    bool getNsAddress(FdbMsgHostAddress &host_addr, CFdbSession *session,
                       std::string &ns_ip, std::string &ns_url);
     void broadcastOneExtService(CFdbSvcAddress &exported_addr, bool remove, 
                                  FdbMsgCode_t msg_code, CFdbMessage *msg);

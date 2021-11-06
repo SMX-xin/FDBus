@@ -155,7 +155,7 @@ protected:
                 CFdbProtoMsgParser parser(song_id);
                 if (!msg->deserialize(parser))
                 {
-                    msg->status(msg_ref, NFdbBase::FDB_ST_MSG_DECODE_FAIL, "Fail to decode request!");
+                    msg->status(msg_ref, FDB_ST_MSG_DECODE_FAIL, "Fail to decode request!");
                     return;
                 }
 
@@ -183,7 +183,7 @@ protected:
                 // const char *buffer = (char *)msg->getPayloadBuffer();
                 int32_t size = msg->getPayloadSize();
                 FDB_LOG_I("OBJ %d Invoke of raw buffer is received: size: %d\n", this->objId(), size);
-                msg->status(msg_ref, NFdbBase::FDB_ST_OK, "REQ_RAWDATA is processed successfully!");
+                msg->status(msg_ref, FDB_ST_OK, "REQ_RAWDATA is processed successfully!");
             }
             break;
             case REQ_CREATE_MEDIAPLAYER:

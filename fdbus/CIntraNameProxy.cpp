@@ -43,7 +43,7 @@ public:
         , mReqEpId(ep_id)
     {
     }
-    CNSProxyMsg(NFdbBase::CFdbMessageHeader &head
+    CNSProxyMsg(CFdbMessageHeader &head
                       , CFdbSession *session
                       , FdbContextId_t ctx_id
                       , FdbEndpointId_t ep_id)
@@ -60,7 +60,7 @@ public:
     FdbContextId_t mReqCtxId;
     FdbEndpointId_t mReqEpId;
 protected:
-    CFdbMessage *clone(NFdbBase::CFdbMessageHeader &head
+    CFdbMessage *clone(CFdbMessageHeader &head
                        , CFdbSession *session)
     {
         return new CNSProxyMsg(head, session, mReqCtxId, mReqEpId);
@@ -119,7 +119,7 @@ void CIntraNameProxy::listenOnService(const char *svc_name, FdbContextId_t ctx_i
     if (connected())
     {
         CFdbMsgSubscribeList subscribe_list;
-        addNotifyItem(subscribe_list, NFdbBase::NTF_SERVICE_ONLINE, svc_name);
+        addNotifyItem(subscribe_list, NTF_SERVICE_ONLINE, svc_name);
         subscribe(subscribe_list, new CNSProxyMsg(ctx_id, ep_id));
     }
 }
@@ -133,7 +133,7 @@ void CIntraNameProxy::removeServiceListener(const char *svc_name)
 {
     if (connected())
     {
-        unsubscribeListener(NFdbBase::NTF_SERVICE_ONLINE, svc_name);
+        unsubscribeListener(NTF_SERVICE_ONLINE, svc_name);
     }
 }
 
@@ -141,7 +141,7 @@ void CIntraNameProxy::addAddressListener(const char *svc_name)
 {
     if (connected())
     {
-        subscribeListener(NFdbBase::NTF_MORE_ADDRESS, svc_name);
+        subscribeListener(NTF_MORE_ADDRESS, svc_name);
     }
 }
 
@@ -149,7 +149,7 @@ void CIntraNameProxy::removeAddressListener(const char *svc_name)
 {
     if (connected())
     {
-        unsubscribeListener(NFdbBase::NTF_MORE_ADDRESS, svc_name);
+        unsubscribeListener(NTF_MORE_ADDRESS, svc_name);
     }
 }
 
@@ -159,9 +159,9 @@ void CIntraNameProxy::registerService(const char *svc_name, CBaseEndpoint *endpo
     {
         return;
     }
-    CFdbMessage *msg = new CNSProxyMsg(NFdbBase::REQ_ALLOC_SERVICE_ADDRESS,
+    CFdbMessage *msg = new CNSProxyMsg(REQ_ALLOC_SERVICE_ADDRESS,
                                        endpoint->context()->ctxId(), endpoint->epid());
-    NFdbBase::FdbMsgServerName msg_svc_name;
+    FdbMsgServerName msg_svc_name;
     msg_svc_name.set_name(svc_name);
     msg_svc_name.set_endpoint_name(endpoint->name());
     msg_svc_name.set_allow_tcp_normal(endpoint->TCPEnabled());
@@ -177,14 +177,14 @@ void CIntraNameProxy::unregisterService(const char *svc_name)
     {
         return;
     }
-    NFdbBase::FdbMsgServerName msg_svc_name;
+    FdbMsgServerName msg_svc_name;
     msg_svc_name.set_name(svc_name);
     CFdbParcelableBuilder builder(msg_svc_name);
-    send(NFdbBase::REQ_UNREGISTER_SERVICE, builder);
+    send(REQ_UNREGISTER_SERVICE, builder);
 }
 
 void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_t ep_id,
-                                        NFdbBase::FdbMsgAddressList &msg_addr_list, bool is_init_response)
+                                        FdbMsgAddressList &msg_addr_list, bool is_init_response)
 {
     auto svc_name = msg_addr_list.service_name().c_str();
     const std::string &host_name = msg_addr_list.host_name();
@@ -339,7 +339,7 @@ void CIntraNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
     switch (msg->code())
     {
-        case NFdbBase::NTF_SERVICE_ONLINE:
+        case NTF_SERVICE_ONLINE:
         {
             FdbContextId_t ctx_id = FDB_INVALID_ID;
             FdbEndpointId_t ep_id = FDB_INVALID_ID;
@@ -352,14 +352,14 @@ void CIntraNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
             connectToServer(msg, ctx_id, ep_id);
         }
         break;
-        case NFdbBase::NTF_MORE_ADDRESS:
+        case NTF_MORE_ADDRESS:
         {
             bindAddress(msg, FDB_INVALID_ID, FDB_INVALID_ID);
         }
         break;
-        case NFdbBase::NTF_HOST_INFO:
+        case NTF_HOST_INFO:
         {
-            NFdbBase::FdbMsgHostInfo msg_host_info;
+            FdbMsgHostInfo msg_host_info;
             CFdbParcelableParser parser(msg_host_info);
             if (!msg->deserialize(parser))
             {
@@ -370,7 +370,7 @@ void CIntraNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
             mNotificationCenter.notify(name_ready);
         }
         break;
-        case NFdbBase::NTF_WATCHDOG:
+        case NTF_WATCHDOG:
         {
             if (!mNsWatchdogListener)
             {
@@ -398,10 +398,10 @@ void CIntraNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
 }
 
 void CIntraNameProxy::doBindAddress(CFdbBaseContext *context, FdbEndpointId_t ep_id,
-                                    NFdbBase::FdbMsgAddressList &msg_addr_list, bool force_rebind)
+                                    FdbMsgAddressList &msg_addr_list, bool force_rebind)
 {
     auto svc_name = msg_addr_list.service_name().c_str();
-    NFdbBase::FdbMsgAddrBindResults bound_list;
+    FdbMsgAddrBindResults bound_list;
 
     bound_list.service_name(msg_addr_list.service_name());
     auto &container = context->getEndpoints().getContainer();
@@ -510,7 +510,7 @@ void CIntraNameProxy::doBindAddress(CFdbBaseContext *context, FdbEndpointId_t ep
             }
         }
         CFdbParcelableBuilder builder(bound_list);
-        send(NFdbBase::REQ_REGISTER_SERVICE, builder);
+        send(REQ_REGISTER_SERVICE, builder);
         // One name, one server; no servers can bind to the same name!
         break;
     }
@@ -535,7 +535,7 @@ void CIntraNameProxy::onReply(CBaseJob::Ptr &msg_ref)
 
     switch (msg->code())
     {
-        case NFdbBase::REQ_ALLOC_SERVICE_ADDRESS:
+        case REQ_ALLOC_SERVICE_ADDRESS:
         {
             auto nsp_msg = castToMessage<CNSProxyMsg *>(msg_ref);
             bindAddress(msg, nsp_msg->mReqCtxId, nsp_msg->mReqEpId);
@@ -562,10 +562,10 @@ void CIntraNameProxy::onOnline(const CFdbOnlineInfo &info)
     mConnectTimer.disable();
     
     CFdbMsgSubscribeList subscribe_list;
-    addNotifyItem(subscribe_list, NFdbBase::NTF_HOST_INFO);
+    addNotifyItem(subscribe_list, NTF_HOST_INFO);
     if (mNsWatchdogListener)
     {
-        addNotifyItem(subscribe_list, NFdbBase::NTF_WATCHDOG);
+        addNotifyItem(subscribe_list, NTF_WATCHDOG);
     }
     subscribe(subscribe_list);
     
@@ -614,7 +614,7 @@ void CIntraNameProxy::doRegisterNsWatchdogListener(tNsWatchdogListenerFn &watchd
     if (connected())
     {
         CFdbMsgSubscribeList subscribe_list;
-        addNotifyItem(subscribe_list, NFdbBase::NTF_WATCHDOG);
+        addNotifyItem(subscribe_list, NTF_WATCHDOG);
         subscribe(subscribe_list);
     }
 }
@@ -627,7 +627,7 @@ void CIntraNameProxy::registerNsWatchdogListener(tNsWatchdogListenerFn &watchdog
     }
 }
 
-void CIntraNameProxy::validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdbSession *session)
+void CIntraNameProxy::validateUrl(FdbMsgAddressList &msg_addr_list, CFdbSession *session)
 {
     if (!session || msg_addr_list.address_list().pool().empty())
     {
@@ -639,12 +639,12 @@ void CIntraNameProxy::validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CF
     //           3) order of interface:
     //              UDS -> FDB_LOCAL_HOST -> identical to peer -> all interface (should be replaced) -> others
 
-    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem>::tPool &pool =
+    CFdbParcelableArray<FdbMsgAddressItem>::tPool &pool =
                                     msg_addr_list.address_list().vpool();
-    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> ipc_candidates;
-    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> localhost_candidates;
-    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> all_if_candidates;
-    CFdbParcelableArray<NFdbBase::FdbMsgAddressItem> fallback_candidates;
+    CFdbParcelableArray<FdbMsgAddressItem> ipc_candidates;
+    CFdbParcelableArray<FdbMsgAddressItem> localhost_candidates;
+    CFdbParcelableArray<FdbMsgAddressItem> all_if_candidates;
+    CFdbParcelableArray<FdbMsgAddressItem> fallback_candidates;
     for (auto it = pool.begin(); it != pool.end(); ++it)
     {
         if (it->address_type() == FDB_SOCKET_IPC)
@@ -704,7 +704,7 @@ public:
         , mReqEpId(ep_id)
     {}
 
-    NFdbBase::FdbMsgAddressList mAddressList;
+    FdbMsgAddressList mAddressList;
     bool mIsInitResponse;
     FdbEndpointId_t mReqEpId;
 };
@@ -751,7 +751,7 @@ public:
         , mReqEpId(ep_id)
     {}
 
-    NFdbBase::FdbMsgAddressList mAddressList;
+    FdbMsgAddressList mAddressList;
     bool mForceRebind;
     FdbEndpointId_t mReqEpId;
 };

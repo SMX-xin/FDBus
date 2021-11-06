@@ -144,14 +144,14 @@ void CJniClient::onReply(CBaseJob::Ptr &msg_ref)
     JNIEnv *env = CGlobalParam::obtainJniEnv();
     if (env)
     {
-        int32_t error_code = NFdbBase::FDB_ST_OK;
+        int32_t error_code = FDB_ST_OK;
         if (msg->isStatus())
         {
             std::string reason;
             if (!msg->decodeStatus(error_code, reason))
             {
                 FDB_LOG_E("onReply: fail to decode status!\n");
-                error_code = NFdbBase::FDB_ST_MSG_DECODE_FAIL;
+                error_code = FDB_ST_MSG_DECODE_FAIL;
             }
         }
 
@@ -193,14 +193,14 @@ void CJniClient::onGetEvent(CBaseJob::Ptr &msg_ref)
     if (env)
     {
         auto msg = castToMessage<CFdbMessage *>(msg_ref);
-        int32_t error_code = NFdbBase::FDB_ST_OK;
+        int32_t error_code = FDB_ST_OK;
         if (msg->isStatus())
         {
             std::string reason;
             if (!msg->decodeStatus(error_code, reason))
             {
                 FDB_LOG_E("onReply: fail to decode status!\n");
-                error_code = NFdbBase::FDB_ST_MSG_DECODE_FAIL;
+                error_code = FDB_ST_MSG_DECODE_FAIL;
             }
         }
 
@@ -453,14 +453,14 @@ JNIEXPORT jobject JNICALL Java_ipc_fdbus_FdbusClient_fdb_1invoke_1sync
         return 0;
     }
 
-    int32_t error_code = NFdbBase::FDB_ST_OK;
+    int32_t error_code = FDB_ST_OK;
     if (invoke_msg->isStatus())
     {
         std::string reason;
         if (!invoke_msg->decodeStatus(error_code, reason))
         {
             FDB_LOG_E("onReply: fail to decode status!\n");
-            error_code = NFdbBase::FDB_ST_MSG_DECODE_FAIL;
+            error_code = FDB_ST_MSG_DECODE_FAIL;
         }
     }
 
@@ -777,14 +777,14 @@ JNIEXPORT jobject JNICALL Java_ipc_fdbus_FdbusClient_fdb_1get_1event_1sync
         return 0;
     }
     
-    int32_t error_code = NFdbBase::FDB_ST_OK;
+    int32_t error_code = FDB_ST_OK;
     if (invoke_msg->isStatus())
     {
         std::string reason;
         if (!invoke_msg->decodeStatus(error_code, reason))
         {
             FDB_LOG_E("onReply: fail to decode status!\n");
-            error_code = NFdbBase::FDB_ST_MSG_DECODE_FAIL;
+            error_code = FDB_ST_MSG_DECODE_FAIL;
         }
     }
     

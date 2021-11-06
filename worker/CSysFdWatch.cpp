@@ -179,7 +179,7 @@ void CSysFdWatch::submitOutput(const uint8_t *msg_buffer, int32_t msg_size,
             auto logger = FDB_CONTEXT->getLogger();
             if (logger)
             {
-                logger->sendLog(NFdbBase::REQ_FDBUS_LOG, log_buffer, log_size);
+                logger->sendLog(REQ_FDBUS_LOG, log_buffer, log_size);
             }
             delete[] log_buffer;
         }
@@ -254,7 +254,7 @@ void CSysFdWatch::processOutput()
                 auto logger = FDB_CONTEXT->getLogger();
                 if (logger)
                 {
-                    logger->sendLog(NFdbBase::REQ_FDBUS_LOG, chunk->mLogBuffer, chunk->mLogSize);
+                    logger->sendLog(REQ_FDBUS_LOG, chunk->mLogBuffer, chunk->mLogSize);
                 }
             }
             delete chunk;

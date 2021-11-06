@@ -24,7 +24,6 @@
 
 namespace ipc {
 namespace fdbus {
-namespace NFdbBase {
 class CFdbMessageHeader : public IFdbParcelable
 {
 public:
@@ -381,7 +380,6 @@ private:
     uint8_t mOptions;
         static const uint8_t mMaskHasUDPPort = 1 << 0;
 };
-}
 }
 }
 #endif

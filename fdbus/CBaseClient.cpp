@@ -343,7 +343,7 @@ void CBaseClient::updateSecurityLevel(CFdbSession *session)
 {
     if (!mTokens.empty())
     {
-        NFdbBase::FdbAuthentication authen;
+        FdbAuthentication authen;
         for (auto it = mTokens.begin(); it != mTokens.end(); ++it)
         {
             authen.token_list().add_tokens(*it);

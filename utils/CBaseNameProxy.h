@@ -37,9 +37,9 @@ public:
     virtual void removeServiceListener(const char *svc_name) {}
 
 protected:
-    void subscribeListener(NFdbBase::FdbNsMsgCode code, const char *svc_name);
-    void unsubscribeListener(NFdbBase::FdbNsMsgCode code, const char *svc_name);
-    virtual void validateUrl(NFdbBase::FdbMsgAddressList &msg_addr_list, CFdbSession *session) {}
+    void subscribeListener(FdbNsMsgCode code, const char *svc_name);
+    void unsubscribeListener(FdbNsMsgCode code, const char *svc_name);
+    virtual void validateUrl(FdbMsgAddressList &msg_addr_list, CFdbSession *session) {}
 };
 }
 }

@@ -266,14 +266,14 @@ void CGlobalParam::callAction(jobject callback, CBaseJob::Ptr &msg_ref, ECallbak
     else if (type == REPLY)
     {
         int32_t error_code;
-        error_code = NFdbBase::FDB_ST_OK;
+        error_code = FDB_ST_OK;
         if (msg->isStatus())
         {
             std::string reason;
             if (!msg->decodeStatus(error_code, reason))
             {
                 FDB_LOG_E("onReply: fail to decode status!\n");
-                error_code = NFdbBase::FDB_ST_MSG_DECODE_FAIL;
+                error_code = FDB_ST_MSG_DECODE_FAIL;
             }
         }
         jmethodID constructor;

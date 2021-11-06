@@ -91,8 +91,8 @@ void CLogProducer::sendCheckpoint(const char *check_point)
 void CLogProducer::onOnline(const CFdbOnlineInfo &info)
 {
     CFdbMsgSubscribeList subscribe_list;
-    addNotifyItem(subscribe_list, NFdbBase::NTF_LOGGER_CONFIG);
-    addNotifyItem(subscribe_list, NFdbBase::NTF_TRACE_CONFIG);
+    addNotifyItem(subscribe_list, NTF_LOGGER_CONFIG);
+    addNotifyItem(subscribe_list, NTF_TRACE_CONFIG);
     subscribe(subscribe_list);
     if (mLogCache)
     {
@@ -115,9 +115,9 @@ void CLogProducer::onBroadcast(CBaseJob::Ptr &msg_ref)
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
     switch (msg->code())
     {
-        case NFdbBase::NTF_LOGGER_CONFIG:
+        case NTF_LOGGER_CONFIG:
         {
-            NFdbBase::FdbMsgLogConfig cfg;
+            FdbMsgLogConfig cfg;
             CFdbParcelableParser parser(cfg);
             if (!msg->deserialize(parser))
             {
@@ -138,9 +138,9 @@ void CLogProducer::onBroadcast(CBaseJob::Ptr &msg_ref)
             mReverseBusNames = cfg.reverse_bus_name();
         }
         break;
-        case NFdbBase::NTF_TRACE_CONFIG:
+        case NTF_TRACE_CONFIG:
         {
-            NFdbBase::FdbTraceConfig cfg;
+            FdbTraceConfig cfg;
             CFdbParcelableParser parser(cfg);
             if (!msg->deserialize(parser))
             {
@@ -360,7 +360,7 @@ void CLogProducer::logFDBus(CFdbMessage *msg, const char *receiver_name,
 {
     CFdbRawMsgBuilder builder;
     logFDBus(msg, receiver_name, endpoint, session_qos, builder);
-    sendLog(NFdbBase::REQ_FDBUS_LOG, builder);
+    sendLog(REQ_FDBUS_LOG, builder);
 }
 
 bool CLogProducer::checkLogTraceEnabled(EFdbLogLevel log_level, const char *tag)
@@ -406,7 +406,7 @@ void CLogProducer::logTrace(EFdbLogLevel log_level, const char *tag, const char 
                          << option
                          << info;
 
-    sendLog(NFdbBase::REQ_TRACE_LOG, builder);
+    sendLog(REQ_TRACE_LOG, builder);
 }
 
 void CLogProducer::printTrace(EFdbLogLevel log_level, const char *tag, const char *info)

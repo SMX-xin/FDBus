@@ -28,7 +28,7 @@ CBaseHostProxy::CBaseHostProxy(const char *host_url)
     {
         mHostUrl = host_url;
     }
-    mNotifyHdl.registerCallback(NFdbBase::NTF_HEART_BEAT, &CBaseHostProxy::onHeartbeatOk);
+    mNotifyHdl.registerCallback(NTF_HEART_BEAT, &CBaseHostProxy::onHeartbeatOk);
     mConnectTimer.attach(mContext, false);
 }
 
@@ -76,7 +76,7 @@ void CBaseHostProxy::onOnline(const CFdbOnlineInfo &info)
 {
     mConnectTimer.disable();
     CFdbMsgSubscribeList subscribe_list;
-    addNotifyItem(subscribe_list, NFdbBase::NTF_HEART_BEAT);
+    addNotifyItem(subscribe_list, NTF_HEART_BEAT);
     subscribe(subscribe_list, 0);
 }
 
@@ -87,7 +87,7 @@ void CBaseHostProxy::onOffline(const CFdbOnlineInfo &info)
 
 void CBaseHostProxy::onHeartbeatOk(CBaseJob::Ptr &msg_ref)
 {
-    send(NFdbBase::REQ_HEARTBEAT_OK);
+    send(REQ_HEARTBEAT_OK);
     mConnectTimer.startHeartbeatMode();
 }
 

@@ -143,7 +143,7 @@ protected:
                 CFdbProtoMsgParser parser(song_id);
                 if (!msg->deserialize(parser))
                 {
-                    msg->status(msg_ref, NFdbBase::FDB_ST_MSG_DECODE_FAIL, "Fail to decode request!");
+                    msg->status(msg_ref, FDB_ST_MSG_DECODE_FAIL, "Fail to decode request!");
                     return;
                 }
 
@@ -166,7 +166,7 @@ protected:
                 // const char *buffer = (char *)msg->getPayloadBuffer();
                 int32_t size = msg->getPayloadSize();
                 FDB_LOG_I("Invoke of raw buffer is received: size: %d, sender: %s\n", size, msg->senderName().c_str());
-                //msg->status(msg_ref, NFdbBase::FDB_ST_OK, "REQ_RAWDATA is processed successfully!");
+                //msg->status(msg_ref, FDB_ST_OK, "REQ_RAWDATA is processed successfully!");
                 CFdbParcelableArray<CPerson> persions;
                 {
                     CPerson *p = persions.Add();

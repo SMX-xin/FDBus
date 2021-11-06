@@ -67,11 +67,11 @@ protected:
         {
             case FDB_SIDEBAND_QUERY_EVT_CACHE:
             {
-                NFdbBase::FdbMsgEventCache event_tbl;
+                FdbMsgEventCache event_tbl;
                 CFdbParcelableParser parser(event_tbl);
                 if (!msg->deserialize(parser))
                 {
-                    fprintf(stderr, "CEventFetcher: unable to decode NFdbBase::FdbMsgHostAddressList.\n");
+                    fprintf(stderr, "CEventFetcher: unable to decode FdbMsgHostAddressList.\n");
                     quit();
                 }
                 printEvents(event_tbl);
@@ -106,7 +106,7 @@ private:
         exit(0);
     }
 
-    void printEvents(NFdbBase::FdbMsgEventCache &event_tbl)
+    void printEvents(FdbMsgEventCache &event_tbl)
     {
         auto &event_list = event_tbl.cache();
         printf("| %-10s | %-32s | %-10s |\n", "**EVENT**", "**TOPIC**", "**SIZE**");

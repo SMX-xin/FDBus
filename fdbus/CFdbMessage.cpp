@@ -45,7 +45,7 @@ public:
 protected:
     void run()
     {
-        mSession->terminateMessage(mMsgSn, NFdbBase::FDB_ST_TIMEOUT, "Message is destroyed due to timeout.");
+        mSession->terminateMessage(mMsgSn, FDB_ST_TIMEOUT, "Message is destroyed due to timeout.");
     }
 private:
     CFdbSession *mSession;
@@ -132,7 +132,7 @@ CFdbMessage::CFdbMessage(FdbMsgCode_t code, CFdbMessage *msg, const char *filter
     }
 }
 
-CFdbMessage::CFdbMessage(NFdbBase::CFdbMessageHeader &head
+CFdbMessage::CFdbMessage(CFdbMessageHeader &head
                          , CBaseSession *session
                         )
     : mType(FDB_MT_REPLY)
@@ -309,7 +309,7 @@ bool CFdbMessage::feedback(CBaseJob::Ptr &msg_ref
 {
     if (!mContext)
     {
-        setStatusMsg(NFdbBase::FDB_ST_UNABLE_TO_SEND, "no context");
+        setStatusMsg(FDB_ST_UNABLE_TO_SEND, "no context");
         return false;
     }
     mType = type;
@@ -318,7 +318,7 @@ bool CFdbMessage::feedback(CBaseJob::Ptr &msg_ref
     if (!mContext->sendAsync(msg_ref))
     {
         mFlag &= ~MSG_FLAG_REPLIED;
-        setStatusMsg(NFdbBase::FDB_ST_UNABLE_TO_SEND, "Fail to send job to context");
+        setStatusMsg(FDB_ST_UNABLE_TO_SEND, "Fail to send job to context");
         return false;
     }
     return true;
@@ -346,7 +346,7 @@ bool CFdbMessage::reply(CBaseJob::Ptr &msg_ref
     auto fdb_msg = castToMessage<CFdbMessage *>(msg_ref);
     if (!fdb_msg->mContext)
     {
-        fdb_msg->setStatusMsg(NFdbBase::FDB_ST_UNABLE_TO_SEND, "no context");
+        fdb_msg->setStatusMsg(FDB_ST_UNABLE_TO_SEND, "no context");
         return false;
     }
     if (fdb_msg->mFlag & MSG_FLAG_NOREPLY_EXPECTED)
@@ -365,7 +365,7 @@ bool CFdbMessage::reply(CBaseJob::Ptr &msg_ref
     if (!fdb_msg->mContext->sendAsync(msg_ref))
     {
         fdb_msg->mFlag &= ~MSG_FLAG_REPLIED;
-        fdb_msg->setStatusMsg(NFdbBase::FDB_ST_UNABLE_TO_SEND, "Fail to send job to context");
+        fdb_msg->setStatusMsg(FDB_ST_UNABLE_TO_SEND, "Fail to send job to context");
         return false;
     }
     return true;
@@ -398,7 +398,7 @@ bool CFdbMessage::status(CBaseJob::Ptr &msg_ref, int32_t error_code, const char 
     auto fdb_msg = castToMessage<CFdbMessage *>(msg_ref);
     if (!fdb_msg->mContext)
     {
-        fdb_msg->setStatusMsg(NFdbBase::FDB_ST_UNABLE_TO_SEND, "no context");
+        fdb_msg->setStatusMsg(FDB_ST_UNABLE_TO_SEND, "no context");
         return false;
     }
     if (fdb_msg->mFlag & MSG_FLAG_NOREPLY_EXPECTED)
@@ -409,7 +409,7 @@ bool CFdbMessage::status(CBaseJob::Ptr &msg_ref, int32_t error_code, const char 
     fdb_msg->setCallable(std::bind(&CFdbMessage::dispatchMsg, fdb_msg, _1));
     if (!fdb_msg->mContext->sendAsync(msg_ref))
     {
-        fdb_msg->setStatusMsg(NFdbBase::FDB_ST_UNABLE_TO_SEND, "Fail to send job to context");
+        fdb_msg->setStatusMsg(FDB_ST_UNABLE_TO_SEND, "Fail to send job to context");
         return false;
     }
     return true;
@@ -433,7 +433,7 @@ bool CFdbMessage::submit(CBaseJob::Ptr &msg_ref
 {
     if (!mContext)
     {
-        setStatusMsg(NFdbBase::FDB_ST_UNABLE_TO_SEND, "no context");
+        setStatusMsg(FDB_ST_UNABLE_TO_SEND, "no context");
         return false;
     }
     bool sync = !!(tx_flag & FDB_MSG_TX_SYNC);
@@ -473,7 +473,7 @@ bool CFdbMessage::submit(CBaseJob::Ptr &msg_ref
     }
     if (!ret)
     {
-        setStatusMsg(NFdbBase::FDB_ST_UNABLE_TO_SEND, "Fail to send job to context");
+        setStatusMsg(FDB_ST_UNABLE_TO_SEND, "Fail to send job to context");
     }
     return !(mFlag & MSG_FLAG_STATUS);
 }
@@ -565,14 +565,14 @@ bool CFdbMessage::broadcast()
 {
    if (!mContext)
    {
-        setStatusMsg(NFdbBase::FDB_ST_UNABLE_TO_SEND, "no context!");
+        setStatusMsg(FDB_ST_UNABLE_TO_SEND, "no context!");
         return false;
    }
    mType = FDB_MT_BROADCAST;
    setCallable(std::bind(&CFdbMessage::dispatchMsg, this, _1));
    if (!mContext->sendAsync(this))
    {
-        setStatusMsg(NFdbBase::FDB_ST_UNABLE_TO_SEND, "Fail to send job to context");
+        setStatusMsg(FDB_ST_UNABLE_TO_SEND, "Fail to send job to context");
         return false;
    }
    return true;
@@ -633,7 +633,7 @@ bool CFdbMessage::buildHeader(CBaseSession *session)
         // accomodate head.
         serialize(0, 0);
     }
-    NFdbBase::CFdbMessageHeader msg_hdr;
+    CFdbMessageHeader msg_hdr;
     msg_hdr.set_type(mType);
     msg_hdr.set_serial_number(mSn);
     msg_hdr.set_code(mCode);
@@ -825,11 +825,11 @@ void CFdbMessage::doRequest(Ptr &ref)
     {
         if (mFlag & MSG_FLAG_SYNC_REPLY)
         {
-            setStatusMsg(NFdbBase::FDB_ST_INVALID_ID, reason);
+            setStatusMsg(FDB_ST_INVALID_ID, reason);
         }
         else
         {
-            onAsyncError(ref, NFdbBase::FDB_ST_INVALID_ID, reason);
+            onAsyncError(ref, FDB_ST_INVALID_ID, reason);
         }
     }
 }
@@ -906,7 +906,7 @@ void CFdbMessage::doBroadcast(Ptr &ref)
 
     if (!success)
     {
-        onAsyncError(ref, NFdbBase::FDB_ST_INVALID_ID, reason);
+        onAsyncError(ref, FDB_ST_INVALID_ID, reason);
     }
 }
 
@@ -917,14 +917,14 @@ void CFdbMessage::setStatusMsg(int32_t error_code, const char *description, EFdb
         mType = type;
     }
 
-    if (error_code < NFdbBase::FDB_ST_OK)
+    if (error_code < FDB_ST_OK)
     {
         mFlag |= MSG_FLAG_ERROR;
     }
 
     mFlag |= (MSG_FLAG_STATUS | MSG_FLAG_REPLIED);
 
-    NFdbBase::FdbMsgErrorInfo error_info;
+    FdbMsgErrorInfo error_info;
     error_info.set_error_code(error_code);
     if (description)
     {
@@ -1032,7 +1032,7 @@ void CFdbMessage::parseTimestamp(const CFdbMsgMetadata *metadata
 
 bool CFdbMessage::decodeStatus(int32_t &error_code, std::string &description)
 {
-    NFdbBase::FdbMsgErrorInfo error_msg;
+    FdbMsgErrorInfo error_msg;
     CFdbParcelableParser parser(error_msg);
     bool ret = deserialize(parser);
     if (ret)
@@ -1043,7 +1043,7 @@ bool CFdbMessage::decodeStatus(int32_t &error_code, std::string &description)
     return ret;
 }
 
-void CFdbMessage::update(NFdbBase::CFdbMessageHeader &head, CFdbMsgPrefix &prefix)
+void CFdbMessage::update(CFdbMessageHeader &head, CFdbMsgPrefix &prefix)
 {
     mFlag = (mFlag & ~MSG_GLOBAL_FLAG_MASK) | (head.flag() & MSG_GLOBAL_FLAG_MASK);
     //mCode = head.code();
@@ -1122,7 +1122,7 @@ void CFdbMessage::checkLogEnabled(const CFdbBaseObject *object)
     }
 }
 
-void CFdbMessage::encodeDebugInfo(NFdbBase::CFdbMessageHeader &msg_hdr)
+void CFdbMessage::encodeDebugInfo(CFdbMessageHeader &msg_hdr)
 {
     if (!mTimeStamp)
     {
@@ -1155,7 +1155,7 @@ void CFdbMessage::encodeDebugInfo(NFdbBase::CFdbMessageHeader &msg_hdr)
     }
 }
 
-void CFdbMessage::decodeDebugInfo(NFdbBase::CFdbMessageHeader &msg_hdr)
+void CFdbMessage::decodeDebugInfo(CFdbMessageHeader &msg_hdr)
 {
     if (!mTimeStamp)
     {
@@ -1317,7 +1317,7 @@ void CFdbMessage::callbackWithAutoReply(CBaseJob::Ptr &msg_ref, tCallableFn &fun
         {
         }
     }
-    autoReply(msg_ref, NFdbBase::FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
+    autoReply(msg_ref, FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
 }
 }
 }
