@@ -63,13 +63,8 @@ public:
     {
         return mIpAddress;
     }
-    bool connectToNameServer();
     bool queryServiceTbl(CFdbMessage *msg);
 
-    const std::string &getNsUrl() const
-    {
-        return mNsUrl;
-    }
     const std::string &getHostName() const
     {
         return mHostName;
@@ -77,6 +72,9 @@ public:
 protected:
     void onBroadcast(CBaseJob::Ptr &msg_ref);
     void onReply(CBaseJob::Ptr &msg_ref);
+    void onOnline(const CFdbOnlineInfo &info);
+    void onOffline(const CFdbOnlineInfo &info);
+
     CIntraHostProxy *mHostProxy;
     void subscribeListener(FdbNsMsgCode code
                          , const char *svc_name
@@ -84,7 +82,6 @@ protected:
     void validateUrl(FdbMsgAddressList &msg_addr_list, CFdbSession *session);
 private:
     std::string mIpAddress;
-    std::string mNsUrl;
     std::string mHostName;
 };
 }

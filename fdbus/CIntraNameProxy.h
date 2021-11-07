@@ -19,7 +19,6 @@
 
 #include <vector>
 #include <string>
-#include <fdbus/CMethodLoopTimer.h>
 #include <fdbus/CNotificationCenter.h>
 #include <fdbus/CFdbContext.h>
 #include <fdbus/CMethodJob.h>
@@ -48,16 +47,11 @@ public:
     void removeAddressListener(const char *svc_name);
     void registerService(const char *svc_name, CBaseEndpoint *endpoint);
     void unregisterService(const char *svc_name);
-    bool connectToNameServer();
     std::string &hostName()
     {
         return mHostName;
     }
     void registerHostNameReadyNotify(CBaseNotification<CHostNameReady> *notification);
-    void enableNsMonitor(bool enb)
-    {
-        mEnableReconnectToNS = enb;
-    }
     void registerNsWatchdogListener(tNsWatchdogListenerFn &watchdog_listener);
     
 protected:
@@ -69,13 +63,6 @@ protected:
     
 private:
     std::string mHostName;
-    class CConnectTimer : public CMethodLoopTimer<CIntraNameProxy>
-    {
-    public:
-        CConnectTimer(CIntraNameProxy *proxy);
-        void fire();
-    };
-    CConnectTimer mConnectTimer;
     class CHostNameNotificationCenter : public CBaseNotificationCenter<CHostNameReady>
     {
     public:
@@ -98,11 +85,8 @@ private:
         CIntraNameProxy *mHostProxy;
     };
     CHostNameNotificationCenter mNotificationCenter;
-    bool mEnableReconnectToNS;
     tNsWatchdogListenerFn mNsWatchdogListener;
 
-    void onConnectTimer(CMethodLoopTimer<CIntraNameProxy> *timer);
-    
     void doConnectToServer(CFdbBaseContext *context, FdbEndpointId_t ep_id,
                            FdbMsgAddressList &msg_addr_list, bool is_init_response);
     void doBindAddress(CFdbBaseContext *context, FdbEndpointId_t ep_id,

@@ -68,50 +68,17 @@ protected:
 };
 
 CIntraNameProxy::CIntraNameProxy()
-    : mConnectTimer(this)
-    , mNotificationCenter(this)
-    , mEnableReconnectToNS(true)
+    : mNotificationCenter(this)
     , mNsWatchdogListener(0)
 {
     mName  = std::to_string(CBaseThread::getPid());
     mName += "-nsproxy(local)";
-    worker(mContext);
-    mConnectTimer.attach(mContext, false);
-}
-
-bool CIntraNameProxy::connectToNameServer()
-{
-    if (connected())
-    {
-        return true;
-    }
-    const char *url;
 #if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
-    url = CNsConfig::getNameServerTCPUrl(TCPSecureEnabled());
+    mNsUrl = CNsConfig::getNameServerTCPUrl(TCPSecureEnabled());
 #else
-    url = CNsConfig::getNameServerIPCUrl();
+    mNsUrl = CNsConfig::getNameServerIPCUrl();
 #endif
-    // timer will stop if connected since onOnline() will be called
-    // upon success
-    doConnect(url);
-    if (!connected())
-    {
-        mConnectTimer.fire();
-        return false;
-    }
-
-    return true;
-}
-
-CIntraNameProxy::CConnectTimer::CConnectTimer(CIntraNameProxy *proxy)
-    : CMethodLoopTimer<CIntraNameProxy>(CNsConfig::getNsReconnectInterval(), false,
-                                   proxy, &CIntraNameProxy::onConnectTimer)
-{
-}
-
-void CIntraNameProxy::CConnectTimer::fire()
-{
-    enableOneShot(CNsConfig::getNsReconnectInterval());
+    worker(mContext);
 }
 
 void CIntraNameProxy::listenOnService(const char *svc_name, FdbContextId_t ctx_id, FdbEndpointId_t ep_id)
@@ -546,21 +513,10 @@ void CIntraNameProxy::onReply(CBaseJob::Ptr &msg_ref)
     }
 }
 
-void CIntraNameProxy::onConnectTimer(CMethodLoopTimer<CIntraNameProxy> *timer)
-{
-#if 0
-    LOG_E("CIntraNameProxy: Reconnecting to name server...\n");
-#endif
-    if (mEnableReconnectToNS)
-    {
-        connectToNameServer();
-    }
-}
-
 void CIntraNameProxy::onOnline(const CFdbOnlineInfo &info)
 {
-    mConnectTimer.disable();
-    
+    CBaseNameProxy::onOnline(info);
+
     CFdbMsgSubscribeList subscribe_list;
     addNotifyItem(subscribe_list, NTF_HOST_INFO);
     if (mNsWatchdogListener)
@@ -574,10 +530,7 @@ void CIntraNameProxy::onOnline(const CFdbOnlineInfo &info)
 
 void CIntraNameProxy::onOffline(const CFdbOnlineInfo &info)
 {
-    if (mEnableReconnectToNS)
-    {
-        mConnectTimer.fire();
-    }
+    CBaseNameProxy::onOffline(info);
 }
 
 void CIntraNameProxy::registerHostNameReadyNotify(CBaseNotification<CHostNameReady> *notification)

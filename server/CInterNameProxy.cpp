@@ -75,38 +75,17 @@ CInterNameProxy::CInterNameProxy(CIntraHostProxy *host_proxy,
                                  const std::string &host_name)
     : mHostProxy(host_proxy)
     , mIpAddress(host_ip)
-    , mNsUrl(ns_url)
     , mHostName(host_name)
 {
     mName = host_proxy->nameServer()->hostName();
     mName += "(remote)";
+
+    mNsUrl = ns_url;
 }
 
 CInterNameProxy::~CInterNameProxy()
 {
     mHostProxy->deleteNameProxy(this);
-}
-
-bool CInterNameProxy::connectToNameServer()
-{
-    if (connected())
-    {
-        return true;
-    }
-    if (mNsUrl.empty())
-    {
-        LOG_E("CInterNameProxy: Unable to connect to name server since URL is not set.\n");
-        return false;
-    }
-    
-    doConnect(mNsUrl.c_str());
-    if (!connected())
-    {
-        LOG_E("CInterNameProxy: Unable to connect to name server %s.\n", mNsUrl.c_str());
-        return false;
-    }
-
-    return true;
 }
 
 void CInterNameProxy::addServiceListener(const char *svc_name)
@@ -288,6 +267,15 @@ void CInterNameProxy::onReply(CBaseJob::Ptr &msg_ref)
         default:
         break;
     }
+}
+
+void CInterNameProxy::onOnline(const CFdbOnlineInfo &info)
+{
+    CBaseNameProxy::onOnline(info);
+}
+void CInterNameProxy::onOffline(const CFdbOnlineInfo &info)
+{
+    CBaseNameProxy::onOffline(info);
 }
 
 void CInterNameProxy::subscribeListener(FdbNsMsgCode code

@@ -18,12 +18,17 @@
 #include "CBaseNameProxy.h"
 #include <fdbus/CBaseSocketFactory.h>
 #include <utils/CNsConfig.h>
+#include <fdbus/CFdbBaseContext.h>
 
 namespace ipc {
 namespace fdbus {
 CBaseNameProxy::CBaseNameProxy()
     : CBaseClient("")
-{}
+    , mEnableReconnectToNS(true)
+    , mConnectTimer(this)
+{
+    mConnectTimer.attach(mContext, false);
+}
 
 void CBaseNameProxy::subscribeListener(FdbNsMsgCode code, const char *svc_name)
 {
@@ -38,5 +43,58 @@ void CBaseNameProxy::unsubscribeListener(FdbNsMsgCode code, const char *svc_name
     addNotifyItem(subscribe_list, code, svc_name);
     unsubscribe(subscribe_list);
 }
+
+void CBaseNameProxy::CConnectTimer::fire()
+{
+    enableOneShot(CNsConfig::getNsReconnectInterval());
+}
+
+void CBaseNameProxy::onConnectTimer(CMethodLoopTimer<CBaseNameProxy> *timer)
+{
+#if 0
+    LOG_E("CBaseNameProxy: Reconnecting to name server...\n");
+#endif
+    if (mEnableReconnectToNS)
+    {
+        connectToNameServer();
+    }
+}
+
+void CBaseNameProxy::onOnline(const CFdbOnlineInfo &info)
+{
+    mConnectTimer.disable();
+}
+void CBaseNameProxy::onOffline(const CFdbOnlineInfo &info)
+{
+    if (mEnableReconnectToNS)
+    {
+        mConnectTimer.fire();
+    }
+}
+
+bool CBaseNameProxy::connectToNameServer()
+{
+    if (connected())
+    {
+        return true;
+    }
+    // timer will stop if connected since onOnline() will be called
+    // upon success
+    doConnect(mNsUrl.c_str());
+    if (!connected())
+    {
+        mConnectTimer.fire();
+        return false;
+    }
+
+    return true;
+}
+
+CBaseNameProxy::CConnectTimer::CConnectTimer(CBaseNameProxy *proxy)
+    : CMethodLoopTimer<CBaseNameProxy>(CNsConfig::getNsReconnectInterval(), false,
+                                   proxy, &CBaseNameProxy::onConnectTimer)
+{
+}
+
 }
 }

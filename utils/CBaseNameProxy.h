@@ -21,6 +21,7 @@
 #include <fdbus/CBaseClient.h>
 #include <server/CFdbIfNameServer.h>
 #include <fdbus/CBaseJob.h>
+#include <fdbus/CMethodLoopTimer.h>
 
 namespace ipc {
 namespace fdbus {
@@ -31,15 +32,41 @@ class CBaseNameProxy : public CBaseClient
 public:
     CBaseNameProxy();
 
-    virtual bool connectToNameServer() {return false;}
     virtual void addServiceListener(const char *svc_name) {}
     virtual void addServiceListener(const char *svc_name, CBaseJob::Ptr &msg_ref) {}
     virtual void removeServiceListener(const char *svc_name) {}
+    void enableNsMonitor(bool enb)
+    {
+        mEnableReconnectToNS = enb;
+    }
+
+    const std::string &getNsUrl() const
+    {
+        return mNsUrl;
+    }
+
+    bool connectToNameServer();
 
 protected:
+    bool mEnableReconnectToNS;
+    class CConnectTimer : public CMethodLoopTimer<CBaseNameProxy>
+    {
+    public:
+        CConnectTimer(CBaseNameProxy *proxy);
+        void fire();
+    };
+    CConnectTimer mConnectTimer;
+
     void subscribeListener(FdbNsMsgCode code, const char *svc_name);
     void unsubscribeListener(FdbNsMsgCode code, const char *svc_name);
     virtual void validateUrl(FdbMsgAddressList &msg_addr_list, CFdbSession *session) {}
+
+    void onConnectTimer(CMethodLoopTimer<CBaseNameProxy> *timer);
+
+    void onOnline(const CFdbOnlineInfo &info);
+    void onOffline(const CFdbOnlineInfo &info);
+
+    std::string mNsUrl;
 };
 }
 }
