@@ -22,6 +22,7 @@
 #include <utils/CNsConfig.h>
 #include <fdbus/CFdbMsgDispatcher.h>
 #include "CSvcAddrUtils.h"
+#include "CNameProxyContainer.h"
 
 namespace ipc {
 namespace fdbus {
@@ -34,28 +35,12 @@ class FdbMsgHostAddressList;
 class FdbMsgExportableSvcAddress;
 class FdbMsgHostAddress;
 
-class CIntraHostProxy : public CBaseHostProxy
+class CIntraHostProxy : public CBaseHostProxy, public CNameProxyContainer
 {
 public:
     CIntraHostProxy(CNameServer *ns);
     ~CIntraHostProxy();
 
-    void forwardServiceListener(FdbMsgCode_t msg_code
-                              , const char *service_name
-                              , CBaseJob::Ptr &msg_ref);
-    void recallServiceListener(FdbMsgCode_t msg_code, const char *service_name);
-    CNameServer *nameServer()
-    {
-        return mNameServer;
-    }
-    void deleteNameProxy(CInterNameProxy *proxy);
-    void prepareQueryService(tPendingServiceReqTbl *pending_tbl,
-                             FdbMsgServiceTable *svc_tbl);
-    bool sendQueryServiceReq(CBaseJob::Ptr &msg_ref,
-                             tPendingServiceReqTbl *pending_tbl,
-                             FdbMsgServiceTable *svc_tbl);
-
-    void getHostTbl(FdbMsgHostAddressList &host_tbl);
     std::string &getSelfIp()
     {
         return mSelfIp;
@@ -74,7 +59,6 @@ protected:
 private:
     typedef std::map<std::string, CInterNameProxy *> tNameProxyTbl;
     tNameProxyTbl mNameProxyTbl;
-    CNameServer *mNameServer;
     std::string mSelfIp;
     tSvcAddrDescTbl mSvcAddrTbl;
 

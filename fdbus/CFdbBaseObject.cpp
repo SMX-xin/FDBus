@@ -1964,8 +1964,7 @@ void CFdbBaseObject::createWatchdog(int32_t interval, int32_t max_retries)
             auto container = socket_it->second;
             if (!container->mConnectedSessionTable.empty())
             {
-                // get a snapshot of the table to avoid modification of the table in callback
-                auto tbl = container->mConnectedSessionTable;
+                auto &tbl = container->mConnectedSessionTable;
                 for (auto session_it = tbl.begin(); session_it != tbl.end(); ++session_it)
                 {
                     auto session = *session_it;

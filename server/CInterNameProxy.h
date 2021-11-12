@@ -21,11 +21,13 @@
 #include <set>
 #include <list>
 #include <utils/CBaseNameProxy.h>
-#include "CFdbIfNameServer.h"
+#include <utils/CNsConfig.h>
 
 namespace ipc {
 namespace fdbus {
-class CIntraHostProxy;
+class FdbMsgAddressList;
+class CNameServer;
+class CNameProxyContainer;
 class CQueryServiceMsg : public CFdbMessage
 {
 public:
@@ -33,14 +35,14 @@ public:
                      FdbMsgServiceTable *svc_tbl,
                      CBaseJob::Ptr &req,
                      const std::string &host_ip,
-                     CIntraHostProxy *host_proxy);
+                     CNameServer *name_server);
     ~CQueryServiceMsg();
     
     tPendingServiceReqTbl *mPendingReqTbl;
     FdbMsgServiceTable *mSvcTbl;
     CBaseJob::Ptr mReq;
     std::string mHostIp;
-    CIntraHostProxy *mHostProxy;
+    CNameServer *mNameServer;
 protected:
     void onAsyncError(Ptr &ref, FdbMsgStatusCode code, const char *reason);
 };
@@ -48,10 +50,10 @@ protected:
 class CInterNameProxy : public CBaseNameProxy
 {
 public:
-    CInterNameProxy(CIntraHostProxy *host_proxy,
-                    const std::string &host_ip,
-                    const std::string &ns_url,
-                    const std::string &host_name);
+    CInterNameProxy(CNameProxyContainer *container,
+                    const char *host_ip,
+                    const char *ns_url,
+                    const char *host_name);
     ~CInterNameProxy();
     void addServiceListener(const char *svc_name);
     void addServiceListener(const char *svc_name, CBaseJob::Ptr &msg_ref);
@@ -75,7 +77,7 @@ protected:
     void onOnline(const CFdbOnlineInfo &info);
     void onOffline(const CFdbOnlineInfo &info);
 
-    CIntraHostProxy *mHostProxy;
+    CNameProxyContainer *mContainer;
     void subscribeListener(FdbNsMsgCode code
                          , const char *svc_name
                          , CBaseJob::Ptr &msg_ref);

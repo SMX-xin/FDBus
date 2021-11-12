@@ -5,6 +5,7 @@ add_executable(name_server
     ${PACKAGE_SOURCE_ROOT}/server/CNameServer.cpp
     ${PACKAGE_SOURCE_ROOT}/server/CInterNameProxy.cpp
     ${PACKAGE_SOURCE_ROOT}/server/CIntraHostProxy.cpp
+    ${PACKAGE_SOURCE_ROOT}/server/CNameProxyContainer.cpp
     ${PACKAGE_SOURCE_ROOT}/server/CBaseHostProxy.cpp
     ${PACKAGE_SOURCE_ROOT}/server/CAddressAllocator.cpp
     ${PACKAGE_SOURCE_ROOT}/server/CSvcAddrUtils.cpp

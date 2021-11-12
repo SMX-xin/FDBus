@@ -27,6 +27,7 @@
 #include <fdbus/CFdbMsgDispatcher.h>
 #include "CAddressAllocator.h"
 #include "CSvcAddrUtils.h"
+#include "CNameProxyContainer.h"
 
 namespace ipc {
 namespace fdbus {
@@ -76,8 +77,17 @@ public:
                 int32_t max_domain_exportable_level,
                 int32_t min_upstream_exportable_level);
     ~CNameServer();
-    bool online(char **url_host_server_array = 0, uint32_t num_host_servers = 0,
-                char **interfaces = 0, uint32_t num_interfaces = 0);
+    struct COnlineParams
+    {
+        char **mHostServerUrlArray;
+        uint32_t mNumHostServerUrl;
+        char **mInterfaceArray;
+        uint32_t mNumInterfaces;
+        char **mStaticHostUrlArray;
+        uint32_t mNumStaticHostUrl;
+        bool mForceBindAddress;
+    };
+    bool online(const COnlineParams &params);
     void populateServerTable(CFdbSession *session, FdbMsgServiceTable &svc_tbl, bool is_local);
 
     void notifyRemoteNameServerDrop(const char *host_name);
@@ -98,6 +108,13 @@ public:
         return mMaxDomainExportableLevel;
     }
     bool sameSubnet(const char *ip_addr);
+    CNameProxyContainer &getStaticNameProxyContainer()
+    {
+        return mStaticNameProxy;
+    }
+    void recallServiceListener(FdbMsgCode_t msg_code, const char *service_name);
+    void deleteNameProxy(CInterNameProxy *proxy);
+    void forwardServiceSubscription(CInterNameProxy *proxy);
 protected:
     void onSubscribe(CBaseJob::Ptr &msg_ref);
     void onInvoke(CBaseJob::Ptr &msg_ref);
@@ -167,6 +184,8 @@ private:
     // The minimum level to be exported outside the domain (to upstream host server)
     int32_t mMinUpstreamExportableLevel;
     std::string mDomainName;
+
+    CNameProxyContainer mStaticNameProxy;
 
     void populateAddrList(const tAddressDescTbl &addr_tbl, FdbMsgAddressList &list,
                           EFdbSocketType type, int32_t max_exported_level);

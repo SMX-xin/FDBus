@@ -28,7 +28,7 @@
 namespace ipc {
 namespace fdbus {
 CIntraHostProxy::CIntraHostProxy(CNameServer *ns)
-    : mNameServer(ns)
+    : CNameProxyContainer(ns)
 {
 }
 
@@ -510,10 +510,6 @@ void CIntraHostProxy::onHostOnlineNotify(CFdbMessage *msg)
     std::string host_ip;
     session->hostIp(host_ip);
 
-    tFdbFilterSets registered_service_tbl;
-    mNameServer->getSubscribeTable(NTF_SERVICE_ONLINE, registered_service_tbl);
-    tFdbFilterSets monitored_service_tbl;
-    mNameServer->getSubscribeTable(NTF_SERVICE_ONLINE_MONITOR, monitored_service_tbl);
     CFdbParcelableBuilder builder(host_list);
     mNameServer->broadcast(NTF_HOST_ONLINE_LOCAL, builder);
     auto &addr_list = host_list.address_list();
@@ -550,7 +546,10 @@ void CIntraHostProxy::onHostOnlineNotify(CFdbMessage *msg)
             online_host_list.push_back(ns_ip);
             if (np_it == mNameProxyTbl.end())
             {
-                auto proxy = new CInterNameProxy(this, ns_ip, ns_url, addr.host_name());
+                auto proxy = new CInterNameProxy(this,
+                                                 ns_ip.c_str(),
+                                                 ns_url.c_str(),
+                                                 addr.host_name().c_str());
                 if (mNameServer->TCPSecureEnabled())
                 {   // TODO: enable secure channel of proxy here!
                 }
@@ -565,25 +564,8 @@ void CIntraHostProxy::onHostOnlineNotify(CFdbMessage *msg)
                 {
                     proxy->importTokens(addr.token_list().tokens());
                 }
-                if (proxy->connectToNameServer())
-                {
-                    LOG_I("CIntraHostProxy: name server %s is connected.\n", ns_url.c_str());
-                    mNameProxyTbl[ns_ip] = proxy;
-                    for (auto filter_it = registered_service_tbl.begin();
-                                filter_it != registered_service_tbl.end(); ++filter_it)
-                    {
-                        proxy->addServiceListener(filter_it->c_str());
-                    }
-                    for (auto filter_it = monitored_service_tbl.begin();
-                                filter_it != monitored_service_tbl.end(); ++filter_it)
-                    {
-                        proxy->addServiceMonitorListener(filter_it->c_str());
-                    }
-                }
-                else
-                {
-                    delete proxy;
-                }
+                addNameProxy(proxy, ns_ip.c_str());
+                proxy->connectToNameServer();
             }
         }
     }
@@ -632,98 +614,6 @@ void CIntraHostProxy::hostOnline()
 void CIntraHostProxy::hostOffline()
 {
     hostOnline(REQ_UNREGISTER_LOCAL_HOST);
-}
-
-void CIntraHostProxy::forwardServiceListener(FdbMsgCode_t msg_code
-                                      , const char *service_name
-                                      , CBaseJob::Ptr &msg_ref)
-{
-    for (auto it = mNameProxyTbl.begin(); it != mNameProxyTbl.end(); ++it)
-    {
-        if (FDB_IP_ALL_INTERFACE == it->first)
-        {
-            continue;
-        }
-        auto ns_proxy = it->second;
-        if (msg_code == NTF_SERVICE_ONLINE_MONITOR)
-        {
-            ns_proxy->addServiceMonitorListener(service_name, msg_ref);
-        }
-        else
-        {
-            ns_proxy->addServiceListener(service_name, msg_ref);
-        }
-    }
-}
-
-void CIntraHostProxy::recallServiceListener(FdbMsgCode_t msg_code, const char *service_name)
-{
-    for (auto it = mNameProxyTbl.begin(); it != mNameProxyTbl.end(); ++it)
-    {
-        if (FDB_IP_ALL_INTERFACE == it->first)
-        {
-            continue;
-        }
-        auto ns_proxy = it->second;
-        if (msg_code == NTF_SERVICE_ONLINE_MONITOR)
-        {
-            ns_proxy->removeServiceMonitorListener(service_name);
-        }
-        else
-        {
-            ns_proxy->removeServiceListener(service_name);
-        }
-    }
-}
-
-void CIntraHostProxy::deleteNameProxy(CInterNameProxy *proxy)
-{
-    auto it = mNameProxyTbl.find(proxy->getHostIp());
-    if (it != mNameProxyTbl.end())
-    {
-        mNameServer->notifyRemoteNameServerDrop(it->second->getHostName().c_str());
-        mNameProxyTbl.erase(it);
-    }
-}
-
-void CIntraHostProxy::prepareQueryService(tPendingServiceReqTbl *pending_tbl,
-                                          FdbMsgServiceTable *svc_tbl)
-{
-    for (auto np_it = mNameProxyTbl.begin(); np_it != mNameProxyTbl.end(); ++np_it)
-    {
-        pending_tbl->push_back(np_it->first);
-    }
-}
-
-bool CIntraHostProxy::sendQueryServiceReq(CBaseJob::Ptr &msg_ref,
-                                          tPendingServiceReqTbl *pending_tbl,
-                                          FdbMsgServiceTable *svc_tbl)
-{
-    bool sent = false;
-    for (auto np_it = mNameProxyTbl.begin(); np_it != mNameProxyTbl.end(); ++np_it)
-    {
-        auto req = new CQueryServiceMsg(pending_tbl, svc_tbl, msg_ref, np_it->first, this);
-        if (np_it->second->queryServiceTbl(req))
-        {
-            sent = true;
-        }
-    }
-    return sent;
-}
-
-void CIntraHostProxy::getHostTbl(FdbMsgHostAddressList &host_tbl)
-{
-    for (auto it = mNameProxyTbl.begin(); it != mNameProxyTbl.end(); ++it)
-    {
-        auto addr = host_tbl.add_address_list();
-        addr->set_ip_address(it->second->getHostIp());
-        addr->set_host_name(it->second->getHostName());
-        CFdbSocketAddr ns_addr;
-        CBaseSocketFactory::parseUrl(it->second->getNsUrl().c_str(), ns_addr);
-        auto host_addr = addr->add_address_list();
-        host_addr->fromSocketAddress(ns_addr);
-        host_addr->set_udp_port(FDB_INET_PORT_INVALID);
-    }
 }
 
 void CIntraHostProxy::postSvcTable(FdbMsgExportableSvcAddress &svc_address_tbl)

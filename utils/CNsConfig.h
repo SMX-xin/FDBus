@@ -19,9 +19,12 @@
 
 #include <stdint.h>
 #include <fdbus/common_defs.h>
+#include <list>
 
 namespace ipc {
 namespace fdbus {
+typedef std::list<std::string> tPendingServiceReqTbl;
+
 class CNsConfig
 {
 public:

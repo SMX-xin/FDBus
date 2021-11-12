@@ -71,6 +71,7 @@ CNameServer::CNameServer(const char *host_name,
                          int32_t max_domain_exportable_level,
                          int32_t min_upstream_exportable_level)
     : CBaseServer()
+    , mStaticNameProxy(this)
 {
     mMaxDomainExportableLevel = (max_domain_exportable_level < 0) ?
                                 FDB_EXPORTABLE_DOMAIN : max_domain_exportable_level;
@@ -1052,6 +1053,7 @@ void CNameServer::onQueryServiceReq(CBaseJob::Ptr &msg_ref)
         auto proxy = it->second;
         proxy->prepareQueryService(pending_req, svc_tbl);
     }
+    mStaticNameProxy.prepareQueryService(pending_req, svc_tbl);
     bool sent = false;
     for (auto it = mHostProxyTbl.begin(); it != mHostProxyTbl.end(); ++it)
     {
@@ -1060,6 +1062,10 @@ void CNameServer::onQueryServiceReq(CBaseJob::Ptr &msg_ref)
         {
             sent = true;
         }
+    }
+    if (mStaticNameProxy.sendQueryServiceReq(msg_ref, pending_req, svc_tbl))
+    {
+        sent = true;
     }
     if (!sent)
     {
@@ -1281,6 +1287,7 @@ void CNameServer::onServiceOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscr
             auto proxy = it->second;
             proxy->forwardServiceListener(msg_code, svc_name, msg_ref);
         }
+        mStaticNameProxy.forwardServiceListener(msg_code, svc_name, msg_ref);
     }
 }
 
@@ -1727,16 +1734,20 @@ void CNameServer::importNetInterface(const char *net_interface, bool is_if_name)
     }
 }
 
-bool CNameServer::online(char **url_host_server_array, uint32_t num_host_servers,
-                         char **interfaces, uint32_t num_interfaces)
+bool CNameServer::online(const CNameServer::COnlineParams &params)
 {
-    if (interfaces && num_interfaces)
+    if (params.mInterfaceArray && params.mNumInterfaces)
     {
-        for (uint32_t i = 0; i < num_interfaces; ++i)
+        for (uint32_t i = 0; i < params.mNumInterfaces; ++i)
         {
-            bool is_interface_name = !CBaseSocketFactory::isValidIpAddr(interfaces[i]);
-            importNetInterface(interfaces[i], is_interface_name);
+            bool is_interface_name = !CBaseSocketFactory::isValidIpAddr(params.mInterfaceArray[i]);
+            importNetInterface(params.mInterfaceArray[i], is_interface_name);
         }
+    }
+
+    if (params.mForceBindAddress)
+    {
+        createTCPAllocator();
     }
 
     auto &reg_entry = mRegistryTbl[nsName()];
@@ -1756,11 +1767,36 @@ bool CNameServer::online(char **url_host_server_array, uint32_t num_host_servers
         return false;
     }
 
-    if (url_host_server_array && num_host_servers)
+    if (params.mHostServerUrlArray && params.mNumHostServerUrl)
     {
-        for (uint32_t i = 0; i < num_host_servers; ++i)
+        for (uint32_t i = 0; i < params.mNumHostServerUrl; ++i)
         {
-            connectToHostServer(url_host_server_array[i], false);
+            connectToHostServer(params.mHostServerUrlArray[i], false);
+        }
+    }
+
+    if (params.mStaticHostUrlArray && params.mNumStaticHostUrl)
+    {
+        for (uint32_t i = 0; i < params.mNumStaticHostUrl; ++i)
+        {
+            const char *url = params.mStaticHostUrlArray[i];
+            CFdbSocketAddr addr;
+            if (CBaseSocketFactory::parseUrl(url, addr))
+            {
+                if (addr.mType == FDB_SOCKET_TCP)
+                {
+                    auto proxy = new CInterNameProxy(&mStaticNameProxy,
+                                                     addr.mAddr.c_str(),
+                                                     url, "static_host");
+                    proxy->enableReconnect(true);
+                    mStaticNameProxy.addNameProxy(proxy, addr.mAddr.c_str());
+                    proxy->connectToNameServer();
+                }
+            }
+            else
+            {
+                LOG_E("CNameServer: Bad static host url: %s\n", url);
+            }
         }
     }
 
@@ -1826,6 +1862,7 @@ void CNameServer::getHostTbl(FdbMsgHostAddressList &host_tbl, CFdbSession *sessi
         auto proxy = it->second;
         proxy->getHostTbl(host_tbl);
     }
+    mStaticNameProxy.getHostTbl(host_tbl);
 
     auto addr = host_tbl.add_address_list();
     std::string host_ip;
@@ -1847,6 +1884,44 @@ bool CNameServer::sameSubnet(const char *ip_addr)
                                               it->second.mask().c_str());
     }
     return false;
+}
+
+void CNameServer::recallServiceListener(FdbMsgCode_t msg_code, const char *service_name)
+{
+    for (auto it = mHostProxyTbl.begin(); it != mHostProxyTbl.end(); ++it)
+    {
+        auto proxy = it->second;
+        proxy->recallServiceListener(msg_code, service_name);
+    }
+    mStaticNameProxy.recallServiceListener(msg_code, service_name);
+}
+
+void CNameServer::deleteNameProxy(CInterNameProxy *proxy)
+{
+    for (auto it = mHostProxyTbl.begin(); it != mHostProxyTbl.end(); ++it)
+    {
+        auto p = it->second;
+        p->deleteNameProxy(proxy);
+    }
+}
+
+void CNameServer::forwardServiceSubscription(CInterNameProxy *proxy)
+{
+    tFdbFilterSets registered_service_tbl;
+    getSubscribeTable(NTF_SERVICE_ONLINE, registered_service_tbl);
+    tFdbFilterSets monitored_service_tbl;
+    getSubscribeTable(NTF_SERVICE_ONLINE_MONITOR, monitored_service_tbl);
+
+    for (auto filter_it = registered_service_tbl.begin();
+                filter_it != registered_service_tbl.end(); ++filter_it)
+    {
+        proxy->addServiceListener(filter_it->c_str());
+    }
+    for (auto filter_it = monitored_service_tbl.begin();
+                filter_it != monitored_service_tbl.end(); ++filter_it)
+    {
+        proxy->addServiceMonitorListener(filter_it->c_str());
+    }
 }
 
 #if 0

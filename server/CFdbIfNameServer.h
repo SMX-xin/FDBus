@@ -26,7 +26,6 @@
 
 namespace ipc {
 namespace fdbus {
-typedef std::list<std::string> tPendingServiceReqTbl;
 
 enum FdbNsMsgCode
 {

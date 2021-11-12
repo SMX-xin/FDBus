@@ -27,19 +27,23 @@ int main(int argc, char **argv)
     char *url_host_servers = 0;
     char *host_name = 0;
     char *interfaces = 0;
+    char *url_static_hosts = 0;
     int32_t help = 0;
     int32_t domain_exportable_level = -1;
     int32_t upstream_exportable_level = -1;
     int32_t self_exportable_level = -1;
     char *watchdog_params = 0;
+    int32_t force_bind_address = 0;
     const struct fdb_option core_options[] = {
         { FDB_OPTION_STRING, "url", 'u', &url_host_servers },
         { FDB_OPTION_STRING, "name", 'n', &host_name },
         { FDB_OPTION_STRING, "interface ip list", 'i', &interfaces },
+        { FDB_OPTION_STRING, "static host url", 's', &url_static_hosts },
         { FDB_OPTION_STRING, "watchdog", 'd', &watchdog_params },
         { FDB_OPTION_INTEGER, "domain_level", 'o', &domain_exportable_level },
         { FDB_OPTION_INTEGER, "upstream_level", 'p', &upstream_exportable_level },
         { FDB_OPTION_INTEGER, "self_level", 'l', &self_exportable_level },
+        { FDB_OPTION_BOOLEAN, "force_bind_address", 'f', &force_bind_address },
         { FDB_OPTION_BOOLEAN, "help", 'h', &help }
     };
 
@@ -68,6 +72,8 @@ int main(int argc, char **argv)
     char **interfaces_array = interfaces ? strsplit(interfaces, ",", &num_interfaces) : 0;
     uint32_t num_host_servers = 0;
     char **url_host_server_array = url_host_servers ? strsplit(url_host_servers, ",", &num_host_servers) : 0;
+    uint32_t num_static_hosts = 0;
+    char **url_static_host_array = url_static_hosts ? strsplit(url_static_hosts, ",", &num_static_hosts) : 0;
 
     int32_t wd_interval = 0;
     int32_t wd_retries = 0;
@@ -97,7 +103,14 @@ int main(int argc, char **argv)
         std::cout << "Starting watchdog with interval " << wd_interval << " and retries " << wd_retries << std::endl;
         ns->startWatchdog(wd_interval, wd_retries);
     }
-    if (!ns->online(url_host_server_array, num_host_servers, interfaces_array, num_interfaces))
+    CNameServer::COnlineParams params = {url_host_server_array,
+                                         num_host_servers,
+                                         interfaces_array,
+                                         num_interfaces,
+                                         url_static_host_array,
+                                         num_static_hosts,
+                                         force_bind_address};
+    if (!ns->online(params))
     {
         return -1;
     }

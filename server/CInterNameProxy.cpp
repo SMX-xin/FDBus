@@ -50,13 +50,13 @@ CQueryServiceMsg::CQueryServiceMsg(tPendingServiceReqTbl *pending_tbl,
                                     FdbMsgServiceTable *svc_tbl,
                                     CBaseJob::Ptr &req,
                                     const std::string &host_ip,
-                                    CIntraHostProxy *host_proxy)
+                                    CNameServer *name_server)
     : CFdbMessage(REQ_QUERY_SERVICE_INTER_MACHINE)
     , mPendingReqTbl(pending_tbl)
     , mSvcTbl(svc_tbl)
     , mReq(req)
     , mHostIp(host_ip)
-    , mHostProxy(host_proxy)
+    , mNameServer(name_server)
 {
 }
 
@@ -66,18 +66,18 @@ CQueryServiceMsg::~CQueryServiceMsg()
 
 void CQueryServiceMsg::onAsyncError(Ptr &ref, FdbMsgStatusCode code, const char *reason)
 {
-    mHostProxy->nameServer()->finalizeServiceQuery(0, this);
+    mNameServer->finalizeServiceQuery(0, this);
 }
 
-CInterNameProxy::CInterNameProxy(CIntraHostProxy *host_proxy,
-                                 const std::string &host_ip,
-                                 const std::string &ns_url,
-                                 const std::string &host_name)
-    : mHostProxy(host_proxy)
+CInterNameProxy::CInterNameProxy(CNameProxyContainer *container,
+                                 const char *host_ip,
+                                 const char *ns_url,
+                                 const char *host_name)
+    : mContainer(container)
     , mIpAddress(host_ip)
     , mHostName(host_name)
 {
-    mName = host_proxy->nameServer()->hostName();
+    mName = mContainer->nameServer()->hostName();
     mName += "(remote)";
 
     mNsUrl = ns_url;
@@ -85,7 +85,7 @@ CInterNameProxy::CInterNameProxy(CIntraHostProxy *host_proxy,
 
 CInterNameProxy::~CInterNameProxy()
 {
-    mHostProxy->deleteNameProxy(this);
+    mContainer->deleteNameProxy(this);
 }
 
 void CInterNameProxy::addServiceListener(const char *svc_name)
@@ -144,7 +144,7 @@ void CInterNameProxy::validateUrl(FdbMsgAddressList &msg_addr_list, CFdbSession 
 void CInterNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
 {
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
-    auto name_server = mHostProxy->nameServer();
+    auto name_server = mContainer->nameServer();
     switch (msg->code())
     {
         case NTF_SERVICE_ONLINE_INTER_MACHINE:
@@ -162,12 +162,12 @@ void CInterNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
                                 NTF_SERVICE_ONLINE_MONITOR;
             tSubscribedSessionSets sessions;
             auto svc_name = msg_addr_list.service_name().c_str();
-            name_server->getSubscribeTable(code, svc_name, sessions);
+            mContainer->nameServer()->getSubscribeTable(code, svc_name, sessions);
             if (sessions.empty())
             {
                 // if no client is connected to the server, unsubscrie it from
                 // name server of other hosts.
-                mHostProxy->recallServiceListener(msg->code(), svc_name);
+                name_server->recallServiceListener(msg->code(), svc_name);
                 return;
             }
 
@@ -231,7 +231,6 @@ void CInterNameProxy::onReply(CBaseJob::Ptr &msg_ref)
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
     if (!msg)
     {
-        LOG_E("CInterNameProxy: reply message cannot be casted to CQueryServiceMsg!\n");
         return;
     }
     if (msg->isStatus())
@@ -243,7 +242,7 @@ void CInterNameProxy::onReply(CBaseJob::Ptr &msg_ref)
 
         if (msg->code() == REQ_QUERY_SERVICE_INTER_MACHINE)
         {
-            mHostProxy->nameServer()->finalizeServiceQuery(0, msg);
+            mContainer->nameServer()->finalizeServiceQuery(0, msg);
         }
         return;
     }
@@ -256,11 +255,11 @@ void CInterNameProxy::onReply(CBaseJob::Ptr &msg_ref)
             CFdbParcelableParser parser(svc_tbl);
             if (msg->deserialize(parser))
             {
-                mHostProxy->nameServer()->finalizeServiceQuery(&svc_tbl, msg);
+                mContainer->nameServer()->finalizeServiceQuery(&svc_tbl, msg);
             }
             else
             {
-                mHostProxy->nameServer()->finalizeServiceQuery(0, msg);
+                mContainer->nameServer()->finalizeServiceQuery(0, msg);
             }
         }
         break;
@@ -272,6 +271,8 @@ void CInterNameProxy::onReply(CBaseJob::Ptr &msg_ref)
 void CInterNameProxy::onOnline(const CFdbOnlineInfo &info)
 {
     CBaseNameProxy::onOnline(info);
+    mContainer->nameServer()->forwardServiceSubscription(this);
+    LOG_I("CInterNameProxy: name server %s is connected.\n", mNsUrl.c_str());
 }
 void CInterNameProxy::onOffline(const CFdbOnlineInfo &info)
 {
