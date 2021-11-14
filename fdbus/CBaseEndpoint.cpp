@@ -592,13 +592,15 @@ CFdbBaseObject *CBaseEndpoint::findObject(FdbObjectId_t obj_id, bool server_only
 class CRegisterJob : public CMethodJob<CBaseEndpoint>
 {
 public:
-    CRegisterJob(CBaseEndpoint *object, FdbEndpointId_t &epid)
+    CRegisterJob(CBaseEndpoint *object, FdbEndpointId_t &epid, bool do_register)
         : CMethodJob<CBaseEndpoint>(object, &CBaseEndpoint::callRegisterEndpoint, JOB_FORCE_RUN)
         , mEpid(epid)
+        , mDoRegister(do_register)
     {
     }
 
     FdbEndpointId_t &mEpid;
+    bool mDoRegister;
 };
 
 void CBaseEndpoint::callRegisterEndpoint(CBaseWorker *worker,
@@ -607,15 +609,29 @@ void CBaseEndpoint::callRegisterEndpoint(CBaseWorker *worker,
     auto the_job = fdb_dynamic_cast_if_available<CRegisterJob *>(job);
     if (the_job)
     {
-        the_job->mEpid = mContext->registerEndpoint(this);
+        if (the_job->mDoRegister)
+        {
+            the_job->mEpid = mContext->registerEndpoint(this);
+        }
+        else
+        {
+            mContext->unregisterEndpoint(this);
+            the_job->mEpid = FDB_INVALID_ID;
+        }
     }
 }
 
 FdbEndpointId_t CBaseEndpoint::registerSelf()
 {
     FdbEndpointId_t epid = FDB_INVALID_ID;
-    mContext->sendSyncEndeavor(new CRegisterJob(this, epid));
+    mContext->sendSyncEndeavor(new CRegisterJob(this, epid, true));
     return epid;
+}
+
+void CBaseEndpoint::unregisterSelf()
+{
+    FdbEndpointId_t epid = FDB_INVALID_ID;
+    mContext->sendSyncEndeavor(new CRegisterJob(this, epid, false));
 }
 
 //================================== unregister ==========================================
@@ -1281,6 +1297,29 @@ void CBaseEndpoint::regularHouseKeeping()
             session->scanLifeTime();
         }
     }
+}
+
+void CBaseEndpoint::setContext(CFdbBaseContext *ctx)
+{
+    if (mContext == ctx)
+    {
+        return;
+    }
+    if (mContext)
+    {
+        unregisterSelf();
+        mContext = 0;
+    }
+    if (!mContext)
+    {
+        mContext = ctx;
+    }
+    if (!mContext)
+    {
+        mContext = FDB_CONTEXT;
+    }
+
+    registerSelf();
 }
 }
 }

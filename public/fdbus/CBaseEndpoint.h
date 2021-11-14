@@ -343,6 +343,8 @@ public:
     bool checkOnlineChannel(EFdbSecureType type, const CFdbOnlineInfo &channel_info);
     void regularHouseKeeping();
 
+    void setContext(CFdbBaseContext *ctx = 0);
+
 protected:
     std::string mNsName;
     CFdbToken::tTokenList mTokens;
@@ -415,6 +417,7 @@ private:
     void deleteConnectedSession(CFdbSession *session);
 
     FdbEndpointId_t registerSelf();
+    void unregisterSelf();
     void destroySelf(bool prepare);
     void callRegisterEndpoint(CBaseWorker *worker, CMethodJob<CBaseEndpoint> *job, CBaseJob::Ptr &ref);
     void callDestroyEndpoint(CBaseWorker *worker, CMethodJob<CBaseEndpoint> *job, CBaseJob::Ptr &ref);

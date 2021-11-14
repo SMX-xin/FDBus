@@ -136,24 +136,30 @@ CBaseClient::~CBaseClient()
 class CConnectClientJob : public CMethodJob<CBaseClient>
 {
 public:
-    CConnectClientJob(CBaseClient *client, M method, FdbSessionId_t &sid, const char *url)
+    CConnectClientJob(CBaseClient *client, M method, int32_t timeout, const char *url, ConnectStatus &status)
         : CMethodJob<CBaseClient>(client, method, JOB_FORCE_RUN)
-        , mSid(sid)
+        , mTimeout(timeout)
+        , mStatus(status)
     {
         if (url)
         {
             mUrl = url;
         }
     }
-    FdbSessionId_t &mSid;
+    int32_t mTimeout;
+    ConnectStatus &mStatus;
     std::string mUrl;
 };
-FdbSessionId_t CBaseClient::connect(const char *url)
+ConnectStatus CBaseClient::connect(const char *url, int32_t timeout)
 {
-    FdbSessionId_t sid = FDB_INVALID_ID;
-    mContext->sendSyncEndeavor(
-                new CConnectClientJob(this, &CBaseClient::cbConnect, sid, url), 0, true);
-    return sid;
+    if (mContext->isSelf() && (timeout != -1))
+    {
+        return FAILURE;
+    }
+    ConnectStatus status = FAILURE;
+    mContext->sendSyncEndeavor(new CConnectClientJob(
+                                this, &CBaseClient::cbConnect, timeout, url, status), timeout, true);
+    return status;
 }
 
 void CBaseClient::cbConnect(CBaseWorker *worker, CMethodJob<CBaseClient> *job, CBaseJob::Ptr &ref)
@@ -177,20 +183,28 @@ void CBaseClient::cbConnect(CBaseWorker *worker, CMethodJob<CBaseClient> *job, C
         url = the_job->mUrl.c_str();
     }
 
-    auto sk = doConnect(url);
-    if (sk)
+    if (the_job->mTimeout == -1)
     {
-        CFdbSession *session = sk->getDefaultSession();
-        if (session)
-        {
-            the_job->mSid = session->sid();
-        }
-        else
-        {
-            the_job->mSid = FDB_INVALID_ID;
-            LOG_E("CBaseClient: client is already connected but no session is found!\n");
-            /* Just try to connect again */
-        }
+        the_job->mStatus = CONNECTING;
+    }
+    else
+    {   // -1 means never wait
+        the_job->mStatus = TIMEOUT;
+        mConnectJobList.push_back(ref);
+    }
+    doConnect(url);
+}
+
+void CBaseClient::notifyConnectReady(ConnectStatus status)
+{
+    while (!mConnectJobList.empty())
+    {
+        auto it = mConnectJobList.begin();
+        auto &job = *it;
+        auto connect_job = fdb_dynamic_cast_if_available<CConnectClientJob *>(&*job);
+        connect_job->mStatus = status;
+        connect_job->terminate(job);
+        mConnectJobList.erase(it);
     }
 }
 
@@ -204,6 +218,7 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
     {
         if (!CBaseSocketFactory::parseUrl(url, addr))
         {
+            notifyConnectReady(FAILURE);
             return 0;
         }
         skt_type = addr.mType;
@@ -214,7 +229,6 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
         skt_type = FDB_SOCKET_SVC;
         server_name = 0;
     }
-    
 
     if (skt_type == FDB_SOCKET_SVC)
     {
@@ -225,6 +239,7 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
     if ((addr.mType != FDB_SOCKET_IPC) && addr.mSecure && !TCPSecureEnabled())
     {
         LOG_I("CBaseClient: unable to connect to %s since security is not enabled!\n", url);
+        notifyConnectReady(FAILURE);
         return 0;
     }
 
@@ -248,6 +263,7 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
                 updateSessionInfo(session);
             }
         }
+        notifyConnectReady(CONNECTED);
         return fdb_dynamic_cast_if_available<CClientSocket *>(session->container());
     }
 
@@ -268,6 +284,7 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
                 LOG_I("CBaseClient: Client %s, Server %s, address %s is connected.\n",
                         name().c_str(), nsName().c_str(), addr.mAddr.c_str());
                 activateReconnect(true);
+                notifyConnectReady(CONNECTED);
                 return sk;
             }
             else
@@ -276,6 +293,7 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
                         name().c_str(), nsName().c_str(), addr.mAddr.c_str());
                 delete session;
                 deleteSocket(skid);
+                notifyConnectReady(FAILURE);
                 return 0;
             }
         }
@@ -285,6 +303,7 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
         }
     }
 
+    notifyConnectReady(FAILURE);
     return 0;
 }
 

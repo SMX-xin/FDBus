@@ -60,11 +60,11 @@ protected:
          */
         if (mSync)
         {
-            mReceiver.sendSync(new CGreetingJob("hello, world!"), 0, mUrgent);
+            mReceiver.sendSync(new CGreetingJob("sync hello, world!"), 0, mUrgent);
         }
         else
         {
-            mReceiver.sendAsync(new CGreetingJob("hello, world!"), mUrgent);
+            mReceiver.sendAsync(new CGreetingJob("async hello, world!"), mUrgent);
         }
         FDB_LOG_I("Job is sent.\n");
     }
@@ -72,6 +72,19 @@ private:
     CBaseWorker &mReceiver;
     bool mSync;
     bool mUrgent;
+};
+
+class CTransientTimer : public CBaseLoopTimer
+{
+public:
+    CTransientTimer()
+        : CBaseLoopTimer(5, true)
+    {}
+protected:
+    void run()
+    {
+        std::cout << "transient timer running" << std::endl;
+    }
 };
 
 int main(int argc, char **argv)
@@ -98,6 +111,17 @@ int main(int argc, char **argv)
      */
     auto sender_timer = new CSenderTimer(sender, 100, false, false);
     sender_timer->attach(&receiver, true);
+    }
+
+    CBaseWorker worker_for_transient_timer;
+    worker_for_transient_timer.start();
+    while (1)
+    {
+        auto transient_timer = new CTransientTimer();
+        transient_timer->attach(&worker_for_transient_timer, true);
+        sysdep_sleep(7);
+        delete transient_timer;
+        std::cout << "timer is destroyed." << std::endl;
     }
 
     /* convert main thread into worker */

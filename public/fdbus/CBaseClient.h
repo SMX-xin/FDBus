@@ -68,6 +68,14 @@ private:
     std::string mConnectedHost;
 };
 
+enum ConnectStatus
+{
+    CONNECTED,
+    CONNECTING,
+    TIMEOUT,
+    FAILURE
+};
+
 class CBaseClient : public CBaseEndpoint
 {
 public:
@@ -90,7 +98,7 @@ public:
      *     allocated by name server
      */
 
-    FdbSessionId_t connect(const char *url = 0);
+    ConnectStatus connect(const char *url = 0, int32_t timeout = -1);
     /*
      * Disconnect the client with server.
      * @iparam sid: don't specify for now
@@ -139,6 +147,9 @@ protected:
 
 private:
     bool mIsLocal;
+    typedef std::list<CBaseJob::Ptr> tConnectJobList;
+    tConnectJobList mConnectJobList;
+
     void cbConnect(CBaseWorker *worker, CMethodJob<CBaseClient> *job, CBaseJob::Ptr &ref);
     void cbDisconnect(CBaseWorker *worker, CMethodJob<CBaseClient> *job, CBaseJob::Ptr &ref);
 
@@ -147,6 +158,7 @@ private:
         mIsLocal = is_local;
     }
     void updateSecurityLevel(CFdbSession *session);
+    void notifyConnectReady(ConnectStatus status);
 
     friend class CFdbContext;
     friend class CConnectClientJob;

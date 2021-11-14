@@ -26,7 +26,7 @@
 
 namespace ipc {
 namespace fdbus {
-#define FDB_CONTEXT CFdbContext::getInstance()
+#define FDB_CONTEXT ::ipc::fdbus::CFdbContext::getInstance()
 #define FDB_DEF_TO_STR1(R) #R
 #define FDB_DEF_TO_STR(R) FDB_DEF_TO_STR1(R)
 
