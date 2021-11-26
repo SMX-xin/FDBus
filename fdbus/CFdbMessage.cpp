@@ -297,6 +297,7 @@ void CFdbMessage::dispatchMsg(Ptr &ref)
             &CFdbMessage::doRequest,    //FDB_MT_GET_EVENT = 8,
             &CFdbMessage::doReply,      //FDB_MT_RETURN_EVENT = 9,
             &CFdbMessage::doRequest,    //FDB_MT_PUBLISH = 10
+            &CFdbMessage::doRequest,    //FDB_MT_SET_EVENT = 11
         };
     if ((mType > FDB_MT_UNKNOWN) && (mType <= FDB_MT_MAX))
     {
@@ -504,6 +505,13 @@ bool CFdbMessage::send()
     return invoke(msg_ref, FDB_MSG_TX_NO_REPLY, -1);
 }
 
+bool CFdbMessage::set()
+{
+    CBaseJob::Ptr msg_ref(this);
+    mType = FDB_MT_SET_EVENT;
+    return submit(msg_ref, FDB_MSG_TX_NO_REPLY, -1);
+}
+
 bool CFdbMessage::publish()
 {
     mType = FDB_MT_PUBLISH;
@@ -604,21 +612,6 @@ bool CFdbMessage::unsubscribe()
 {
     CBaseJob::Ptr msg_ref(this);
     return subscribe(msg_ref, FDB_MSG_TX_NO_REPLY, FDB_CODE_UNSUBSCRIBE, 0);
-}
-
-bool CFdbMessage::update(int32_t timeout)
-{
-    CBaseJob::Ptr msg_ref(this);
-    // actually subscribe nothing but just trigger a broadcast() from onBroadcast()
-    return subscribe(msg_ref, 0, FDB_CODE_UPDATE, timeout);
-}
-
-bool CFdbMessage::update(CBaseJob::Ptr &msg_ref
-                            , int32_t timeout)
-{
-    auto msg = castToMessage<CFdbMessage *>(msg_ref);
-    // actually subscribe nothing but just trigger a broadcast() from onBroadcast()
-    return msg ? msg->subscribe(msg_ref, FDB_MSG_TX_SYNC, FDB_CODE_UPDATE, timeout) : false;
 }
 
 bool CFdbMessage::buildHeader(CBaseSession *session)
@@ -798,7 +791,7 @@ void CFdbMessage::doRequest(Ptr &ref)
         }
         else
         {
-            success = session->sendMessage(ref);
+            success = session->sendMessageRef(ref);
             if (success)
             {
                 if (mTimer)
@@ -934,7 +927,7 @@ void CFdbMessage::setStatusMsg(int32_t error_code, const char *description, EFdb
     serialize(builder);
 }
 
-void CFdbMessage::sendStatus(CFdbSession *session, int32_t error_code, const char *description)
+void CFdbMessage::sendStatus(CBaseSession *session, int32_t error_code, const char *description)
 {
     if (!(mFlag & MSG_FLAG_NOREPLY_EXPECTED))
     {
@@ -943,7 +936,7 @@ void CFdbMessage::sendStatus(CFdbSession *session, int32_t error_code, const cha
     }
 }
 
-void CFdbMessage::autoReply(CFdbSession *session
+void CFdbMessage::autoReply(CBaseSession *session
                             , CBaseJob::Ptr &msg_ref
                             , int32_t error_code
                             , const char *description)
@@ -1085,7 +1078,8 @@ const char *CFdbMessage::getMsgTypeName(EFdbMessageType type)
                                     , "Status"
                                     , "Get"
                                     , "Return"
-                                    , "Publish"};
+                                    , "Publish"
+                                    , "Set"};
     if (type > FDB_MT_MAX)
     {
         type = FDB_MT_UNKNOWN;
@@ -1147,6 +1141,7 @@ void CFdbMessage::encodeDebugInfo(CFdbMessageHeader &msg_hdr)
         case FDB_MT_BROADCAST:
         case FDB_MT_GET_EVENT:
         case FDB_MT_PUBLISH:
+        case FDB_MT_SET_EVENT:
             mTimeStamp->mSendTime = CNanoTimer::getNanoSecTimer();
             msg_hdr.set_send_or_arrive_time(mTimeStamp->mSendTime);
             break;
@@ -1187,6 +1182,7 @@ void CFdbMessage::decodeDebugInfo(CFdbMessageHeader &msg_hdr)
         case FDB_MT_BROADCAST:
         case FDB_MT_GET_EVENT:
         case FDB_MT_PUBLISH:
+        case FDB_MT_SET_EVENT:
             mTimeStamp->mArriveTime = CNanoTimer::getNanoSecTimer();
             if (msg_hdr.has_send_or_arrive_time())
             {

@@ -58,7 +58,6 @@ enum EMessageId
     REQ_CREATE_MEDIAPLAYER,
     NTF_ELAPSE_TIME,
     NTF_MEDIAPLAYER_CREATED,
-    NTF_MANUAL_UPDATE
 };
 
 class CMyMessage : public CBaseMessage 
@@ -244,10 +243,6 @@ protected:
                     }
                 }
                 break;
-                case NTF_MANUAL_UPDATE:
-                {
-                    msg->broadcast(NTF_MANUAL_UPDATE);
-                }
                 default:
                 break;
             }
@@ -347,14 +342,6 @@ public:
 
         std::string raw_buffer("raw buffer test for invoke()!");
         this->invoke(REQ_RAWDATA, raw_buffer.c_str(), (int32_t)raw_buffer.length() + 1);
-
-        /*
-         * trigger update manually; onBroadcast() will be called followed by
-         * onStatus().
-         */
-        CFdbMsgTriggerList update_list;
-        this->addTriggerItem(update_list, NTF_MANUAL_UPDATE);
-        this->update(update_list);
     }
 
 protected:
@@ -414,10 +401,6 @@ protected:
                 my_client_objects.push_back(obj);
             }
             break;
-            case NTF_MANUAL_UPDATE:
-            {
-                FDB_LOG_I("Manual update is received!\n");
-            }
             default:
             break;
         }
@@ -569,7 +552,6 @@ void CMyClient<T>::onOnline(const CFdbOnlineInfo &info)
          * register NTF_MANUAL_UPDATE for manual update: it will not
          * update unless update() is called
          */
-        this->addUpdateItem(subscribe_list, NTF_MANUAL_UPDATE);
         this->subscribe(subscribe_list);
     }
     if (this->isPrimary())

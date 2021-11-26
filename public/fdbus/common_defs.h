@@ -71,7 +71,8 @@ typedef uint16_t FdbContextId_t;
 #define FDB_INET_PORT_AUTO      0
 #define FDB_VALID_PORT(_port)   ((_port) > FDB_INET_PORT_AUTO)
 
-#define FDB_SECURITY_LEVEL_NONE -1
+#define FDB_SECURITY_LEVEL_NONE     -1
+#define FDB_SECURITY_LEVEL_UNKNOWN  -2
 
 #define FDB_UDP_PORT            60000
 
@@ -153,7 +154,7 @@ enum EFdbQOS
 
     // reliable connection like TCP, UDS;
     // security (authentication, crypto...) is enabled
-    FDB_QOS_SECURE_RELIABLE= 3,
+    FDB_QOS_SECURE_RELIABLE = 3,
 
     // unreliable connection like UDP;
     // security (authentication, crypto...) is enabled

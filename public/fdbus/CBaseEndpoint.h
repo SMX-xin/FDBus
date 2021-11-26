@@ -363,11 +363,10 @@ protected:
     void onSidebandInvoke(CBaseJob::Ptr &msg_ref);
     void onSidebandReply(CBaseJob::Ptr &msg_ref);
 
-    virtual bool onMessageAuthentication(CFdbMessage *msg, CFdbSession *session);
-    virtual bool onEventAuthentication(CFdbMessage *msg, CFdbSession *session);
-
-    virtual bool onMessageAuthentication(CFdbMessage *msg);
-    virtual bool onEventAuthentication(CFdbMessage *msg);
+    virtual bool onMessageAuthentication(CFdbMessage *msg, CBaseSession *session);
+    virtual bool onGetEventAuthentication(CFdbMessage *msg, CBaseSession *session);
+    virtual bool onSetEventAuthentication(CFdbMessage *msg, CBaseSession *session);
+    virtual bool onPublishAuthentication(CFdbMessage *msg, CBaseSession *session);
 
     void setNsName(const char *name)
     {
@@ -438,6 +437,7 @@ private:
 
     friend class CFdbSession;
     friend class CFdbUDPSession;
+    friend class CBaseSession;
     friend class CFdbMessage;
     friend class CFdbBaseContext;
     friend class CBaseServer;

@@ -64,7 +64,8 @@ enum EFdbMessageType {
     FDB_MT_GET_EVENT = 8,
     FDB_MT_RETURN_EVENT = 9,
     FDB_MT_PUBLISH = 10,
-    FDB_MT_MAX = 10
+    FDB_MT_SET_EVENT = 11,
+    FDB_MT_MAX = 11
 };
 
 enum EFdbSidebandMessage
@@ -198,7 +199,6 @@ class CFdbMessage : public CBaseJob
 private:
 #define FDB_CODE_SUBSCRIBE          0
 #define FDB_CODE_UNSUBSCRIBE        1
-#define FDB_CODE_UPDATE             2
 
 #define MSG_LOCAL_FLAG_SHIFT        24
 #define MSG_GLOBAL_FLAG_MASK        0xffffff
@@ -595,7 +595,7 @@ private:
                 , EFdbQOS qos = FDB_QOS_DEFAULT);
     
     virtual CFdbMessage *clone(CFdbMessageHeader &head
-                               , CFdbSession *session)
+                               , CBaseSession *session)
     {
         return 0;
     }
@@ -664,13 +664,12 @@ private:
     }
 
     bool send();
+    bool set();
     bool publish();
     bool broadcast();
     bool subscribe(int32_t timeout = 0);
     static bool subscribe(CBaseJob::Ptr &msg_ref, int32_t timeout = 0);
     bool unsubscribe();
-    bool update(int32_t timeout = 0);
-    static bool update(CBaseJob::Ptr &msg_ref, int32_t timeout = 0);
 
     void run(CBaseWorker *worker, Ptr &ref);
     bool buildHeader(CBaseSession *session);
@@ -696,8 +695,8 @@ private:
 
     void setStatusMsg(int32_t error_code, const char *description = 0, EFdbMessageType type = FDB_MT_UNKNOWN);
 
-    void sendStatus(CFdbSession *session, int32_t error_code, const char *description = 0);
-    static void autoReply(CFdbSession *session, CBaseJob::Ptr &msg_ref, int32_t error_code, const char *description = 0);
+    void sendStatus(CBaseSession *session, int32_t error_code, const char *description = 0);
+    static void autoReply(CBaseSession *session, CBaseJob::Ptr &msg_ref, int32_t error_code, const char *description = 0);
 
     void releaseBuffer();
     void replaceBuffer(uint8_t *buffer, int32_t payload_size = 0, int32_t head_size = 0, int32_t offset = 0);

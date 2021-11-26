@@ -37,7 +37,6 @@ enum EMessageId
     REQ_CREATE_MEDIAPLAYER,
     NTF_ELAPSE_TIME,
     NTF_MEDIAPLAYER_CREATED,
-    NTF_MANUAL_UPDATE,
 
     NTF_CJSON_TEST = 128,
 
@@ -276,11 +275,6 @@ protected:
                         msg->broadcast(NTF_ELAPSE_TIME, raw_data.c_str(), raw_data.length() + 1, "raw_buffer");
                     }
                 }
-                case NTF_MANUAL_UPDATE:
-                {
-                    msg->broadcast(NTF_MANUAL_UPDATE);
-                }
-                break;
                 default:
                 break;
             }

@@ -142,6 +142,17 @@ bool CFdbBaseObject::send(FdbMsgCode_t code, IFdbMsgBuilder &data, EFdbQOS qos)
     return send(FDB_INVALID_ID, code, data, qos);
 }
 
+bool CFdbBaseObject::set(FdbMsgCode_t code, IFdbMsgBuilder &data, EFdbQOS qos)
+{
+    auto msg = new CBaseMessage(code, this, FDB_INVALID_ID, qos);
+    if (!msg->serialize(data, this))
+    {
+        delete msg;
+        return false;
+    }
+    return msg->set();
+}
+
 bool CFdbBaseObject::send(FdbSessionId_t receiver
                          , FdbMsgCode_t code
                          , const void *buffer
@@ -166,6 +177,22 @@ bool CFdbBaseObject::send(FdbMsgCode_t code
                          , const char *log_data)
 {
     return send(FDB_INVALID_ID, code, buffer, size, qos, log_data);
+}
+
+bool CFdbBaseObject::set(FdbMsgCode_t code
+                         , const void *buffer
+                         , int32_t size
+                         , EFdbQOS qos
+                         , const char *log_data)
+{
+    auto msg = new CBaseMessage(code, this, FDB_INVALID_ID, qos);
+    msg->setLogData(log_data);
+    if (!msg->serialize(buffer, size, this))
+    {
+        delete msg;
+        return false;
+    }
+    return msg->set();
 }
 
 bool CFdbBaseObject::publish(FdbMsgCode_t code, IFdbMsgBuilder &data, const char *topic,
@@ -473,6 +500,19 @@ void CFdbBaseObject::callInvoke(CBaseJob::Ptr &msg_ref)
     CFdbMessage::autoReply(msg_ref, FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
 }
 
+void CFdbBaseObject::callSetEvent(CBaseJob::Ptr &msg_ref)
+{
+    try // catch exception to avoid missing of auto-reply
+    {
+        onSetEvent(msg_ref);
+    }
+    catch (...)
+    {
+        LOG_E("CFdbBaseObject: except is caught at callSetEvent for service %s!\n", mName.c_str());
+    }
+    CFdbMessage::autoReply(msg_ref, FDB_ST_AUTO_REPLY_OK, "Automatically reply to request.");
+}
+
 void CFdbBaseObject::callOnline(const CFdbOnlineInfo &info, bool online)
 {
     try
@@ -657,7 +697,7 @@ void CFdbBaseObject::doSubscribe(CBaseJob::Ptr &msg_ref)
 
 void CFdbBaseObject::doBroadcast(CBaseJob::Ptr &msg_ref)
 {
-    if (mFlag & FDB_OBJ_IS_APP_FRAMEWORK)
+    if (mFlag & FDB_OBJ_ENABLE_BUILTIN_HANDLER)
     {
         callBroadcast(msg_ref);
     }
@@ -689,9 +729,21 @@ void CFdbBaseObject::doGetEvent(CBaseJob::Ptr &msg_ref)
     }
 }
 
+void CFdbBaseObject::doSetEvent(CBaseJob::Ptr &msg_ref)
+{
+    if (mFlag & FDB_OBJ_ENABLE_BUILTIN_HANDLER)
+    {
+        callSetEvent(msg_ref);
+    }
+    else
+    {
+        migrateToWorker(msg_ref, &CFdbBaseObject::callSetEvent);
+    }
+}
+
 void CFdbBaseObject::doInvoke(CBaseJob::Ptr &msg_ref)
 {
-    if (mFlag & FDB_OBJ_IS_APP_FRAMEWORK)
+    if (mFlag & FDB_OBJ_ENABLE_BUILTIN_HANDLER)
     {
         callInvoke(msg_ref);
     }
@@ -871,67 +923,6 @@ bool CFdbBaseObject::subscribeSync(CFdbMsgSubscribeList &msg_list
     return true;
 }
 
-bool CFdbBaseObject::update(CFdbMsgTriggerList &msg_list
-                            , int32_t timeout
-                            , EFdbQOS qos)
-{
-    auto msg = new CBaseMessage(FDB_INVALID_ID, this, FDB_INVALID_ID, qos);
-    msg->type(FDB_MT_SUBSCRIBE_REQ);
-    CFdbParcelableBuilder builder(msg_list);
-    if (!msg->serialize(builder, this))
-    {
-        delete msg;
-        return false;
-    }
-    return msg->update(timeout);
-}
-
-bool CFdbBaseObject::update(CFdbMsgTriggerList &msg_list
-                            , CFdbMessage *msg
-                            , int32_t timeout)
-{
-    msg->type(FDB_MT_SUBSCRIBE_REQ);
-    msg->setDestination(this);
-    CFdbParcelableBuilder builder(msg_list);
-    if (!msg->serialize(builder, this))
-    {
-        delete msg;
-        return false;
-    }
-    msg->enableTimeStamp(timeStampEnabled());
-    return msg->update(timeout);
-}
-
-bool CFdbBaseObject::updateSync(CFdbMsgTriggerList &msg_list
-                                , int32_t timeout
-                                , EFdbQOS qos)
-{
-    auto msg = new CBaseMessage(FDB_INVALID_ID, this, FDB_INVALID_ID, qos);
-    msg->type(FDB_MT_SUBSCRIBE_REQ);
-    msg->setDestination(this);
-    CFdbParcelableBuilder builder(msg_list);
-    if (!msg->serialize(builder, this))
-    {
-        delete msg;
-        return false;
-    }
-    CBaseJob::Ptr msg_ref(msg);
-    if (!msg->update(msg_ref, timeout))
-    {
-        return false;
-    }
-    if (msg->isError())
-    {
-        return false;
-    }
-    if (worker())
-    {
-        worker()->flush();
-    }
-
-    return true;
-}
-
 void CFdbBaseObject::addNotifyItem(CFdbMsgSubscribeList &msg_list
                                   , FdbMsgCode_t msg_code
                                   , const char *filter)
@@ -944,20 +935,6 @@ void CFdbBaseObject::addNotifyGroup(CFdbMsgSubscribeList &msg_list
                                     , const char *filter)
 {
     msg_list.addNotifyGroup(event_group, filter);
-}
-
-void CFdbBaseObject::addUpdateItem(CFdbMsgSubscribeList &msg_list
-                                  , FdbMsgCode_t msg_code
-                                  , const char *filter)
-{
-    msg_list.addUpdateItem(msg_code, filter);
-}
-
-void CFdbBaseObject::addUpdateGroup(CFdbMsgSubscribeList &msg_list
-                                    , FdbEventGroup_t event_group
-                                    , const char *filter)
-{
-    msg_list.addUpdateItem(event_group, filter);
 }
 
 void CFdbBaseObject::addTriggerItem(CFdbMsgTriggerList &msg_list
@@ -977,12 +954,11 @@ void CFdbBaseObject::addTriggerItem(CFdbMsgTriggerList &msg_list
 void CFdbBaseObject::subscribe(CFdbSession *session,
                                FdbMsgCode_t msg,
                                FdbObjectId_t obj_id,
-                               const char *filter,
-                               CFdbSubscribeType type)
+                               const char *filter)
 {
     CEventSubscribeHandle &subscribe_handle = fdbIsGroup(msg) ?
                                               mGroupSubscribeHandle : mEventSubscribeHandle;
-    subscribe_handle.subscribe(session, msg, obj_id, filter, type);
+    subscribe_handle.subscribe(session, msg, obj_id, filter);
 }
 
 void CFdbBaseObject::unsubscribe(CFdbSession *session,
@@ -1557,7 +1533,7 @@ public:
         }
     }
     CAFCSubscribeMsg(CFdbMessageHeader &head
-                     , CFdbSession *session
+                     , CBaseSession *session
                      , CFdbEventDispatcher::tRegistryHandleTbl &reg_handle)
         : CFdbMessage(head, session)
         , mRegHandle(reg_handle)
@@ -1571,7 +1547,7 @@ public:
     CFdbEventDispatcher::tRegistryHandleTbl mRegHandle;
 protected:
     CFdbMessage *clone(CFdbMessageHeader &head
-                      , CFdbSession *session)
+                      , CBaseSession *session)
     {
         return new CAFCSubscribeMsg(head, session, mRegHandle);
     }
@@ -1817,26 +1793,46 @@ bool CFdbBaseObject::doRegisterMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl 
     return mMsgDispather.registerCallback(msg_tbl);
 }
 
+bool CFdbBaseObject::doRegisterEvtHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl)
+{
+    return mSetEvtDispather.registerCallback(msg_tbl);
+}
+
 class CRegisterMsgHandleJob : public CMethodJob<CFdbBaseObject>
 {
 public:
-    CRegisterMsgHandleJob(CFdbBaseObject *obj, const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl)
+    CRegisterMsgHandleJob(CFdbBaseObject *obj, const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl, bool is_event)
         : CMethodJob<CFdbBaseObject>(obj, &CFdbBaseObject::callRegisterMsgHandle, JOB_FORCE_RUN)
         , mMsgTbl(msg_tbl)
+        , mIsEvent(is_event)
     {
     }
     const CFdbMsgDispatcher::CMsgHandleTbl &mMsgTbl;
+    bool mIsEvent;
 };
 
 void CFdbBaseObject::callRegisterMsgHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CRegisterMsgHandleJob *>(job);
-    doRegisterMsgHandle(the_job->mMsgTbl);
+    if (the_job->mIsEvent)
+    {
+        doRegisterEvtHandle(the_job->mMsgTbl);
+    }
+    else
+    {
+        doRegisterMsgHandle(the_job->mMsgTbl);
+    }
 }
 
 bool CFdbBaseObject::registerMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl)
 {
-    auto job = new CRegisterMsgHandleJob(this, msg_tbl);
+    auto job = new CRegisterMsgHandleJob(this, msg_tbl, false);
+    return mEndpoint->context()->sendSyncEndeavor(job);
+}
+
+bool CFdbBaseObject::registerSetEvtHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl)
+{
+    auto job = new CRegisterMsgHandleJob(this, msg_tbl, true);
     return mEndpoint->context()->sendSyncEndeavor(job);
 }
 
@@ -1884,6 +1880,11 @@ void CFdbBaseObject::onOffline(const CFdbOnlineInfo &info)
 void CFdbBaseObject::onInvoke(CBaseJob::Ptr &msg_ref)
 {
     mMsgDispather.processMessage(msg_ref, this);
+}
+
+void CFdbBaseObject::onSetEvent(CBaseJob::Ptr &msg_ref)
+{
+    mSetEvtDispather.processMessage(msg_ref, this);
 }
 
 bool CFdbBaseObject::invoke(FdbMsgCode_t code

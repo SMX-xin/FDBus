@@ -172,10 +172,10 @@ protected:
                 }
                 auto session = msg->getSession();
 
-                subscribe(session, NTF_FDBUS_LOG, objId(), 0, FDB_SUB_TYPE_NORMAL);
+                subscribe(session, NTF_FDBUS_LOG, objId(), 0);
                 onSubscribeFDBusLogger(msg->session());
 
-                subscribe(session, NTF_TRACE_LOG, objId(), 0, FDB_SUB_TYPE_NORMAL);
+                subscribe(session, NTF_TRACE_LOG, objId(), 0);
                 onSubscribeTraceLogger(msg->session());
 
                 auto cache_size = log_start.cache_size();

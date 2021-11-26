@@ -60,20 +60,6 @@ public:
     {
         addNotifyItem(fdbMakeEventGroup(event_group), filter);
     }
-    void addUpdateItem(FdbMsgCode_t msg_code, const char *filter = 0)
-    {
-        auto item = add_subscribe_tbl();
-        item->set_msg_code(msg_code);
-        if (filter)
-        {
-            item->set_filter(filter);
-        }
-        item->set_type(FDB_SUB_TYPE_ON_REQUEST);
-    }
-    void addUpdateGroup(FdbEventGroup_t event_group, const char *filter = 0)
-    {
-        addUpdateItem(fdbMakeEventGroup(event_group), filter);
-    }
 };
 
 class CFdbMsgTriggerList : public CFdbMsgTable 
@@ -144,7 +130,7 @@ public:
 #define FDB_OBJ_ENABLE_WATCHDOG         (1 << 5)
 #define FDB_OBJ_AUTO_REMOVE             (1 << 6)
 #define FDB_OBJ_ONLINE_SEPARATE_CHANNEL (1 << 7)
-#define FDB_OBJ_IS_APP_FRAMEWORK        (1 << 8)
+#define FDB_OBJ_ENABLE_BUILTIN_HANDLER  (1 << 8)
 
     typedef uint32_t tRegEntryId;
     typedef std::function<void(CFdbBaseObject *obj, const CFdbOnlineInfo &info, bool is_online)> tConnCallbackFn;
@@ -342,6 +328,8 @@ public:
      */
     bool send(FdbMsgCode_t code, IFdbMsgBuilder &data, EFdbQOS qos = FDB_QOS_DEFAULT);
 
+    bool set(FdbMsgCode_t code, IFdbMsgBuilder &data, EFdbQOS qos = FDB_QOS_DEFAULT);
+
     /*
      * send[3]
      * Similiar to send[1] but raw data is sent.
@@ -365,6 +353,12 @@ public:
     bool send(FdbMsgCode_t code
               , const void *buffer = 0
               , int32_t size = 0
+              , EFdbQOS qos = FDB_QOS_DEFAULT
+              , const char *log_data = 0);
+
+    bool set(FdbMsgCode_t code
+              , const void *buffer
+              , int32_t size
               , EFdbQOS qos = FDB_QOS_DEFAULT
               , const char *log_data = 0);
 
@@ -479,34 +473,6 @@ public:
                               , const char *filter = 0);
 
     /*
-     * Build subscribe list for update on request before calling subscribe().
-     * Unlike addNotifyItem(), the event added can only be updated by update()
-     * from client.
-     *
-     * @oparam msg_list: the list holding message sending subscribe
-     *      request to server
-     * @iparam msg_code: The message code to subscribe
-     * @iparam filter: the filter associated with the message.
-     */
-    static void addUpdateItem(CFdbMsgSubscribeList &msg_list
-                              , FdbMsgCode_t msg_code
-                              , const char *filter = 0);
-
-    /*
-     * Build subscribe list for update on request before calling subscribe().
-     * Unlike addNotifyGroup(), the event group added can only be updated by
-     * update() from client.
-     *
-     * @oparam msg_list: the list holding message sending subscribe
-     *      request to server
-     * @iparam event_group: The event group to subscribe
-     * @iparam filter: the filter associated with the message.
-     */
-    static void addUpdateGroup(CFdbMsgSubscribeList &msg_list
-                              , FdbEventGroup_t event_group = FDB_DEFAULT_GROUP
-                              , const char *filter = 0);
-
-    /*
      * Build update list to trigger update manually.
      *
      * @oparam msg_list: the list holding message sending update
@@ -603,77 +569,6 @@ public:
     bool subscribeSync(CFdbMsgSubscribeList &msg_list
                        , int32_t timeout = 0
                        , EFdbQOS qos = FDB_QOS_DEFAULT);
-
-    /*
-     * update[1]
-     * Request to update a list of messages manually. In essence it takes
-     *      advantage of subscribe-broadcast to trigger a broadcast upon
-     *      selected events.
-     * The method doesn't block and is asynchronous. Once completed, onStatus()
-     *      will be called with CBaseMessage::isSubscribe() being true.
-     * Note that the events to be updated should be subscribed with subscribe()
-     *      or can not be updated.
-     *
-     *   server                                  client
-     *     |                                        |
-     *     |   The same sequence as subscribe()[1]  |
-     *     |                                        |
-     *     |                            /-----------|
-     *     |             addTriggerItem(list,...)   |
-     *     |                            \---------->|
-     *     |<------------update(list,...)-----------|
-     *     |----CBaseMessage::broadcast(event1)---->|
-     *     |                            /-----------|
-     *     |                       onBroadcast()    |
-     *     |                            \---------->|
-     *     |----CBaseMessage::broadcast(event2)---->|
-     *     |                            /-----------|
-     *     |                       onBroadcast()    |
-     *     |                            \---------->|
-     *     |------status()[auto reply]------------->|
-     *     |                    /-------------------|
-     *     |     onStatus()[isSubscribe()==true]    |
-     *     |                    \------------------>|
-     *
-     * @iparam msg_list: list of messages to be subscribed
-     * @iparam timeout: optional timeout
-     */
-    bool update(CFdbMsgTriggerList &msg_list
-                , int32_t timeout = 0
-                , EFdbQOS qos = FDB_QOS_DEFAULT);
-
-    /*
-     * update[1.1]
-     * Similiar to update[1] but additional parameter msg is given. The
-     *      msg is object of subclass of CBaseMessage allowing extra data to be
-     *      attached with the transaction.
-     * in onStatus() with CBaseMessage::isSubscribe() being true, the object
-     *      can be retrieved with castToMessage().
-     *
-     * @iparam msg_ist: list of messages to be retrieved
-     * @iparam msg: (subclass of) CBaseMessage containing transaction-
-     *      specific data
-     * @iparam timeout: a timer expires if response is not received from
-     *      server with the specified time.
-     */
-    bool update(CFdbMsgTriggerList &msg_list
-                , CFdbMessage *msg
-                , int32_t timeout = 0);
-
-    /*
-     * updateSync
-     * Similiar to update but is synchronous. It will block until the
-     *      server has updated all messages in list.
-     *     A key feature of updateSync() is that it can guarantee all
-     *     onBroadcast() is called before returning. This means all events are
-     *     initialized once return from the call.
-     *
-     * @iparam msg_ist: list of messages to be retrieved
-     * @iparam timeout: timer of the transaction
-     */
-    bool updateSync(CFdbMsgTriggerList &msg_list
-                    , int32_t timeout = 0
-                    , EFdbQOS qos = FDB_QOS_DEFAULT);
 
     /*
      * Unsubscribe messages listed in msg_list
@@ -886,20 +781,20 @@ public:
         return !!(mFlag & FDB_OBJ_ONLINE_SEPARATE_CHANNEL);
     }
 
-    void enableAppFramework(bool enable)
+    void enableBuiltinHandler(bool enable)
     {
         if (enable)
         {
-            mFlag |= FDB_OBJ_IS_APP_FRAMEWORK;
+            mFlag |= FDB_OBJ_ENABLE_BUILTIN_HANDLER;
         }
         else
         {
-            mFlag &= ~FDB_OBJ_IS_APP_FRAMEWORK;
+            mFlag &= ~FDB_OBJ_ENABLE_BUILTIN_HANDLER;
         }
     }
-    bool appFrameworkEnabled() const
+    bool builtinHandlerEnabled() const
     {
-        return !!(mFlag & FDB_OBJ_IS_APP_FRAMEWORK);
+        return !!(mFlag & FDB_OBJ_ENABLE_BUILTIN_HANDLER);
     }
 
     void initEventCache(FdbMsgCode_t event
@@ -974,6 +869,7 @@ public:
                              CFdbEventDispatcher::tRegistryHandleTbl *reg_handle = 0);
 
     bool registerMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
+    bool registerSetEvtHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
 protected:
     std::string mName;
     CBaseEndpoint *mEndpoint; // Which endpoint the object belongs to
@@ -1024,11 +920,16 @@ protected:
      */
     virtual void onReply(CBaseJob::Ptr &msg_ref);
     /*
-     * Implemented by either client: response to get()
+     * Implemented by client: response to get()
      *      method when event is returned from server
      */
     virtual void onGetEvent(CBaseJob::Ptr &msg_ref)
     {}
+    /*
+     * Implemented by server: called when get()
+     *      method is invoked by client
+     */
+    virtual void onSetEvent(CBaseJob::Ptr &msg_ref);
     /*
      * Implemented by either client or server: called when
      *      CBaseMessage::status() is called by the sender
@@ -1125,6 +1026,7 @@ private:
 
     CFdbEventDispatcher mEvtDispather;
     CFdbMsgDispatcher mMsgDispather;
+    CFdbMsgDispatcher mSetEvtDispather;
 
     tConnCallbackTbl mConnCallbackTbl;
     tRegEntryId mRegIdAllocator;
@@ -1132,8 +1034,7 @@ private:
     void subscribe(CFdbSession *session,
                    FdbMsgCode_t msg,
                    FdbObjectId_t obj_id,
-                   const char *filter,
-                   CFdbSubscribeType type);
+                   const char *filter);
 
     void unsubscribe(CFdbSession *session,
                      FdbMsgCode_t msg,
@@ -1164,6 +1065,7 @@ private:
     void doBroadcast(CBaseJob::Ptr &msg_ref);
     void doInvoke(CBaseJob::Ptr &msg_ref);
     void doGetEvent(CBaseJob::Ptr &msg_ref);
+    void doSetEvent(CBaseJob::Ptr &msg_ref);
     void doReply(CBaseJob::Ptr &msg_ref);
     void doReturnEvent(CBaseJob::Ptr &msg_ref);
     void doStatus(CBaseJob::Ptr &msg_ref);
@@ -1183,6 +1085,7 @@ private:
 
     void callDispOnOnline(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
     void callInvoke(CBaseJob::Ptr &msg_ref);
+    void callSetEvent(CBaseJob::Ptr &msg_ref);
     void callBroadcast(CBaseJob::Ptr &msg_ref);
     void callStatus(CBaseJob::Ptr &msg_ref);
     void callSubscribe(CBaseJob::Ptr &msg_ref);
@@ -1212,6 +1115,7 @@ private:
                          CFdbEventDispatcher::tRegistryHandleTbl *reg_handle);
 
     bool doRegisterMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
+    bool doRegisterEvtHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
 
     void callRegisterConnNotification(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
     void callRegisterMsgHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
@@ -1229,6 +1133,7 @@ private:
     friend class CBaseServer;
     friend class CFdbSession;
     friend class CFdbUDPSession;
+    friend class CBaseSession;
     friend class CFdbMessage;
     friend class CBaseEndpoint;
     friend class CLogProducer;

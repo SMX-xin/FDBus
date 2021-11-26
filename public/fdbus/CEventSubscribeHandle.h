@@ -27,11 +27,6 @@ namespace fdbus {
 class CFdbSession;
 class CFdbMessage;
 
-enum CFdbSubscribeType {
-  FDB_SUB_TYPE_NORMAL = 0,
-  FDB_SUB_TYPE_ON_REQUEST = 1
-};
-
 typedef std::set<std::string> tFdbFilterSets;
 typedef std::map<FdbMsgCode_t, tFdbFilterSets> tFdbSubscribeMsgTbl;
 typedef std::set<CFdbSession *> tSubscribedSessionSets;
@@ -41,15 +36,14 @@ class CEventSubscribeHandle
 public:
     struct CSubscribeItem
     {
-        CFdbSubscribeType mType;
+        uint8_t mUnused;
     };
     typedef std::map<std::string, CSubscribeItem> SubItemTable_t;
     typedef std::map<FdbObjectId_t, SubItemTable_t> ObjectTable_t;
     typedef std::map<CFdbSession *, ObjectTable_t> SessionTable_t;
     typedef std::map<FdbMsgCode_t, SessionTable_t> SubscribeTable_t;
 
-    void subscribe(CFdbSession *session, FdbMsgCode_t msg, FdbObjectId_t obj_id,
-                   const char *filter, CFdbSubscribeType type);
+    void subscribe(CFdbSession *session, FdbMsgCode_t msg, FdbObjectId_t obj_id, const char *filter);
     void unsubscribe(CFdbSession *session, FdbMsgCode_t msg, FdbObjectId_t obj_id,
                      const char *filter);
     void unsubscribe(CFdbSession *session);

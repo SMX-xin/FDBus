@@ -41,7 +41,8 @@ public class Fdbus
     public final static int FDB_MT_GET_EVENT        = 8;
     public final static int FDB_MT_RETURN_EVENT     = 9;
     public final static int FDB_MT_PUBLISH          = 10;
-    public final static int FDB_MT_MAX              = 10;
+    public final static int FDB_MT_SET_EVENT        = 11;
+    public final static int FDB_MT_MAX              = 11;
 
     // Fdbus Message invoke Status
     public final static int FDB_ST_OK               = 0;

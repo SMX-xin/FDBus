@@ -20,12 +20,19 @@
 #include "common_defs.h"
 #include "CBaseFdWatch.h"
 #include "CFdbMessage.h"
+#include "CFdbSessionContainer.h"
+#include "CEntityContainer.h"
 
 namespace ipc {
 namespace fdbus {
-class CFdbSessionContainer;
 class CSocketImp;
 class CFdbMessage;
+struct CFdbSessionInfo
+{
+    CFdbSocketInfo mContainerSocket;
+    CFdbSocketCredentials const *mCred;
+    CFdbSocketConnInfo const *mConn;
+};
 
 class CBaseSession : public CBaseFdWatch
 {
@@ -40,6 +47,7 @@ public:
         uint32_t mPublish;
         uint32_t mSend;
         uint32_t mGetEvent;
+        uint32_t mSetEvent;
         uint32_t mReturnEvent;
         uint32_t mSyncStatus;
         uint32_t mAsyncStatus;
@@ -52,6 +60,7 @@ public:
             , mPublish(0)
             , mSend(0)
             , mGetEvent(0)
+            , mSetEvent(0)
             , mReturnEvent(0)
             , mSyncStatus(0)
             , mAsyncStatus(0)
@@ -63,7 +72,8 @@ public:
         CStatisticsData mTx;
         CStatisticsData mRx;
     };
-    CBaseSession(CFdbSessionContainer *container, CSocketImp *socket);
+    CBaseSession(FdbSessionId_t sid, CFdbSessionContainer *container, CSocketImp *socket);
+    ~CBaseSession();
     CFdbSessionContainer *container()
     {
         return mContainer;
@@ -82,9 +92,13 @@ public:
         mPayloadBuffer = 0;
         return buffer;
     }
-    virtual FdbSessionId_t sid() const
+    FdbSessionId_t sid() const
     {
-        return FDB_INVALID_ID;
+        return mSid;
+    }
+    void sid(FdbSessionId_t sid)
+    {
+        mSid = sid;
     }
     const std::string &senderName() const
     {
@@ -103,6 +117,17 @@ public:
     {
         return mStatistics;
     }
+    
+    virtual int32_t securityLevel() const
+    {
+        return FDB_SECURITY_LEVEL_UNKNOWN;
+    }
+
+    virtual bool sendMessageRef(CBaseJob::Ptr &ref) { return false; }
+    virtual bool sendMessage(CFdbMessage* msg) { return false; }
+    void terminateMessage(FdbMsgSn_t msg, int32_t status, const char *reason = 0);
+    CFdbMessage *peepPendingMessage(FdbMsgSn_t sn);
+    void getSessionInfo(CFdbSessionInfo &info);
 protected:
     CFdbSessionContainer *mContainer;
     CSocketImp *mSocket;
@@ -110,25 +135,22 @@ protected:
     CFdbMsgPrefix mMsgPrefix;
     std::string mSenderName;
     CStatistics mStatistics;
+    FdbSessionId_t mSid;
+    typedef CEntityContainer<FdbMsgSn_t, CBaseJob::Ptr> PendingMsgTable_t;
+    PendingMsgTable_t mPendingMsgTable;
 
-    void onInput();
-    void onInputReady();
     int32_t readStream(uint8_t *data, int32_t size);
-
-    virtual bool sendMessage(CFdbMessage* msg) { return false; }
-
-    virtual bool receiveData(uint8_t *buf, int32_t size) {return false;}
-    virtual void doRequest(CFdbMessageHeader &head) {}
-    virtual void doResponse(CFdbMessageHeader &head) {}
-    virtual void doBroadcast(CFdbMessageHeader &head) {}
+    void terminateMessage(CBaseJob::Ptr &job, int32_t status, const char *reason);
+    virtual void doRequest(CFdbMessageHeader &head);
+    virtual void doResponse(CFdbMessageHeader &head);
+    virtual void doBroadcast(CFdbMessageHeader &head);
     virtual void doSubscribeReq(CFdbMessageHeader &head, bool subscribe) {}
-    virtual void doUpdate(CFdbMessageHeader &head) {}
 
     void doStatistics(EFdbMessageType type, uint32_t flag, CStatisticsData &stat_data);
 
-private:
     void parsePrefix(const uint8_t *data);
     void processPayload();
+    bool sendMessageSync(CBaseJob::Ptr &ref, CFdbMessage *msg);
 };
 
 }

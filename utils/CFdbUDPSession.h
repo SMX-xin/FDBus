@@ -39,12 +39,12 @@ public:
     const std::string &getUDPDestAddr(int32_t &port) const;
     EFdbQOS qos();
 
+    bool sendMessage(CFdbMessage* msg);
+    bool sendMessageRef(CBaseJob::Ptr &ref);
 protected:
+    void onInput();
     void onError();
     void onHup();
-    void doRequest(CFdbMessageHeader &head);
-    void doBroadcast(CFdbMessageHeader &head);
-    bool receiveData(uint8_t *buf, int32_t size);
 };
 }
 }

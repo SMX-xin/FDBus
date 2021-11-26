@@ -169,6 +169,7 @@ bool CLogProducer::checkLogEnabledByMessageType(EFdbMessageType type)
         case FDB_MT_SIDEBAND_REQUEST:
         case FDB_MT_GET_EVENT:
         case FDB_MT_PUBLISH:
+        case FDB_MT_SET_EVENT:
             if (mDisableRequest)
             {
                 match = false;

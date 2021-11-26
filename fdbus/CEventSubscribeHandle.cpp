@@ -23,15 +23,14 @@ namespace fdbus {
 void CEventSubscribeHandle::subscribe(CFdbSession *session,
                                FdbMsgCode_t msg,
                                FdbObjectId_t obj_id,
-                               const char *filter,
-                               CFdbSubscribeType type)
+                               const char *filter)
 {
     if (!filter)
     {
         filter = "";
     }
     auto &subitem = mEventSubscribeTable[msg][session][obj_id][filter];
-    subitem.mType = type;
+    subitem.mUnused = 0;
 }
 
 void CEventSubscribeHandle::unsubscribe(CFdbSession *session,
@@ -144,10 +143,7 @@ void CEventSubscribeHandle::broadcastOneMsg(CFdbSession *session,
                                      CFdbMessage *msg,
                                      CSubscribeItem &sub_item)
 {
-    if ((sub_item.mType == FDB_SUB_TYPE_NORMAL) || msg->manualUpdate())
-    {
-        session->sendMessage(msg);
-    }
+    session->sendMessage(msg);
 }
 
 void CEventSubscribeHandle::broadcast(CFdbMessage *msg, FdbMsgCode_t event)
@@ -241,11 +237,7 @@ void CEventSubscribeHandle::getSubscribeTable(SessionTable_t &sessions, tFdbFilt
             auto &subitems = it_subitems->second;
             for (auto it_subitem = subitems.begin(); it_subitem != subitems.end(); ++it_subitem)
             {
-                auto &subitem = it_subitem->second;
-                if (subitem.mType == FDB_SUB_TYPE_NORMAL)
-                {
-                    filter_tbl.insert(it_subitem->first);
-                }
+                filter_tbl.insert(it_subitem->first);
             }
         }
     }
@@ -295,11 +287,7 @@ void CEventSubscribeHandle::getSubscribeTable(FdbMsgCode_t code, CFdbSession *se
                 auto &subitems = it_subitems->second;
                 for (auto it_subitem = subitems.begin(); it_subitem != subitems.end(); ++it_subitem)
                 {
-                    auto &subitem = it_subitem->second;
-                    if (subitem.mType == FDB_SUB_TYPE_NORMAL)
-                    {
-                        filter_tbl.insert(it_subitem->first);
-                    }
+                    filter_tbl.insert(it_subitem->first);
                 }
             }
         }
@@ -340,23 +328,15 @@ void CEventSubscribeHandle::getSubscribeTable(FdbMsgCode_t code, const char *fil
                         auto it_subitem = subitems.find("");
                         if (it_subitem != subitems.end())
                         {
-                            auto &subitem = it_subitem->second;
-                            if (subitem.mType == FDB_SUB_TYPE_NORMAL)
-                            {
-                                session_tbl.insert(session);
-                                break;
-                            }
+                            session_tbl.insert(session);
+                            break;
                         }
                     }
                 }
                 else
                 {
-                    auto &subitem = it_subitem->second;
-                    if (subitem.mType == FDB_SUB_TYPE_NORMAL)
-                    {
-                        session_tbl.insert(session);
-                        break;
-                    }
+                    session_tbl.insert(session);
+                    break;
                 }
             }
         }

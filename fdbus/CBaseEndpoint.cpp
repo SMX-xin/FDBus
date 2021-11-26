@@ -50,6 +50,7 @@ protected:
 CBaseEndpoint::CBaseEndpoint(const char *name, CBaseWorker *worker, CFdbBaseContext *context,
                              EFdbEndpointRole role)
     : CFdbBaseObject(name, worker, context, role)
+    , mContext(0)
     , mInsecureSessionCnt(0)
     , mSecureSessionCnt(0)
     , mSnAllocator(1)
@@ -61,12 +62,11 @@ CBaseEndpoint::CBaseEndpoint(const char *name, CBaseWorker *worker, CFdbBaseCont
     , mExportableLevel(FDB_EXPORTABLE_DOMAIN)
 {
     autoRemove(false);
-    mContext = context ? context : FDB_CONTEXT;
     enableBlockingMode(false);
     mFlag |= FDB_EP_ALLOW_TCP_NORMAL | FDB_EP_ALLOW_TCP_SECURE | FDB_EP_ENABLE_UDP;
     mObjId = FDB_OBJECT_MAIN;
     mEndpoint = this;
-    registerSelf();
+    setContext(context);
 }
 
 CBaseEndpoint::~CBaseEndpoint()
@@ -1072,47 +1072,45 @@ CFdbSession *CBaseEndpoint::bound(const CFdbSocketAddr &addr)
     return 0;
 }
 
-bool CBaseEndpoint::onMessageAuthentication(CFdbMessage *msg, CFdbSession *session)
+bool CBaseEndpoint::onMessageAuthentication(CFdbMessage *msg, CBaseSession *session)
 {
     const CApiSecurityConfig *sec_cfg = getApiSecurityConfig();
     if (sec_cfg)
     {
         auto required_security_level = sec_cfg->getMessageSecLevel(msg->code());
-        return session->securityLevel() >= required_security_level;
-    }
-    return true;
-}
-bool CBaseEndpoint::onEventAuthentication(CFdbMessage *msg, CFdbSession *session)
-{
-    const CApiSecurityConfig *sec_cfg = getApiSecurityConfig();
-    if (sec_cfg)
-    {
-        auto required_security_level = sec_cfg->getEventSecLevel(msg->code());
-        return session->securityLevel() >= required_security_level;
+        auto actual_security_level = session->securityLevel();
+        if (actual_security_level == FDB_SECURITY_LEVEL_UNKNOWN)
+        {
+            actual_security_level = checkSecurityLevel(msg->token().c_str());
+        }
+        return actual_security_level >= required_security_level;
     }
     return true;
 }
 
-bool CBaseEndpoint::onMessageAuthentication(CFdbMessage *msg)
+bool CBaseEndpoint::onGetEventAuthentication(CFdbMessage *msg, CBaseSession *session)
 {
     const CApiSecurityConfig *sec_cfg = getApiSecurityConfig();
-    if (sec_cfg && !msg->token().empty())
+    if (sec_cfg)
     {
-        auto required_security_level = sec_cfg->getMessageSecLevel(msg->code());
-        auto client_sec_level = checkSecurityLevel(msg->token().c_str());
-        return client_sec_level >= required_security_level;
+        auto required_security_level = sec_cfg->getEventSecLevel(msg->code());
+        auto actual_security_level = session->securityLevel();
+        if (actual_security_level == FDB_SECURITY_LEVEL_UNKNOWN)
+        {
+            actual_security_level = checkSecurityLevel(msg->token().c_str());
+        }
+        return actual_security_level >= required_security_level;
     }
     return true;
 }
-bool CBaseEndpoint::onEventAuthentication(CFdbMessage *msg)
+
+bool CBaseEndpoint::onSetEventAuthentication(CFdbMessage *msg, CBaseSession *session)
 {
-    const CApiSecurityConfig *sec_cfg = getApiSecurityConfig();
-    if (sec_cfg && !msg->token().empty())
-    {
-        auto required_security_level = sec_cfg->getEventSecLevel(msg->code());
-        auto client_sec_level = checkSecurityLevel(msg->token().c_str());
-        return client_sec_level >= required_security_level;
-    }
+    return true;
+}
+
+bool CBaseEndpoint::onPublishAuthentication(CFdbMessage *msg, CBaseSession *session)
+{
     return true;
 }
 
@@ -1301,6 +1299,10 @@ void CBaseEndpoint::regularHouseKeeping()
 
 void CBaseEndpoint::setContext(CFdbBaseContext *ctx)
 {
+    if (!ctx)
+    {
+        ctx = FDB_CONTEXT;
+    }
     if (mContext == ctx)
     {
         return;
@@ -1313,10 +1315,6 @@ void CBaseEndpoint::setContext(CFdbBaseContext *ctx)
     if (!mContext)
     {
         mContext = ctx;
-    }
-    if (!mContext)
-    {
-        mContext = FDB_CONTEXT;
     }
 
     registerSelf();

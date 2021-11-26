@@ -53,30 +53,12 @@ public:
         mFilter.assign(filter);
         mOptions |= mMaskFilter;
     }
-    bool has_type() const
-    {
-        return !!(mOptions & mMaskType);
-    }
-    CFdbSubscribeType type() const
-    {
-        return mType;
-    }
-    void set_type(CFdbSubscribeType type)
-    {
-        mType = type;
-        mOptions |= mMaskType;
-    }
-
     void serialize(CFdbSimpleSerializer &serializer) const
     {
         serializer << mCode << mOptions;
         if (mOptions & mMaskFilter)
         {
             serializer << mFilter;
-        }
-        if (mOptions & mMaskType)
-        {
-            serializer << (uint8_t)mType;
         }
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
@@ -85,10 +67,6 @@ public:
         if (mOptions & mMaskFilter)
         {
             deserializer >> mFilter;
-        }
-        if (mOptions & mMaskType)
-        {
-            deserializer >> (uint8_t &)mType;
         }
     }
 protected:
@@ -101,10 +79,8 @@ protected:
 private:
     int32_t mCode;
     std::string mFilter;
-    CFdbSubscribeType mType;
     uint8_t mOptions;
         static const uint8_t mMaskFilter = 1 << 0;
-        static const uint8_t mMaskType = 1 << 1;
 };
 
 class CFdbMsgTable : public IFdbParcelable

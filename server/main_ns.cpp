@@ -109,7 +109,7 @@ int main(int argc, char **argv)
                                          num_interfaces,
                                          url_static_host_array,
                                          num_static_hosts,
-                                         force_bind_address};
+                                         !!force_bind_address};
     if (!ns->online(params))
     {
         return -1;

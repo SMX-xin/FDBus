@@ -109,11 +109,7 @@ public:
         uint64_t avg_trans_rate = mTotalRequest / total_s;
         uint64_t inst_trans_rate = mIntervalRequest / interval_s;
         uint64_t pending_req = 0;
-        if (fdb_udp_test)
-        {
-            pending_req = (uint64_t)fdb_timestamps.size();
-        }
-        else if (mTotalRequest > mTotalReply)
+        if (mTotalRequest > mTotalReply)
         {
             pending_req = mTotalRequest - mTotalReply;
         }
@@ -157,17 +153,24 @@ public:
     void invokeMethod()
     {
         incrementSend(fdb_block_size);
+        EFdbQOS qos;
+        if (fdb_secure_test)
+        {
+            qos = FDB_QOS_SECURE_RELIABLE;
+        }
+        else
+        {
+            qos = fdb_udp_test ? FDB_QOS_BEST_EFFORTS : FDB_QOS_RELIABLE;
+        }
         if (fdb_sync_invoke)
         {
-            CBaseJob::Ptr ref(new CBaseMessage(XCLT_TEST_BI_DIRECTION,
-                              fdb_secure_test ? FDB_QOS_SECURE_RELIABLE : FDB_QOS_RELIABLE));
+            CBaseJob::Ptr ref(new CBaseMessage(XCLT_TEST_BI_DIRECTION, qos));
             invoke(ref, mBuffer, fdb_block_size);
             handleReply(ref);
         }
         else
         {
-            invoke(XCLT_TEST_BI_DIRECTION, mBuffer, fdb_block_size, 0, 
-                    fdb_secure_test ? FDB_QOS_SECURE_RELIABLE : FDB_QOS_RELIABLE);
+            invoke(XCLT_TEST_BI_DIRECTION, mBuffer, fdb_block_size, 0, qos);
         }
     }
 protected:
@@ -412,14 +415,7 @@ void CXTestJob::run(CBaseWorker *worker, Ptr &ref)
     }
     for (uint32_t i = 0; i < fdb_burst_size; ++i)
     {
-        if (fdb_udp_test)
-        {
-            fdb_xtest_client->sendData();
-        }
-        else
-        {
-            fdb_xtest_client->invokeMethod();
-        }
+        fdb_xtest_client->invokeMethod();
     }
     if (fdb_delay)
     {

@@ -44,7 +44,7 @@ public:
     {
     }
     CNSProxyMsg(CFdbMessageHeader &head
-                      , CFdbSession *session
+                      , CBaseSession *session
                       , FdbContextId_t ctx_id
                       , FdbEndpointId_t ep_id)
         : CFdbMessage(head, session)
@@ -61,7 +61,7 @@ public:
     FdbEndpointId_t mReqEpId;
 protected:
     CFdbMessage *clone(CFdbMessageHeader &head
-                       , CFdbSession *session)
+                       , CBaseSession *session)
     {
         return new CNSProxyMsg(head, session, mReqCtxId, mReqEpId);
     }

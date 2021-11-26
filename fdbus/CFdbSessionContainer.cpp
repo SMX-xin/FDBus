@@ -193,9 +193,23 @@ bool CFdbSessionContainer::bindUDPSocket(const char *ip_address, int32_t udp_por
     return false;
 }
 
-bool CFdbSessionContainer::sendUDPMessage(CFdbMessage *msg, tFdbIpV4 peer_ip, int32_t peer_port)
+CFdbSession *CFdbSessionContainer::findTcpSession(CFdbUDPSession *udp_session,
+                                                  tFdbIpV4 peer_ip,
+                                                  int32_t peer_port)
 {
-    return mUDPSession ? mUDPSession->sendMessage(msg, peer_ip, peer_port) : false;
+    for (auto it = mConnectedSessionTable.begin();
+            it != mConnectedSessionTable.end(); ++it)
+    {
+        auto session = *it;
+        tFdbIpV4 session_udp_ip;
+        int32_t session_peer_port;
+        session->getUDPDestAddr(session_udp_ip, session_peer_port);
+        if ((peer_ip == session_udp_ip) && (peer_port == session_peer_port))
+        {
+            return session;
+        }
+    }
+    return 0;
 }
 
 bool CFdbSessionContainer::getUDPSocketInfo(CFdbSocketInfo &info)

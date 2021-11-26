@@ -21,22 +21,13 @@
 #include "CBaseSession.h"
 #include "common_defs.h"
 //#include "CFdbMessage.h"
-#include "CBaseJob.h"
-#include "CEntityContainer.h"
-#include "CFdbSessionContainer.h"
 #include "CFdbMessage.h"
 
 namespace ipc {
 namespace fdbus {
-struct CFdbSessionInfo
-{
-    CFdbSocketInfo mContainerSocket;
-    CFdbSocketCredentials const *mCred;
-    CFdbSocketConnInfo const *mConn;
-};
-
 class CFdbMessage;
 class CFdbMessageHeader;
+class CFdbSessionContainer;
 class CFdbSession : public CBaseSession
 {
 public:
@@ -44,16 +35,8 @@ public:
     virtual ~CFdbSession();
 
     bool sendMessage(const uint8_t *buffer, int32_t size);
-    bool sendMessage(CBaseJob::Ptr &ref);
     bool sendMessage(CFdbMessage *msg);
-    FdbSessionId_t sid() const
-    {
-        return mSid;
-    }
-    void sid(FdbSessionId_t sid)
-    {
-        mSid = sid;
-    }
+    bool sendMessageRef(CBaseJob::Ptr &ref);
     void securityLevel(int32_t level);
     int32_t securityLevel() const
     {
@@ -76,10 +59,6 @@ public:
     bool peerIp(std::string &host_ip);
 
     const std::string &getEndpointName() const;
-    void terminateMessage(CBaseJob::Ptr &job, int32_t status, const char *reason);
-    void terminateMessage(FdbMsgSn_t msg, int32_t status, const char *reason = 0);
-    void getSessionInfo(CFdbSessionInfo &info);
-    CFdbMessage *peepPendingMessage(FdbMsgSn_t sn);
 
     bool connected(const CFdbSocketAddr &addr);
     bool bound(const CFdbSocketAddr &addr);
@@ -90,22 +69,20 @@ public:
         port = mPeerUDPPort;
         return mPeerUDPIp;
     }
+    void getUDPDestAddr(tFdbIpV4 &peer_ip, int32_t &peer_port) const
+    {
+        peer_ip = mPeerUDPIpDigit;
+        peer_port = mPeerUDPPort;
+    }
     void setUDPDestAddr(const char *ip_addr, int32_t port);
 protected:
+    void onInput();
+    void onInputReady();
     void onError();
     void onHup();
-    void doRequest(CFdbMessageHeader &head);
-    void doResponse(CFdbMessageHeader &head);
-    void doBroadcast(CFdbMessageHeader &head);
     void doSubscribeReq(CFdbMessageHeader &head, bool subscribe);
-    void doUpdate(CFdbMessageHeader &head);
     int32_t writeStream(const uint8_t *data, int32_t size);
-    bool receiveData(uint8_t *buf, int32_t size);
 private:
-    typedef CEntityContainer<FdbMsgSn_t, CBaseJob::Ptr> PendingMsgTable_t;
-
-    PendingMsgTable_t mPendingMsgTable;
-    FdbSessionId_t mSid;
     int32_t mSecurityLevel;
     std::string mToken;
     int32_t mRecursiveDepth;
@@ -114,6 +91,7 @@ private:
     tFdbIpV4 mPeerUDPIpDigit;
     int32_t mPeerUDPPort;
 
+    bool receiveData(uint8_t *buf, int32_t size);
 };
 
 }

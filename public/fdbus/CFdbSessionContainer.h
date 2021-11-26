@@ -62,7 +62,6 @@ public:
     {
         return mUDPSession;
     }
-    bool sendUDPMessage(CFdbMessage *msg, tFdbIpV4 peer_ip, int32_t peer_port);
     bool getUDPSocketInfo(CFdbSocketInfo &info);
 
     CFdbSession *connectedSession(const CFdbSocketAddr &addr);
@@ -78,6 +77,9 @@ public:
     {
         return mSecure;
     }
+    CFdbSession *findTcpSession(CFdbUDPSession *udp_session,
+                                tFdbIpV4 peer_ip,
+                                int32_t peer_port);
 protected:
     FdbSocketId_t mSkid;
     virtual void onSessionDeleted(CFdbSession *session) {}

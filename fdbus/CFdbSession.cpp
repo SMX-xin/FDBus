@@ -15,7 +15,7 @@
  */
 
 #include <fdbus/CFdbSession.h>
-#include <fdbus/CFdbSessionContainer.h>
+#include <utils/CFdbUDPSession.h>
 #include <fdbus/CFdbContext.h>
 #include <fdbus/CLogProducer.h>
 #include <fdbus/CSocketImp.h>
@@ -34,14 +34,17 @@ namespace fdbus {
 #define FDB_RECV_DELAY FDB_SEND_DELAY
 
 CFdbSession::CFdbSession(FdbSessionId_t sid, CFdbSessionContainer *container, CSocketImp *socket)
-    : CBaseSession(container, socket)
-    , mSid(sid)
+    : CBaseSession(sid, container, socket)
     , mSecurityLevel(FDB_SECURITY_LEVEL_NONE)
     , mRecursiveDepth(0)
     , mPid(0)
     , mPeerUDPIpDigit(0)
     , mPeerUDPPort(FDB_INET_PORT_INVALID)
 {
+    if (mContainer->owner()->enableAysncRead())
+    {
+        mInputChunk.checkBufferSize();
+    }
 }
 
 CFdbSession::~CFdbSession()
@@ -51,13 +54,13 @@ CFdbSession::~CFdbSession()
     {
         auto it = sn_generator.begin();
         terminateMessage(it->second, FDB_ST_PEER_VANISH,
-                         "Message is destroyed due to broken connection.");
+                         "TCP/UDS message is destroyed due to broken connection.");
         mPendingMsgTable.deleteEntry(it);
     }
-
+    
     mContainer->owner()->deleteConnectedSession(this);
     mContainer->owner()->unsubscribeSession(this);
-
+    
     if (mSocket)
     {
         delete mSocket;
@@ -66,11 +69,6 @@ CFdbSession::~CFdbSession()
     descriptor(0);
 
     mContainer->callSessionDestroyHook(this);
-    if (mPayloadBuffer)
-    {
-        delete[] mPayloadBuffer;
-        mPayloadBuffer = 0;
-    }
 }
 
 bool CFdbSession::sendMessage(const uint8_t *buffer, int32_t size)
@@ -131,7 +129,8 @@ bool CFdbSession::sendMessage(CFdbMessage *msg)
 {
     if (msg->qos() == FDB_QOS_BEST_EFFORTS)
     {
-        return mContainer->sendUDPMessage(msg, mPeerUDPIpDigit, mPeerUDPPort);
+        auto udp_session = mContainer->getUDPSession();
+        return udp_session ? udp_session->sendMessage(msg, mPeerUDPIpDigit, mPeerUDPPort) : false;
     }
 
     doStatistics(msg->type(), msg->flag(), mStatistics.mTx);
@@ -189,30 +188,20 @@ bool CFdbSession::sendMessage(CFdbMessage *msg)
     return ret;
 }
 
-bool CFdbSession::sendMessage(CBaseJob::Ptr &ref)
+bool CFdbSession::sendMessageRef(CBaseJob::Ptr &ref)
 {
     auto msg = castToMessage<CFdbMessage *>(ref);
     if (!msg)
     {
         return false;
     }
-    msg->sn(mPendingMsgTable.allocateEntityId());
-    if (sendMessage(msg))
+    if (msg->qos() == FDB_QOS_BEST_EFFORTS)
     {
-        msg->replaceBuffer(0); // free buffer to save memory
-        msg->clearLogData();
-        mPendingMsgTable.insertEntry(msg->sn(), ref);
-        return true;
+        auto udp_session = mContainer->getUDPSession();
+        return udp_session ? udp_session->sendMessageRef(ref) : false;
     }
-    else
-    {
-        msg->setStatusMsg(FDB_ST_UNABLE_TO_SEND, "Fail when sending message!");
-        if (!msg->sync())
-        {
-            mContainer->owner()->doReply(ref);
-        }
-        return false;
-    }
+
+    return sendMessageSync(ref, msg);
 }
 
 bool CFdbSession::receiveData(uint8_t *buf, int32_t size)
@@ -258,6 +247,76 @@ int32_t CFdbSession::writeStream(const uint8_t *data, int32_t size)
     return mSocket->send((uint8_t *)data, size);
 }
 
+void CFdbSession::onInputReady()
+{
+    while (1)
+    {
+        if (fatalError())
+        {
+            if (mPayloadBuffer)
+            {
+                delete[] mPayloadBuffer;
+                mPayloadBuffer = 0;
+            }
+            break;
+        }
+        if (mPayloadBuffer)
+        {
+            if (mInputChunk.mConsumed < (int32_t)mMsgPrefix.mTotalLength)
+            {
+                break;
+            }
+            memcpy(mPayloadBuffer, mInputChunk.mBuffer + mInputChunk.mOffset,
+                   mMsgPrefix.mTotalLength);
+            mInputChunk.mOffset += mMsgPrefix.mTotalLength;
+            mInputChunk.mConsumed -= mMsgPrefix.mTotalLength;
+            processPayload();
+            if (mPayloadBuffer)
+            {
+                delete[] mPayloadBuffer;
+                mPayloadBuffer = 0;
+            }
+        }
+        else
+        {
+            if (mInputChunk.mConsumed < CFdbMessage::mPrefixSize)
+            {
+                break;
+            }
+            parsePrefix(mInputChunk.mBuffer + mInputChunk.mOffset);
+        }
+    }
+}
+
+void CFdbSession::onInput()
+{
+    if (fatalError())
+    {
+        goto _quit;
+    }
+    uint8_t prefix_buffer[CFdbMessage::mPrefixSize];
+    if (receiveData(prefix_buffer, sizeof(prefix_buffer)))
+    {
+        parsePrefix(prefix_buffer);
+    }
+    if (fatalError())
+    {
+        goto _quit;
+    }
+    if (receiveData(mPayloadBuffer + CFdbMessage::mPrefixSize,
+                     mMsgPrefix.mTotalLength - CFdbMessage::mPrefixSize))
+    {
+        processPayload();
+    }
+
+_quit:
+    if (mPayloadBuffer)
+    {
+        delete[] mPayloadBuffer;
+        mPayloadBuffer = 0;
+    }
+}
+
 void CFdbSession::onError()
 {
     onHup();
@@ -268,164 +327,6 @@ void CFdbSession::onHup()
     auto endpoint = mContainer->owner();
     delete this;
     endpoint->checkAutoRemove();
-}
-
-void CFdbSession::doRequest(CFdbMessageHeader &head)
-{
-    auto msg = new CFdbMessage(head, this);
-    auto object = mContainer->owner()->getObject(msg, true);
-    CBaseJob::Ptr msg_ref(msg);
-
-    if (object)
-    {
-        msg->checkLogEnabled(object);
-        msg->decodeDebugInfo(head);
-        switch (head.type())
-        {
-            case FDB_MT_REQUEST:
-                if (mContainer->owner()->onMessageAuthentication(msg, this))
-                {
-                    object->doInvoke(msg_ref);
-                }
-                else
-                {
-                    msg->sendStatus(this, FDB_ST_AUTHENTICATION_FAIL,
-                                    "Authentication failed!");
-                }
-            break;
-            case FDB_MT_SIDEBAND_REQUEST:
-                try // catch exception to avoid missing of auto-reply
-                {
-                    object->onSidebandInvoke(msg_ref);
-                }
-                catch (...)
-                {
-                }
-                // check if auto-reply is required
-                msg->autoReply(this, msg_ref, FDB_ST_AUTO_REPLY_OK,
-                               "Automatically reply to request.");
-            break;
-            case FDB_MT_GET_EVENT:
-                if (mContainer->owner()->onEventAuthentication(msg, this))
-                {
-                    object->doGetEvent(msg_ref);
-                }
-                else
-                {
-                    msg->sendStatus(this, FDB_ST_AUTHENTICATION_FAIL,
-                                    "Authentication failed!");
-                }
-            break;
-            case FDB_MT_PUBLISH:
-                if (mContainer->owner()->onEventAuthentication(msg, this))
-                {
-                    object->doPublish(msg_ref);
-                }
-                else
-                {
-                    msg->sendStatus(this, FDB_ST_AUTHENTICATION_FAIL,
-                                    "Authentication failed!");
-                }
-            break;
-            default:
-            break;
-        }
-    }
-    else
-    {
-        msg->enableLog(true);
-        msg->sendStatus(this, FDB_ST_OBJECT_NOT_FOUND, "Object is not found.");
-    }
-}
-
-void CFdbSession::doResponse(CFdbMessageHeader &head)
-{
-    bool found;
-    PendingMsgTable_t::EntryContainer_t::iterator it;
-    CBaseJob::Ptr &msg_ref = mPendingMsgTable.retrieveEntry(head.serial_number(), it, found);
-    if (found)
-    {
-        auto msg = castToMessage<CFdbMessage *>(msg_ref);
-        auto object_id = head.object_id();
-        if (msg->objectId() != object_id)
-        {
-            LOG_E("CFdbSession: object id of response %d does not match that in request: %d\n",
-                    object_id, msg->objectId());
-            terminateMessage(msg_ref, FDB_ST_OBJECT_NOT_FOUND, "Object ID does not match.");
-            mPendingMsgTable.deleteEntry(it);
-            delete[] mPayloadBuffer;
-            mPayloadBuffer = 0;
-            return;
-        }
-
-        auto object = mContainer->owner()->getObject(msg, false);
-        if (object)
-        {
-            msg->update(head, mMsgPrefix);
-            msg->decodeDebugInfo(head);
-            msg->replaceBuffer(mPayloadBuffer, head.payload_size(), mMsgPrefix.mHeadLength);
-            mPayloadBuffer = 0;
-            if (!msg->sync())
-            {
-                auto type = msg->type();
-                doStatistics(type, head.flag(), mStatistics.mRx);
-                switch (type)
-                {
-                    case FDB_MT_REQUEST:
-                        object->doReply(msg_ref);
-                    break;
-                    case FDB_MT_SIDEBAND_REQUEST:
-                        object->onSidebandReply(msg_ref);
-                    break;
-                    case FDB_MT_GET_EVENT:
-                        object->doReturnEvent(msg_ref);
-                    break;
-                    default:
-                        if (head.type() == FDB_MT_STATUS)
-                        {
-                            object->doStatus(msg_ref);
-                        }
-                        else
-                        {
-                            LOG_E("CFdbSession: request type %d doesn't match response type %d!\n",
-                                  type, head.type());
-                        }
-                    break;
-                }
-            }
-        }
-
-        msg_ref->terminate(msg_ref);
-        mPendingMsgTable.deleteEntry(it);
-    }
-}
-
-void CFdbSession::doBroadcast(CFdbMessageHeader &head)
-{
-    CFdbMessage *msg = 0;
-    if (head.flag() & MSG_FLAG_INITIAL_RESPONSE)
-    {
-        bool found;
-        PendingMsgTable_t::EntryContainer_t::iterator it;
-        CBaseJob::Ptr &msg_ref = mPendingMsgTable.retrieveEntry(head.serial_number(), it, found);
-        if (found)
-        {
-            auto outgoing_msg = castToMessage<CFdbMessage *>(msg_ref);
-            msg = outgoing_msg->clone(head, this);
-        }
-    }
-
-    if (!msg)
-    {
-        msg = new CFdbMessage(head, this);
-    }
-    auto object = mContainer->owner()->getObject(msg, false);
-    CBaseJob::Ptr msg_ref(msg);
-    if (object)
-    {
-        msg->decodeDebugInfo(head);
-        object->doBroadcast(msg_ref);
-    }
 }
 
 void CFdbSession::doSubscribeReq(CFdbMessageHeader &head, bool subscribe)
@@ -458,15 +359,10 @@ void CFdbSession::doSubscribeReq(CFdbMessageHeader &head, bool subscribe)
             
             if (subscribe)
             {
-                // if fail on authentication, unable to 
-                if (mContainer->owner()->onEventAuthentication(msg, this))
+                // if fail on authentication, unable to subscribe
+                if (mContainer->owner()->onGetEventAuthentication(msg, this))
                 {
-                    CFdbSubscribeType type = FDB_SUB_TYPE_NORMAL;
-                    if (sub_item->has_type())
-                    {
-                        type = sub_item->type();
-                    }
-                    object->subscribe(this, code, object_id, filter, type);
+                    object->subscribe(this, code, object_id, filter);
                 }
                 else
                 {
@@ -525,84 +421,9 @@ _reply_status:
     msg->sendStatus(this, error_code, error_msg);
 }
 
-void CFdbSession::doUpdate(CFdbMessageHeader &head)
-{
-    auto msg = new CFdbMessage(head, this);
-    auto object = mContainer->owner()->getObject(msg, true);
-    CBaseJob::Ptr msg_ref(msg);
-
-    if (object)
-    {
-        // trigger a broadcast() from onSubscribe() to update peer status.
-        msg->manualUpdate(true);
-        object->doSubscribe(msg_ref);
-    }
-    else
-    {
-        msg->sendStatus(this, FDB_ST_OBJECT_NOT_FOUND, "Object is not found.");
-    }
-}
-
 const std::string &CFdbSession::getEndpointName() const
 {
     return mContainer->owner()->name();
-}
-
-void CFdbSession::terminateMessage(CBaseJob::Ptr &job, int32_t status, const char *reason)
-{
-    auto msg = castToMessage<CFdbMessage *>(job);
-    if (msg)
-    {
-        msg->setStatusMsg(status, reason);
-        if (!msg->sync())
-        {
-            auto object = mContainer->owner();
-            switch (msg->type())
-            {
-                case FDB_MT_REQUEST:
-                    object->doReply(job);
-                break;
-                case FDB_MT_SIDEBAND_REQUEST:
-                    object->onSidebandReply((job));
-                break;
-                case FDB_MT_GET_EVENT:
-                    object->doReturnEvent((job));
-                break;
-                default:
-                    object->doStatus((job));
-                break;
-            }
-        }
-        msg->terminate(job);
-    }
-}
-
-void CFdbSession::terminateMessage(FdbMsgSn_t msg_sn, int32_t status, const char *reason)
-{
-    bool found;
-    PendingMsgTable_t::EntryContainer_t::iterator it;
-    CBaseJob::Ptr &job = mPendingMsgTable.retrieveEntry(msg_sn, it, found);
-    if (found)
-    {
-        terminateMessage(job, status, reason);
-        mPendingMsgTable.deleteEntry(it);
-    }
-}
-
-void CFdbSession::getSessionInfo(CFdbSessionInfo &info)
-{
-        container()->getSocketInfo(info.mContainerSocket);
-        info.mCred = &mSocket->getPeerCredentials();
-        info.mConn = &mSocket->getConnectionInfo();
-}
-
-CFdbMessage *CFdbSession::peepPendingMessage(FdbMsgSn_t sn)
-{
-    bool found;
-    
-    PendingMsgTable_t::EntryContainer_t::iterator it;
-    CBaseJob::Ptr &job = mPendingMsgTable.retrieveEntry(sn, it, found);
-    return found ? castToMessage<CFdbMessage *>(job) : 0;
 }
 
 void CFdbSession::securityLevel(int32_t level)

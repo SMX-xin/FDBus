@@ -45,7 +45,7 @@ CBaseClient *CFdbAFComponent::findClient(const char *bus_name)
 
 bool CFdbAFComponent::registerClient(const char *bus_name, CBaseClient *client)
 {
-    client->enableAppFramework(true);
+    client->enableBuiltinHandler(true);
     std::string url(FDB_URL_SVC);
     url += bus_name;
     client->connect(url.c_str());
@@ -68,7 +68,7 @@ CBaseServer *CFdbAFComponent::findService(const char *bus_name)
 }
 bool CFdbAFComponent::registerService(const char *bus_name, CBaseServer *server)
 {
-    server->enableAppFramework(true);
+    server->enableBuiltinHandler(true);
     std::string url(FDB_URL_SVC);
     url += bus_name;
     server->bind(url.c_str());

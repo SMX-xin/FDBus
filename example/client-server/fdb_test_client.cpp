@@ -41,7 +41,6 @@ enum EMessageId
     REQ_CREATE_MEDIAPLAYER,
     NTF_ELAPSE_TIME,
     NTF_MEDIAPLAYER_CREATED,
-    NTF_MANUAL_UPDATE,
 
     NTF_CJSON_TEST = 128,
     NTF_GROUP_TEST1 = fdbMakeEventCode(MEDIA_GROUP_1, 0),
@@ -166,14 +165,6 @@ public:
 #endif
 
         invoke(REQ_RAWDATA);
-
-        /*
-         * trigger update manually; onBroadcast() will be called followed by
-         * onStatus().
-         */
-        CFdbMsgTriggerList update_list;
-        addTriggerItem(update_list, NTF_MANUAL_UPDATE);
-        update(update_list);
     }
 
 protected:
@@ -189,11 +180,6 @@ protected:
         subscribe_list.addNotifyItem(NTF_ELAPSE_TIME, "raw_buffer");
         subscribe_list.addNotifyItem(NTF_CJSON_TEST);
         subscribe_list.addNotifyGroup(MEDIA_GROUP_1);
-        /*
-         * register NTF_MANUAL_UPDATE for manual update: it will not
-         * update unless update() is called
-         */
-        addUpdateItem(subscribe_list, NTF_MANUAL_UPDATE);
         /* subscribe them, leading to onSubscribe() to be called at server */
         subscribe(subscribe_list, 0, info.mQOS);
     }
@@ -243,11 +229,6 @@ protected:
                     int32_t size = msg->getPayloadSize();
                     FDB_LOG_I("Broadcast of raw buffer is received: size: %d\n", size);
                 }
-            }
-            break;
-            case NTF_MANUAL_UPDATE:
-            {
-                FDB_LOG_I("Manual update is received!\n");
             }
             break;
             case NTF_CJSON_TEST:
