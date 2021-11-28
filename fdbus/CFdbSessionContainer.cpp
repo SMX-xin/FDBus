@@ -35,6 +35,7 @@ CFdbSessionContainer::CFdbSessionContainer(FdbSocketId_t skid , CBaseEndpoint *o
     , mUDPSocket(0)
     , mUDPSession(0)
     , mPendingUDPPort(udp_port)
+    , mInterfaceId(FDB_INVALID_ID)
 {
 }
 

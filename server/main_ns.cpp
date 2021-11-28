@@ -59,11 +59,12 @@ int main(int argc, char **argv)
         std::cout << "Service naming server" << std::endl;
         std::cout << "    -n host_name: host name of this machine" << std::endl;
         std::cout << "    -u host_url1,host_url2...: the URL of host servers to be connected" << std::endl;
-        std::cout << "    -i ip1,ip2...: interfaces to listen on in form of IP address" << std::endl;
+        std::cout << "    -i ip1+level+id,ip2+level+id...: interfaces to listen on for services. " << std::endl;
         std::cout << "    -l self_level: specify exportable level of name server" << std::endl;
         std::cout << "    -o domain_level: specify the maximum level that should be exported within the domain" << std::endl;
         std::cout << "    -p upstream_level: specify the minimum level that should be exported to upstream host server" << std::endl;
         std::cout << "    -d interval,retries: enable watchdog and specify interval between feeding dog in ms (interval)" << std::endl;
+        std::cout << "    -f: force binding to inet address even though host server is not started" << std::endl;
         std::cout << "         and maximum number of retries (retries). If '0' is given, default value will be used." << std::endl;
         return 0;
     }

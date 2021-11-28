@@ -116,6 +116,10 @@ CNameServer::CNameServer(const char *host_name,
 #if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
     mLocalAllocator.setInterfaceIp(FDB_LOCAL_HOST);
     mLocalAllocator.setExportableLevel(FDB_EXPORTABLE_NODE_INTERNAL);
+    mLocalAllocator.setInterfaceId(FDB_INVALID_ID);
+#else
+    mIPCAllocator.setExportableLevel(FDB_EXPORTABLE_NODE_INTERNAL);
+    mIPCAllocator.setInterfaceId(FDB_INVALID_ID);
 #endif
 }
 
@@ -167,6 +171,7 @@ void CNameServer::populateAddressItem(const CFdbAddressDesc &addr_desc, FdbMsgAd
     item->fromSocketAddress(addr_desc.mAddress);
     item->set_secure(addr_desc.mAddress.mSecure);
     item->set_exportable_level(addr_desc.mExportableLevel);
+    item->set_interface_id(addr_desc.mInterfaceId);
 
     if (addr_desc.mUDPPort != FDB_INET_PORT_INVALID)
     {
@@ -268,6 +273,7 @@ void CNameServer::populateExportAddrList(FdbMsgExportableSvcAddress &export_svc_
             addr_item->fromSocketAddress(desc.mAddress);
             addr_item->set_udp_port(desc.mUDPPort);
             addr_item->set_exportable_level(desc.mExportableLevel);
+            addr_item->set_interface_id(desc.mInterfaceId);
         }
     }
 }
@@ -370,6 +376,7 @@ void CNameServer::addOneServiceAddress(CSvcRegistryEntry &addr_tbl,
         auto &desc = addr_tbl.mAddrTbl.back();
         desc.mAddress = it->mSocketAddr;
         desc.mExportableLevel = it->mExportableLevel;
+        desc.mInterfaceId = it->mInterfaceId;
         desc.mStatus = CFdbAddressDesc::ADDR_PENDING;
         if (skt_type != FDB_SOCKET_IPC)
         {
@@ -896,6 +903,7 @@ bool CNameServer::rebindToAddress(CFdbAddressDesc *addr_desc, const CSvcRegistry
     CFdbSocketAddr &sckt_addr = allocated_addr.mSocketAddr;
     bool ret = allocateAddress(*allocator, addr_tbl, allocated_addr, addr_desc->mAddress.mSecure);
     addr_desc->mExportableLevel = allocated_addr.mExportableLevel;
+    addr_desc->mInterfaceId = allocated_addr.mInterfaceId;
     if (ret && CBaseSocketFactory::parseUrl(sckt_addr.mUrl.c_str(), addr_desc->mAddress))
     {
         addr_desc->mUDPPort = udp_port;
@@ -905,6 +913,7 @@ bool CNameServer::rebindToAddress(CFdbAddressDesc *addr_desc, const CSvcRegistry
         item->fromSocketAddress(sckt_addr);
         item->set_secure(addr_desc->mAddress.mSecure);
         item->set_exportable_level(addr_desc->mExportableLevel);
+        item->set_interface_id(addr_desc->mInterfaceId);
         if (udp_port != FDB_INET_PORT_INVALID)
         {
             item->set_udp_port(udp_port);
@@ -1403,12 +1412,11 @@ void CNameServer::allocateUDPPortForClients(FdbMsgAddressList &addr_list)
 bool CNameServer::allocateAddress(IAddressAllocator &allocator, const CSvcRegistryEntry &addr_tbl,
                                   CAllocatedAddress &allocated_addr, bool secure)
 {
-    allocated_addr.mExportableLevel = allocator.exportableLevel();
     CFdbSocketAddr &sckt_addr = allocated_addr.mSocketAddr;
     int32_t retries =  (int32_t)mRegistryTbl.size() + 8; // 8 is just come to me...
     while (--retries > 0)
     {
-        allocator.allocate(sckt_addr, addr_tbl.mSvcType, secure);
+        allocator.allocate(allocated_addr, addr_tbl.mSvcType, secure);
         if ((sckt_addr.mType == FDB_SOCKET_TCP) && (sckt_addr.mPort == FDB_INET_PORT_AUTO))
         {
             return true;
@@ -1440,14 +1448,14 @@ void CNameServer::createTCPAllocator(tTCPAllocatorTbl &allocator_tbl)
         const CFdbInterfaceTable::IfDesc *if_desc = net_if.isIfName ?
                                                     interfaces_map.findByName(net_if.mAddress.c_str()) :
                                                     interfaces_map.findByIp(net_if.mAddress.c_str());
-        if (!net_if.isIfName && !if_desc)
-        {
-            net_ip_address = &net_if.mAddress;
-        }
-        else
+        if (if_desc)
         {
             net_ip_address = &if_desc->mIpAddr;
             net_mask = &if_desc->mMask;
+        }
+        else if (!net_if.isIfName)
+        {
+            net_ip_address = &net_if.mAddress;
         }
 
         if (net_ip_address)
@@ -1465,6 +1473,7 @@ void CNameServer::createTCPAllocator(tTCPAllocatorTbl &allocator_tbl)
                 allocator.setMask(net_mask->c_str());
             }
             allocator.setExportableLevel(net_if.mExportableLevel);
+            allocator.setInterfaceId(net_if.mInterfaceId);
         }
     }
 
@@ -1472,6 +1481,8 @@ void CNameServer::createTCPAllocator(tTCPAllocatorTbl &allocator_tbl)
     {   // for local HS of xNX, we come here if interface is not specified
         auto &allocator = allocator_tbl[FDB_IP_ALL_INTERFACE];
         allocator.setInterfaceIp(FDB_IP_ALL_INTERFACE);
+        allocator.setExportableLevel(FDB_EXPORTABLE_DOMAIN);
+        allocator.setInterfaceId(FDB_INVALID_ID);
     }
 }
 
@@ -1534,8 +1545,7 @@ void CNameServer::allocateTCPAddress(CTCPAddressAllocator &allocator, CSvcRegist
             }
             sckt_addr_tbl.resize(sckt_addr_tbl.size() + 1);
             auto &sckt_addr = sckt_addr_tbl.back();
-            sckt_addr.mExportableLevel = allocator.exportableLevel();
-            if (allocator.allocateKnownAddr(sckt_addr.mSocketAddr, addr_tbl.mSvcType, secure))
+            if (allocator.allocateKnownAddr(sckt_addr, addr_tbl.mSvcType, secure))
             {
                 if (findAddress(sckt_addr.mSocketAddr.mType, sckt_addr.mSocketAddr.mUrl.c_str()))
                 {
@@ -1699,7 +1709,7 @@ bool CNameServer::bindNsAddress(tAddressDescTbl &addr_tbl)
     return success;
 }
 
-void CNameServer::importNetInterface(const char *net_interface, bool is_if_name)
+void CNameServer::importNetInterface(const char *net_interface)
 {
     if (!net_interface || (net_interface[0] == '\0'))
     {
@@ -1707,31 +1717,50 @@ void CNameServer::importNetInterface(const char *net_interface, bool is_if_name)
     }
     mNetInterfaces.resize(mNetInterfaces.size() + 1);
     auto &net_if = mNetInterfaces.back();
-    net_if.isIfName = is_if_name;
     std::string if_str = net_interface;
-    auto pos = if_str.find("+");
-    if (pos == std::string::npos)
+    auto pos_level = if_str.find("+");
+    int32_t level = FDB_EXPORTABLE_DOMAIN;
+    int32_t if_id = FDB_INVALID_ID;
+    if (pos_level == std::string::npos)
     {
         net_if.mAddress = if_str;
-        net_if.mExportableLevel = FDB_EXPORTABLE_DOMAIN;
-        
     }
     else
     {
-        int32_t level;
-        try
+        auto property = if_str.substr(pos_level + 1);
+        auto pos_id = property.find("+");
+        if (pos_id == std::string::npos)
         {
-            level = std::stoi(if_str.substr(pos + 1));
+            try
+            {
+                level = std::stoi(property);
+            }
+            catch (...)
+            {
+            }
         }
-        catch (...)
+        else
         {
-            level = FDB_EXPORTABLE_DOMAIN;
-            LOG_W("CNameServer: unknown network interface: %s! Exportable level is default to %d.\n",
-                  net_interface, level);
+            try
+            {
+                level = std::stoi(property.substr(0, pos_id));
+            }
+            catch (...)
+            {
+            }
+            try
+            {
+                if_id = std::stoi(property.substr(pos_id + 1));
+            }
+            catch (...)
+            {
+            }
         }
-        net_if.mAddress = if_str.substr(0, pos);
-        net_if.mExportableLevel = level;
+        net_if.mAddress = if_str.substr(0, pos_level);
     }
+    net_if.mExportableLevel = level;
+    net_if.mInterfaceId = if_id;
+    net_if.isIfName = !CBaseSocketFactory::isValidIpAddr(net_if.mAddress.c_str());
 }
 
 bool CNameServer::online(const CNameServer::COnlineParams &params)
@@ -1740,8 +1769,7 @@ bool CNameServer::online(const CNameServer::COnlineParams &params)
     {
         for (uint32_t i = 0; i < params.mNumInterfaces; ++i)
         {
-            bool is_interface_name = !CBaseSocketFactory::isValidIpAddr(params.mInterfaceArray[i]);
-            importNetInterface(params.mInterfaceArray[i], is_interface_name);
+            importNetInterface(params.mInterfaceArray[i]);
         }
     }
 

@@ -164,6 +164,14 @@ public:
     {
         mExportableLevel = level;
     }
+    int32_t interface_id()
+    {
+        return mInterfaceId;
+    }
+    void set_interface_id(int32_t level)
+    {
+        mInterfaceId = level;
+    }
     void serialize(CFdbSimpleSerializer &serializer) const
     {
         serializer << mTCPIPCAddress
@@ -172,6 +180,7 @@ public:
                    << mTCPIPCUrl
                    << mIsSecure
                    << mExportableLevel
+                   << mInterfaceId
                    << mOptions;
         if (mOptions & mMaskHasUDPPort)
         {
@@ -187,6 +196,7 @@ public:
                      >> mTCPIPCUrl
                      >> mIsSecure
                      >> mExportableLevel
+                     >> mInterfaceId
                      >> mOptions;
         mType = (EFdbSocketType)type;
         if (mOptions & mMaskHasUDPPort)
@@ -202,6 +212,7 @@ private:
     int32_t mUDPPort;
     bool mIsSecure;
     int32_t mExportableLevel;
+    int32_t mInterfaceId;
     uint8_t mOptions;
         static const uint8_t mMaskHasUDPPort = 1 << 0;
 };

@@ -109,12 +109,14 @@ protected:
                             std::cout << "        > " << addr_it->tcp_ipc_url()
                                       << " udp://" << addr_it->udp_port()
                                       << ", exportable: " << addr_it->exportable_level()
+                                      << ", id: " << addr_it->interface_id()
                                       << std::endl;
                         }
                         else
                         {
                             std::cout << "        > " << addr_it->tcp_ipc_url()
                                       << ", exportable: " << addr_it->exportable_level()
+                                      << ", id: " << addr_it->interface_id()
                                       << std::endl;
                         }
                     }
@@ -186,12 +188,14 @@ protected:
                             std::cout << "    > " << it->tcp_ipc_url()
                                       << " udp://" << it->udp_port()
                                       << ", exportable: " << it->exportable_level()
+                                      << ", id: " << it->interface_id()
                                       << std::endl;
                         }
                         else
                         {
                             std::cout << "    > " << it->tcp_ipc_url()
                                       << ", exportable: " << it->exportable_level()
+                                      << ", id: " << it->interface_id()
                                       << std::endl;
                         }
                     }
@@ -260,12 +264,14 @@ private:
                     std::cout << prefix << "        > " << addr_it->tcp_ipc_url()
                               << " udp://" << addr_it->udp_port()
                               << ", exportable: " << addr_it->exportable_level()
+                              << ", id: " << addr_it->interface_id()
                               << std::endl;
                 }
                 else
                 {
                     std::cout << prefix << "        > " << addr_it->tcp_ipc_url()
                               << ", exportable: " << addr_it->exportable_level()
+                              << ", id: " << addr_it->interface_id()
                               << std::endl;
                 }
             }

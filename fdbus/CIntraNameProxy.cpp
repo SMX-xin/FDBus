@@ -229,6 +229,7 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
                                                                host_name.c_str(), udp_port);
                     if (session_container)
                     {
+                        session_container->setInterfaceId(it->interface_id());
                         if (client->UDPEnabled() && (it->address_type() != FDB_SOCKET_IPC)
                             && (udp_port > FDB_INET_PORT_NOBIND))
                         {
@@ -427,6 +428,7 @@ void CIntraNameProxy::doBindAddress(CFdbBaseContext *context, FdbEndpointId_t ep
             {
                 continue;
             }
+            sk->setInterfaceId(it->interface_id());
             int32_t bound_port = FDB_INET_PORT_INVALID;
             CFdbSocketInfo info;
             std::string url;

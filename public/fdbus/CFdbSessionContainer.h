@@ -80,6 +80,14 @@ public:
     CFdbSession *findTcpSession(CFdbUDPSession *udp_session,
                                 tFdbIpV4 peer_ip,
                                 int32_t peer_port);
+    int32_t interfaceId() const
+    {
+        return mInterfaceId;
+    }
+    void setInterfaceId(int32_t id)
+    {
+        mInterfaceId = id;
+    }
 protected:
     FdbSocketId_t mSkid;
     virtual void onSessionDeleted(CFdbSession *session) {}
@@ -92,6 +100,7 @@ private:
     CBaseSocket *mUDPSocket;
     CFdbUDPSession *mUDPSession;
     int32_t mPendingUDPPort;
+    int32_t mInterfaceId;
 
     ConnectedSessionTable_t mConnectedSessionTable;
 

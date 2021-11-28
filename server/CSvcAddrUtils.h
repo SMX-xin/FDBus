@@ -32,18 +32,20 @@ class FdbMsgAddressItem;
 template <class E>
 class CFdbParcelableArray;
 
-struct CFdbSocketAddrTbl
+struct CFdbSocketAddrInfo
 {
-    CFdbSocketAddrTbl()
+    CFdbSocketAddrInfo()
         : mUDPPort(FDB_INET_PORT_INVALID)
         , mExportableLevel(FDB_EXPORTABLE_DOMAIN)
+        , mInterfaceId(FDB_INVALID_ID)
     {}
     CFdbSocketAddr mAddress;
     int32_t mUDPPort;
     int32_t mExportableLevel;
+    int32_t mInterfaceId;
 };
 
-typedef std::list<CFdbSocketAddrTbl> tSocketAddrTbl;
+typedef std::list<CFdbSocketAddrInfo> tSocketAddrTbl;
 struct CFdbSvcAddress
 {
     tSocketAddrTbl mAddrTbl;
@@ -86,7 +88,7 @@ private:
                                FdbMsgAddressList &export_addr_list);
     static bool getExportable(int32_t exportable, int32_t &level, bool &at_least);
     static bool checkExportable(int32_t current, int32_t desired, bool at_least);
-    static void setAddressItem(const CFdbSocketAddrTbl &exported_item,
+    static void setAddressItem(const CFdbSocketAddrInfo &exported_item,
                                FdbMsgAddressItem *msg_item);
     static CFdbInterfaceTable mInterfaceTable;
 };

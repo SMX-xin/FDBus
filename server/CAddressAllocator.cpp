@@ -43,8 +43,9 @@ CIPCAddressAllocator::CIPCAddressAllocator()
 {
 }
 
-void CIPCAddressAllocator::allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure)
+void CIPCAddressAllocator::allocate(CAllocatedAddress &alloc_addr, FdbServerType svc_type, bool secure)
 {
+    auto &sckt_addr = alloc_addr.mSocketAddr;
     if (svc_type == FDB_SVC_NAME_SERVER)
     {
         sckt_addr.mAddr = CNsConfig::getNameServerIPCPath();
@@ -71,8 +72,9 @@ void CIPCAddressAllocator::allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc
     sckt_addr.mSecure = secure;
 }
 
-bool CIPCAddressAllocator::allocateKnownAddr(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure)
+bool CIPCAddressAllocator::allocateKnownAddr(CAllocatedAddress &alloc_addr, FdbServerType svc_type, bool secure)
 {
+    auto &sckt_addr = alloc_addr.mSocketAddr;
     if (svc_type == FDB_SVC_NAME_SERVER)
     {
         sckt_addr.mAddr = CNsConfig::getNameServerIPCPath();
@@ -90,6 +92,8 @@ bool CIPCAddressAllocator::allocateKnownAddr(CFdbSocketAddr &sckt_addr, FdbServe
     sckt_addr.mPort = 0;
     sckt_addr.mType = FDB_SOCKET_IPC;
     sckt_addr.mSecure = secure;
+    alloc_addr.mExportableLevel = FDB_EXPORTABLE_NODE_INTERNAL;
+    alloc_addr.mInterfaceId = FDB_INVALID_ID;
     return true;
 }
 
@@ -106,9 +110,10 @@ CTCPAddressAllocator::CTCPAddressAllocator()
 {
 }
 
-void CTCPAddressAllocator::allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure)
+void CTCPAddressAllocator::allocate(CAllocatedAddress &alloc_addr, FdbServerType svc_type, bool secure)
 {
     int32_t port;
+    auto &sckt_addr = alloc_addr.mSocketAddr;
     if (svc_type == FDB_SVC_NAME_SERVER)
     {
         port = CNsConfig::getIntNameServerTCPPort(secure);
@@ -138,11 +143,14 @@ void CTCPAddressAllocator::allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc
     sckt_addr.mAddr = mInterfaceIp;
     sckt_addr.mSecure = secure;
     CBaseSocketFactory::buildUrl(sckt_addr.mUrl, mInterfaceIp.c_str(), port_string, secure);
+    alloc_addr.mExportableLevel = mExportableLevel;
+    alloc_addr.mInterfaceId = mInterfaceId;
 }
 
-bool CTCPAddressAllocator::allocateKnownAddr(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure)
+bool CTCPAddressAllocator::allocateKnownAddr(CAllocatedAddress &alloc_addr, FdbServerType svc_type, bool secure)
 {
     int32_t port;
+    auto &sckt_addr = alloc_addr.mSocketAddr;
     if (svc_type == FDB_SVC_NAME_SERVER)
     {
         port = CNsConfig::getIntNameServerTCPPort(secure);
@@ -163,6 +171,8 @@ bool CTCPAddressAllocator::allocateKnownAddr(CFdbSocketAddr &sckt_addr, FdbServe
     sckt_addr.mAddr = mInterfaceIp;
     sckt_addr.mSecure = secure;
     CBaseSocketFactory::buildUrl(sckt_addr.mUrl, mInterfaceIp.c_str(), port_string, secure);
+    alloc_addr.mExportableLevel = mExportableLevel;
+    alloc_addr.mInterfaceId = mInterfaceId;
     return true;
 }
 

@@ -30,17 +30,32 @@ enum FdbServerType
     FDB_SVC_UNKNOWN
 };
 
+struct CAllocatedAddress
+{
+    CFdbSocketAddr mSocketAddr;
+    int32_t mExportableLevel;
+    int32_t mInterfaceId;
+};
+
 class IAddressAllocator
 {
 public:
-    virtual void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure) = 0;
-    virtual bool allocateKnownAddr(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure) = 0;
+    virtual void allocate(CAllocatedAddress &alloc_addr, FdbServerType svc_type, bool secure) = 0;
+    virtual bool allocateKnownAddr(CAllocatedAddress &alloc_addr, FdbServerType svc_type, bool secure) = 0;
     virtual void reset() = 0;
     virtual ~IAddressAllocator() {}
     virtual int32_t exportableLevel() const
     {
         return FDB_EXPORTABLE_NODE_INTERNAL;
     }
+    virtual void setExportableLevel(int32_t level)
+    {}
+    virtual int32_t interfaceId() const
+    {
+        return FDB_INVALID_ID;
+    }
+    virtual void setInterfaceId(int32_t id)
+    {}
     static FdbServerType getSvcType(const char *svc_name);
 };
 
@@ -48,8 +63,8 @@ class CIPCAddressAllocator : public IAddressAllocator
 {
 public:
     CIPCAddressAllocator();
-    void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure);
-    bool allocateKnownAddr(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure);
+    void allocate(CAllocatedAddress &alloc_addr, FdbServerType svc_type, bool secure);
+    bool allocateKnownAddr(CAllocatedAddress &alloc_addr, FdbServerType svc_type, bool secure);
     void reset();
 
 private:
@@ -60,8 +75,8 @@ class CTCPAddressAllocator : public IAddressAllocator
 {
 public:
     CTCPAddressAllocator();
-    void allocate(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure);
-    bool allocateKnownAddr(CFdbSocketAddr &sckt_addr, FdbServerType svc_type, bool secure);
+    void allocate(CAllocatedAddress &alloc_addr, FdbServerType svc_type, bool secure);
+    bool allocateKnownAddr(CAllocatedAddress &alloc_addr, FdbServerType svc_type, bool secure);
     void reset();
     const std::string interfaceIp() const
     {
@@ -79,6 +94,14 @@ public:
     {
         return mExportableLevel;
     }
+    virtual int32_t interfaceId() const
+    {
+        return mInterfaceId;
+    }
+    virtual void setInterfaceId(int32_t id)
+    {
+        mInterfaceId = id;
+    }
     void setMask(const char *mask)
     {
         mMask = mask;
@@ -95,6 +118,7 @@ private:
     std::string mInterfaceIp;
     std::string mMask;
     int32_t mExportableLevel;
+    int32_t mInterfaceId;
     bool mExportable;
 };
 

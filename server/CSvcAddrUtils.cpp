@@ -76,12 +76,13 @@ bool CSvcAddrUtils::checkExportable(int32_t current, int32_t desired, bool at_le
     return true;
 }
 
-void CSvcAddrUtils::setAddressItem(const CFdbSocketAddrTbl &exported_item,
+void CSvcAddrUtils::setAddressItem(const CFdbSocketAddrInfo &exported_item,
                                    FdbMsgAddressItem *msg_item)
 {
     msg_item->fromSocketAddress(exported_item.mAddress);
     msg_item->set_udp_port(exported_item.mUDPPort);
     msg_item->set_exportable_level(exported_item.mExportableLevel);
+    msg_item->set_interface_id(exported_item.mInterfaceId);
 }
 
 void CSvcAddrUtils::populateFromHostInfo(const CFdbSvcAddress &exported_addr,
@@ -176,6 +177,7 @@ void CSvcAddrUtils::populateToHostInfo(FdbMsgAddressList &addr_list, CFdbSvcAddr
         addr_item.toSocketAddress(sock_addr.mAddress);
         sock_addr.mUDPPort = addr_item.udp_port();
         sock_addr.mExportableLevel = addr_item.exportable_level();
+        sock_addr.mInterfaceId = addr_item.interface_id();
     }
 }
 
@@ -240,8 +242,8 @@ void CSvcAddrUtils::printExternalSvc(const CFdbSvcAddress &svc, const char *pref
     }
     for (auto it = svc.mAddrTbl.begin(); it != svc.mAddrTbl.end(); ++it)
     {
-        LOG_I("%s        url: %s, udp_port: %d, exp level: %d\n",
-              prefix, it->mAddress.mUrl.c_str(), it->mUDPPort, it->mExportableLevel);
+        LOG_I("%s        url: %s, udp_port: %d, exportable: %d, id: %d\n",
+              prefix, it->mAddress.mUrl.c_str(), it->mUDPPort, it->mExportableLevel, it->mInterfaceId);
     }
 }
 

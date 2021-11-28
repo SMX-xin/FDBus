@@ -48,7 +48,7 @@ class CNameServer : public CBaseServer
 {
 private:
 #define INVALID_ALLOC_ID        (~0)
-    struct CFdbAddressDesc
+    struct CFdbAddressDesc : public CFdbSocketAddrInfo
     {
         enum eAddressStatus
         {
@@ -56,19 +56,15 @@ private:
             ADDR_PENDING,
             ADDR_BOUND,
         };
-        CFdbAddressDesc(int32_t level = FDB_EXPORTABLE_NODE_INTERNAL)
-            : mStatus(ADDR_FREE)
-            , mUDPPort(FDB_INET_PORT_INVALID)
+        CFdbAddressDesc()
+            : CFdbSocketAddrInfo()
+            , mStatus(ADDR_FREE)
             , mRebindCount(0)
-            , mExportableLevel(level)
         {
         }
         eAddressStatus mStatus;
-        CFdbSocketAddr mAddress;
         // Actually it doesn't make sense to have UDP port for server
-        int32_t mUDPPort;
         int32_t mRebindCount;
-        int32_t mExportableLevel;
     };
 
 public:
@@ -147,11 +143,6 @@ private:
         std::string mSvcName;
         FdbServerType mSvcType;
     };
-    struct CAllocatedAddress
-    {
-        CFdbSocketAddr mSocketAddr;
-        int32_t mExportableLevel;
-    };
     typedef std::map<std::string, CSvcRegistryEntry> tRegistryTbl;
     typedef std::map<std::string, CTCPAddressAllocator> tTCPAllocatorTbl;
     typedef std::map<std::string, CUDPPortAllocator> tUDPAllocatorTbl;
@@ -160,6 +151,7 @@ private:
     {
         std::string mAddress;
         int32_t mExportableLevel;
+        int32_t mInterfaceId;
         bool isIfName;
     };
     typedef std::list<CNetInterface> tInterfaceTbl;
@@ -274,7 +266,7 @@ private:
     void setServiceInfo(FdbMsgAddressList &addr_list, const CSvcRegistryEntry &registry,
                         bool is_local, CBASE_tProcId pid);
     
-    void importNetInterface(const char *net_interface, bool is_if_name);
+    void importNetInterface(const char *net_interface);
     void prepareAddressesToNotify(std::string &best_local_url, CSvcRegistryEntry &reg_entry,
                                   FdbMsgAddressList &local_addr_list,
                                   FdbMsgAddressList &remote_tcp_addr_list,
