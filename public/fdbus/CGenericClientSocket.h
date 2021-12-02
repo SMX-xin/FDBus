@@ -55,7 +55,7 @@ private:
 
     FdbScktSessionPtr &registerSession(CGenericSession *session);
     void onConnectTimer(CMethodLoopTimer<CGenericClientSocket> *timer);
-    FdbScktSessionPtr &CGenericClientSocket::doConnect();
+    FdbScktSessionPtr &doConnect();
 };
 
 }
