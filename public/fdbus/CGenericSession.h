@@ -52,11 +52,19 @@ public:
     {return -1;}
     // TCP: receive until all data is available;
     // UDP: receive as many as possible and return immediately
-    virtual int32_t recv(uint8_t *data, int32_t size)
+    virtual int32_t recvSync(uint8_t *data, int32_t size)
     {return -1;}
     // TCP: receive until all data is available;
     // UDP: receive as many as possible and return immediately
-    virtual int32_t recv(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port)
+    virtual int32_t recvAsync(uint8_t *data, int32_t size)
+    {return -1;}
+    // TCP: receive until all data is available;
+    // UDP: receive as many as possible and return immediately
+    virtual int32_t recvSync(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port)
+    {return -1;}
+    // TCP: receive until all data is available;
+    // UDP: receive as many as possible and return immediately
+    virtual int32_t recvAsync(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port)
     {return -1;}
     
     virtual ~CGenericSession();

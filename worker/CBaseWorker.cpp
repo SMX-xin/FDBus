@@ -224,27 +224,20 @@ private:
 };
 bool CBaseLoopTimer::attach(CBaseWorker *worker, bool enb)
 {
-    if (mWorker)
+    if (mWorker && (mWorker != worker))
     {
-        if (mWorker == worker)
+        if (mWorker->isSelf())
         {
-            return true;
+            mWorker->getLoop()->removeTimer(this);
         }
         else
         {
-            if (mWorker->isSelf())
+            if (!mWorker->sendSync(new CAttachTimerJob(this, false, enb)))
             {
-                mWorker->getLoop()->removeTimer(this);
+                return false;
             }
-            else
-            {
-                if (!mWorker->sendSync(new CAttachTimerJob(this, false, enb)))
-                {
-                    return false;
-                }
-            }
-            mWorker = 0;
         }
+        mWorker = 0;
     }
 
     if (worker)
@@ -366,33 +359,26 @@ private:
 };
 bool CBaseFdWatch::attach(CBaseWorker *worker, bool enb)
 {
-    if (mWorker)
+    if (mWorker && (mWorker == worker))
     {
-        if (mWorker == worker)
+        auto loop = fdb_dynamic_cast_if_available<CFdEventLoop *>(mWorker->getLoop());
+        if (!loop)
         {
-            return true;
+            LOG_E("CBaseWorker: Trying to attach watch but fdloop is not enabled!\n");
+            return false;
+        }
+        if (mWorker->isSelf())
+        {
+            loop->removeWatch(this);
         }
         else
         {
-            auto loop = fdb_dynamic_cast_if_available<CFdEventLoop *>(mWorker->getLoop());
-            if (!loop)
+            if (!mWorker->sendSync(new CAttachWatchJob(this, false, enb, loop)))
             {
-                LOG_E("CBaseWorker: Trying to attach watch but fdloop is not enabled!\n");
                 return false;
             }
-            if (mWorker->isSelf())
-            {
-                loop->removeWatch(this);
-            }
-            else
-            {
-                if (!mWorker->sendSync(new CAttachWatchJob(this, false, enb, loop)))
-                {
-                    return false;
-                }
-            }
-            mWorker = 0;
         }
+        mWorker = 0;
     }
 
     if (worker)

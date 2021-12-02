@@ -60,7 +60,7 @@ protected:
     }
 };
 
-static CBaseWorker my_worker("udp");
+static CBaseWorker my_worker("udp", FDB_WORKER_ENABLE_FD_LOOP);
 
 int main(int argc, char **argv)
 {
@@ -99,7 +99,7 @@ int main(int argc, char **argv)
         self_url.clear();
     }
 
-    my_worker.start(FDB_WORKER_ENABLE_FD_LOOP);
+    my_worker.start();
 
     uint32_t peer_ip = 0;
     int32_t peer_port = -1;

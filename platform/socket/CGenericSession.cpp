@@ -68,7 +68,7 @@ void CGenericSession::onError()
 
 void CGenericSession::onHup()
 {
-    auto &session = mSocketHandle->findSession(this);
+    auto session = mSocketHandle->findSession(this);
     if (session.get())
     {
         mSocketHandle->onPeerOffline(session);

@@ -37,11 +37,22 @@ int32_t CGenericUdpSession::sendAsync(const uint8_t *data, int32_t size, tFdbIpV
     return mSocketImp->send(data, size, ip, port);
 }
 
-int32_t CGenericUdpSession::recv(uint8_t *data, int32_t size)
+int32_t CGenericUdpSession::recvSync(uint8_t *data, int32_t size)
 {
     return mSocketImp->recv(data, size);
 }
-int32_t CGenericUdpSession::recv(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port)
+
+int32_t CGenericUdpSession::recvAsync(uint8_t *data, int32_t size)
+{
+    return mSocketImp->recv(data, size);
+}
+
+int32_t CGenericUdpSession::recvSync(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port)
+{
+    return mSocketImp->recv(data, size, ip, port);
+}
+
+int32_t CGenericUdpSession::recvAsync(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port)
 {
     return mSocketImp->recv(data, size, ip, port);
 }

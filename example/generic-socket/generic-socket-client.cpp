@@ -19,13 +19,15 @@
 #include <iostream>
 
 using namespace ipc::fdbus;
+
+FdbScktSessionPtr client_session;
 class MyClientSocket : public CGenericClientSocket
 {
 protected:
     virtual void onPeerInput(FdbScktSessionPtr &session)
     {
         uint8_t input_data[1024];
-        if (session->recv(input_data, sizeof(input_data)) < 0)
+        if (session->recvAsync(input_data, sizeof(input_data)) < 0)
         {
             session->fatalError(true);
             std::cout << "client onPeerInput: " << "error when read!" << std::endl;
@@ -39,15 +41,17 @@ protected:
     {}
     virtual void onPeerOnline(FdbScktSessionPtr &session)
     {
+        client_session = session;
         std::cout << "client onPeerOnline!" << std::endl;
     }
     virtual void onPeerOffline(FdbScktSessionPtr &session)
     {
+        CGenericClientSocket::onPeerOffline(session);
         std::cout << "client onPeerOffline!" << std::endl;
     }
 };
 
-static CBaseWorker my_worker("client");
+static CBaseWorker my_worker("client", FDB_WORKER_ENABLE_FD_LOOP);
 
 int main(int argc, char **argv)
 {
@@ -73,25 +77,23 @@ int main(int argc, char **argv)
         std::cout << "usage: generic-socket-client url" << std::endl;
         exit(0);
     }
-    my_worker.start(FDB_WORKER_ENABLE_FD_LOOP);
+    my_worker.start();
     MyClientSocket client_socket;
-    FdbScktSessionPtr session;
+    client_socket.enableReconnect(true);
+    client_session = client_socket.connect((const char *)argv[1], &my_worker);
     while (1)
     {
-        while (FdbSessionDropped(session))
+        if (FdbSessionDropped(client_session))
         {
-            session = client_socket.connect((const char *)argv[1], &my_worker);
-            if (!FdbSessionDropped(session))
-            {
-                break;
-            }
-            std::cout << "client: disconnected!" << std::endl;
-            sysdep_sleep(500);
+            std::cout << "client: fail to connect!" << std::endl;
         }
-        const char *data = "hello, server! I'm client.";
-        if (!session->sendAsync((const uint8_t *)data, (int32_t)strlen(data) + 1))
+        else
         {
-            std::cout << "client: fail to send!" << std::endl;
+            const char *data = "hello, server! I'm client.";
+            if (!client_session->sendAsync((const uint8_t *)data, (int32_t)strlen(data) + 1))
+            {
+                std::cout << "client: fail to send!" << std::endl;
+            }
         }
         sysdep_sleep(500);
     }

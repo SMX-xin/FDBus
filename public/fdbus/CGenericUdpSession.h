@@ -32,8 +32,10 @@ public:
     int32_t sendAsync(const uint8_t *data, int32_t size);
     int32_t sendAsync(const uint8_t *data, int32_t size, tFdbIpV4 ip, int32_t port);
 
-    int32_t recv(uint8_t *data, int32_t size);
-    int32_t recv(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port);
+    int32_t recvSync(uint8_t *data, int32_t size);
+    int32_t recvAsync(uint8_t *data, int32_t size);
+    int32_t recvSync(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port);
+    int32_t recvAsync(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port);
 };
 
 }

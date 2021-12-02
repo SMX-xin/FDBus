@@ -26,7 +26,7 @@ protected:
     virtual void onPeerInput(FdbScktSessionPtr &session)
     {
         uint8_t input_data[1024];
-        if (session->recv(input_data, sizeof(input_data)) < 0)
+        if (session->recvAsync(input_data, sizeof(input_data)) < 0)
         {
             session->fatalError(true);
             std::cout << "server onPeerInput: " << "error when read!" << std::endl;
@@ -48,7 +48,7 @@ protected:
     }
 };
 
-static CBaseWorker my_worker("server");
+static CBaseWorker my_worker("server", FDB_WORKER_ENABLE_FD_LOOP);
 
 int main(int argc, char **argv)
 {
@@ -74,9 +74,9 @@ int main(int argc, char **argv)
         std::cout << "usage: generic-socket-server url" << std::endl;
         exit(0);
     }
-    my_worker.start(FDB_WORKER_ENABLE_FD_LOOP);
+    my_worker.start();
     MyServerSocket server_socket;
-    if (!server_socket.bind(argv[1]), &my_worker)
+    if (!server_socket.bind((const char *)argv[1], &my_worker))
     {
         std::cout << "server: unable to bind to " << argv[1] << std::endl;
         exit(-1);

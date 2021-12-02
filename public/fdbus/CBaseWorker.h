@@ -35,6 +35,7 @@ class CBaseEventLoop;
 class CBaseWorker : public CBaseThread
 {
 public:
+    // flag can be FDB_WORKER_ENABLE_FD_LOOP.
     CBaseWorker(const char* thread_name = "",
                 uint32_t flag = FDB_WORKER_DEFAULT,
                 uint32_t normal_queue_size = 0,

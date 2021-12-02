@@ -97,7 +97,7 @@ int32_t CGenericTcpSession::sendAsync(const uint8_t *data, int32_t size, tFdbIpV
     return sendAsync(data, size);
 }
 
-int32_t CGenericTcpSession::recv(uint8_t *data, int32_t size)
+int32_t CGenericTcpSession::recvSync(uint8_t *data, int32_t size)
 {
     int32_t byte_received = size;
     int32_t cnt = 0;
@@ -136,9 +136,19 @@ int32_t CGenericTcpSession::recv(uint8_t *data, int32_t size)
     return byte_received;
 }
 
-int32_t CGenericTcpSession::recv(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port)
+int32_t CGenericTcpSession::recvAsync(uint8_t *data, int32_t size)
 {
-    return recv(data, size);
+    return mSocketImp->recv(data, size);
+}
+
+int32_t CGenericTcpSession::recvSync(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port)
+{
+    return recvSync(data, size);
+}
+
+int32_t CGenericTcpSession::recvAsync(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port)
+{
+    return recvAsync(data, size);
 }
 
 int32_t CGenericTcpSession::writeStream(const uint8_t *data, int32_t size)

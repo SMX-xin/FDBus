@@ -19,23 +19,28 @@
 #include <fdbus/CBaseSysDep.h>
 #include <fdbus/CGenericTcpSession.h>
 #include <fdbus/CFdbContext.h>
+#include <utils/CNsConfig.h>
+#include <utils/Log.h>
 
 namespace ipc {
 namespace fdbus {
-FdbScktSessionPtr &CGenericClientSocket::connect(const char *url, CBaseWorker *worker)
+CGenericClientSocket::CConnectTimer::CConnectTimer(CGenericClientSocket *client)
+    : CMethodLoopTimer<CGenericClientSocket>(CNsConfig::getHsReconnectInterval(), false,
+                                   client, &CGenericClientSocket::onConnectTimer)
 {
-    CFdbSocketAddr addr;
-    if (!CBaseSocketFactory::parseUrl(url, addr))
-    {
-        return mEmptyPtr;
-    }
-    if (addr.mType == FDB_SOCKET_SVC)
-    {
-        return mEmptyPtr;
-    }
+}
 
-    mSocketImp = CBaseSocketFactory::createClientSocket(addr);
-    if (!mSocketImp)
+CGenericClientSocket::CGenericClientSocket(ISocketEventHandle *event_handle)
+    : CGenericSocket(event_handle)
+    , mSocketImp(0)
+    , mConnectTimer(this)
+    , mWorker(0)
+    , mEnableReconnect(false)
+{}
+
+FdbScktSessionPtr &CGenericClientSocket::doConnect()
+{
+    if (!mWorker)
     {
         return mEmptyPtr;
     }
@@ -58,12 +63,44 @@ FdbScktSessionPtr &CGenericClientSocket::connect(const char *url, CBaseWorker *w
         if (session)
         {
             auto &sptr = registerSession(session);
-            session->attach(worker ? worker : FDB_CONTEXT);
+            session->attach(mWorker);
             onPeerOnline(sptr);
             return sptr;
         }
     }
+    else if (mEnableReconnect)
+    {
+        mConnectTimer.attach(mWorker, true);
+    }
+
     return mEmptyPtr;
+}
+
+FdbScktSessionPtr &CGenericClientSocket::connect(const char *url, CBaseWorker *worker)
+{
+    CFdbSocketAddr addr;
+    if (!CBaseSocketFactory::parseUrl(url, addr))
+    {
+        return mEmptyPtr;
+    }
+    if (addr.mType == FDB_SOCKET_SVC)
+    {
+        return mEmptyPtr;
+    }
+
+    mSocketImp = CBaseSocketFactory::createClientSocket(addr);
+    if (!mSocketImp)
+    {
+        return mEmptyPtr;
+    }
+    mWorker = worker ? worker : FDB_CONTEXT;
+
+    return doConnect();
+}
+
+void CGenericClientSocket::onConnectTimer(CMethodLoopTimer<CGenericClientSocket> *timer)
+{
+    doConnect();
 }
 
 FdbScktSessionPtr &CGenericClientSocket::findSession(CGenericSession *session)
@@ -92,6 +129,16 @@ void CGenericClientSocket::unregisterSession(CGenericSession *session)
 CGenericSession *CGenericClientSocket::onCreateSession(CSocketImp *sock_imp)
 {
     return new CGenericTcpSession(this, sock_imp);
+}
+
+void CGenericClientSocket::onPeerOffline(FdbScktSessionPtr &session)
+{
+    if (mEnableReconnect)
+    {
+        LOG_E("CGenericClientSocket: Disconnected and reconnecting...\n");
+        doConnect();
+    }
+    CGenericSocket::onPeerOffline(session);
 }
 }
 }

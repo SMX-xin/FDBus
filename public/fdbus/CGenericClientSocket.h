@@ -18,6 +18,7 @@
 #define __CGENERICCLIENTSOCKET_H__
 
 #include <fdbus/CGenericSocket.h>
+#include <fdbus/CMethodLoopTimer.h>
 
 namespace ipc {
 namespace fdbus {
@@ -28,21 +29,33 @@ class CSocketImp;
 class CGenericClientSocket : public CGenericSocket
 {
 public:
-    CGenericClientSocket(ISocketEventHandle *event_handle = 0)
-        : CGenericSocket(event_handle)
-        , mSocketImp(0)
-    {}
+    CGenericClientSocket(ISocketEventHandle *event_handle = 0);
     FdbScktSessionPtr &connect(const char *url, CBaseWorker *worker = 0);
  
     FdbScktSessionPtr &findSession(CGenericSession *session);
     void unregisterSession(CGenericSession *session);
+    void onPeerOffline(FdbScktSessionPtr &session);
+    void enableReconnect(bool enb)
+    {
+        mEnableReconnect = enb;
+    }
 protected:
     CGenericSession *onCreateSession(CSocketImp *sock_imp);
 private:
     FdbScktSessionPtr mSession;
     CClientSocketImp *mSocketImp;
+    class CConnectTimer : public CMethodLoopTimer<CGenericClientSocket>
+    {
+    public:
+        CConnectTimer(CGenericClientSocket *client);
+    };
+    CConnectTimer mConnectTimer;
+    CBaseWorker *mWorker;
+    bool mEnableReconnect;
 
     FdbScktSessionPtr &registerSession(CGenericSession *session);
+    void onConnectTimer(CMethodLoopTimer<CGenericClientSocket> *timer);
+    FdbScktSessionPtr &CGenericClientSocket::doConnect();
 };
 
 }
