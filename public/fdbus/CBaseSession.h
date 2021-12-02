@@ -22,6 +22,7 @@
 #include "CFdbMessage.h"
 #include "CFdbSessionContainer.h"
 #include "CEntityContainer.h"
+#include "CBaseSysDep.h"
 
 namespace ipc {
 namespace fdbus {

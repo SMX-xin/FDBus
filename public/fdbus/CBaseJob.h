@@ -20,7 +20,6 @@
 #include <memory>
 #include <condition_variable>
 #include <mutex>
-#include "CBaseSemaphore.h"
 #include "common_defs.h"
 
 namespace ipc {

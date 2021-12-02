@@ -25,7 +25,6 @@
 #include "CBaseLoopTimer.h"
 #include "CBaseNotification.h"
 #include "CBasePipe.h"
-#include "CBaseSemaphore.h"
 #include "CBaseServer.h"
 #include "CBaseSocketFactory.h"
 #include "CBaseSysDep.h"

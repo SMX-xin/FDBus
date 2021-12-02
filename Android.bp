@@ -28,7 +28,6 @@ SRC_FILES = [
     "platform/CEventFd_eventfd.cpp",
     "platform/linux/CBaseMutexLock.cpp",
     "platform/linux/CBasePipe.cpp",
-    "platform/linux/CBaseSemaphore.cpp",
     "platform/linux/CBaseSysDep.cpp",
     "platform/linux/CBaseThread.cpp",
     "platform/socket/CBaseSocketFactory.cpp",
