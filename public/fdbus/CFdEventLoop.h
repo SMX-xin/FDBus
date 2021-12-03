@@ -40,6 +40,10 @@ public:
     void dispatchInput(int32_t timeout);
     bool notify();
     bool init(CBaseWorker *worker);
+    ELoopType type() const
+    {
+        return IO_LOOP;
+    }
 
 private:
     typedef std::list< CSysFdWatch *> tCFdWatchList;

@@ -31,6 +31,10 @@ public:
     void dispatch();
     bool notify();
     bool init(CBaseWorker *worker);
+    ELoopType type() const
+    {
+        return THREAD_LOOP;
+    }
 private:
     std::condition_variable_any mWakeupSignal;
     CBaseWorker *mWorker;

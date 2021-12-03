@@ -224,23 +224,44 @@ private:
 };
 bool CBaseLoopTimer::attach(CBaseWorker *worker, bool enb)
 {
-    if (mWorker && (mWorker != worker))
+    if (mWorker)
     {
-        if (mWorker->isSelf())
+        if (worker)
         {
-            mWorker->getLoop()->removeTimer(this);
-        }
-        else
-        {
-            if (!mWorker->sendSync(new CAttachTimerJob(this, false, enb)))
+            if (worker == mWorker)
             {
+                if (enb)
+                {
+                    enable();
+                }
+                else
+                {
+                    disable();
+                }
+            }
+            else
+            {
+                LOG_E("CBaseWorker: Timer has already attached!\n");
                 return false;
             }
         }
-        mWorker = 0;
+        else
+        {
+            if (mWorker->isSelf())
+            {
+                mWorker->getLoop()->removeTimer(this);
+            }
+            else
+            {
+                if (!mWorker->sendSync(new CAttachTimerJob(this, false, enb)))
+                {
+                    return false;
+                }
+            }
+            mWorker = 0;
+        }
     }
-
-    if (worker)
+    else if (worker)
     {
         mWorker = worker;
         if (mWorker->isSelf())
@@ -359,39 +380,70 @@ private:
 };
 bool CBaseFdWatch::attach(CBaseWorker *worker, bool enb)
 {
-    if (mWorker && (mWorker == worker))
+    if (mWorker)
     {
-        auto loop = fdb_dynamic_cast_if_available<CFdEventLoop *>(mWorker->getLoop());
-        if (!loop)
+        if (worker)
         {
-            LOG_E("CBaseWorker: Trying to attach watch but fdloop is not enabled!\n");
-            return false;
-        }
-        if (mWorker->isSelf())
-        {
-            loop->removeWatch(this);
-        }
-        else
-        {
-            if (!mWorker->sendSync(new CAttachWatchJob(this, false, enb, loop)))
+            if (worker == mWorker)
             {
+                if (enb)
+                {
+                    enable();
+                }
+                else
+                {
+                    disable();
+                }
+            }
+            else
+            {
+                LOG_E("CBaseWorker: Watch has already attached!\n");
                 return false;
             }
         }
-        mWorker = 0;
+        else
+        {
+            if (mWorker->getLoop()->type() != CBaseEventLoop::IO_LOOP)
+            {
+                LOG_E("CBaseWorker: Can only be attached to IO_LOOP!"
+                      " Please attach to worker created with FDB_WORKER_ENABLE_FD_LOOP!\n");
+                return false;
+            }
+            auto loop = fdb_dynamic_cast_if_available<CFdEventLoop *>(mWorker->getLoop());
+            if (!loop)
+            {
+                LOG_E("CBaseWorker: No event loop is specified or bad loop type!\n");
+                return false;
+            }
+            if (mWorker->isSelf())
+            {
+                loop->removeWatch(this);
+            }
+            else
+            {
+                if (!mWorker->sendSync(new CAttachWatchJob(this, false, enb, loop)))
+                {
+                    return false;
+                }
+            }
+            mWorker = 0;
+        }
     }
-
-    if (worker)
+    else if (worker)
     {
         mWorker = worker;
+        if (mWorker->getLoop()->type() != CBaseEventLoop::IO_LOOP)
+        {
+            LOG_E("CBaseWorker: Can only be attached to IO_LOOP!"
+                  " Please attach to worker created with FDB_WORKER_ENABLE_FD_LOOP!\n");
+            return false;
+        }
         auto loop = fdb_dynamic_cast_if_available<CFdEventLoop *>(mWorker->getLoop());
         if (!loop)
         {
-            LOG_E("CBaseWorker: Trying to attach watch but fdloop is not enabled!\n");
-            mWorker = 0;
+            LOG_E("CBaseWorker: No event loop is specified or bad loop type!\n");
             return false;
         }
-
         if (mWorker->isSelf())
         {
             loop->addWatch(this, enb);
@@ -405,7 +457,6 @@ bool CBaseFdWatch::attach(CBaseWorker *worker, bool enb)
             }
         }
     }
-
     return true;
 }
 

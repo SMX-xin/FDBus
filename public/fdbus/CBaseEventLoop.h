@@ -28,6 +28,12 @@ class CBaseWorker;
 class CBaseEventLoop
 {
 public:
+    enum ELoopType
+    {
+        IO_LOOP,
+        THREAD_LOOP,
+        UNKNOWN_LOOP
+    };
     CBaseEventLoop();
     virtual ~CBaseEventLoop();
     /*
@@ -47,6 +53,10 @@ public:
     virtual bool init(CBaseWorker *worker)
     {
         return true;
+    }
+    virtual ELoopType type() const
+    {
+        return UNKNOWN_LOOP;
     }
     void lock();
     void unlock();
