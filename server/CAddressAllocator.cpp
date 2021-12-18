@@ -70,6 +70,8 @@ void CIPCAddressAllocator::allocate(CAllocatedAddress &alloc_addr, FdbServerType
     sckt_addr.mPort = 0;
     sckt_addr.mType = FDB_SOCKET_IPC;
     sckt_addr.mSecure = secure;
+    alloc_addr.mExportableLevel = FDB_EXPORTABLE_NODE_INTERNAL;
+    alloc_addr.mInterfaceId = FDB_INVALID_ID;
 }
 
 bool CIPCAddressAllocator::allocateKnownAddr(CAllocatedAddress &alloc_addr, FdbServerType svc_type, bool secure)

@@ -35,8 +35,9 @@ public:
 
     bool sendMessage(CFdbMessage *msg, tFdbIpV4 peer_ip, int32_t peer_port);
 
-    void setUDPDestAddr(const char *ip_addr, int32_t port);
-    const std::string &getUDPDestAddr(int32_t &port) const;
+    virtual const std::string &getUDPDestAddr(int32_t &port) const;
+    virtual void getUDPDestAddr(tFdbIpV4 &peer_ip, int32_t &peer_port) const;
+    virtual void setUDPDestAddr(const char *ip_addr, int32_t port);
     EFdbQOS qos();
 
     bool sendMessage(CFdbMessage* msg);

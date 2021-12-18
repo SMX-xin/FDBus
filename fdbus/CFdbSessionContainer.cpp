@@ -279,5 +279,40 @@ CFdbSession *CFdbSessionContainer::bound(const CFdbSocketAddr &addr)
     }
     return 0;
 }
+
+// Check if peer address of UDP socket is recorded in 
+// one of TCP sessions. If found, it means the peer
+// address is legal and can be accepted.
+int32_t CFdbSessionContainer::checkSecurityLevel()
+{
+    if (!mUDPSession)
+    {
+        return FDB_SECURITY_LEVEL_NONE;
+    }
+    tFdbIpV4 peer_ip;
+    int32_t peer_port;
+    mUDPSession->getUDPDestAddr(peer_ip, peer_port);
+    if (!FDB_VALID_PORT(peer_port))
+    {
+        return FDB_SECURITY_LEVEL_NONE;
+    }
+
+    for (auto it = mConnectedSessionTable.begin();
+            it != mConnectedSessionTable.end(); ++it)
+    {
+        auto session = *it;
+        tFdbIpV4 legal_ip;
+        int32_t legal_port;
+        session->getUDPDestAddr(legal_ip, legal_port);
+        if (FDB_VALID_PORT(legal_port))
+        {
+            if ((legal_ip == peer_ip) && (legal_port == peer_port))
+            {
+                return session->securityLevel();
+            }
+        }
+    }
+    return FDB_SECURITY_LEVEL_UNKNOWN;
+}
 }
 }

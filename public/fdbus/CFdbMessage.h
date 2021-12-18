@@ -526,16 +526,6 @@ public:
         return FDB_MSG_TYPE_SYSTEM;
     }
 
-    const std::string &token() const
-    {
-        return mToken;
-    }
-
-    void token(const char *tk)
-    {
-        mToken = tk;
-    }
-
     void enableTimeStamp(bool active);
 
     Callable &getCallable()
@@ -729,7 +719,6 @@ private:
     void update(CFdbMessageHeader &head, CFdbMsgPrefix &prefix);
 
     void setDestination(CFdbBaseObject *obj, FdbSessionId_t dest_sid = FDB_INVALID_ID);
-    void setToken(CFdbBaseObject *obj);
 
     void objectId(FdbObjectId_t object_id)
     {
@@ -781,7 +770,6 @@ private:
 
     CFdbMsgMetadata *mTimeStamp;
 
-    std::string mToken;
     Callable mCallable;
     EFdbQOS mQOS;
     CFdbBaseContext *mContext;

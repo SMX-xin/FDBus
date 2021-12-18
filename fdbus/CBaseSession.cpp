@@ -444,5 +444,10 @@ void CBaseSession::getSessionInfo(CFdbSessionInfo &info)
         info.mCred = &mSocket->getPeerCredentials();
         info.mConn = &mSocket->getConnectionInfo();
 }
+
+int32_t CBaseSession::checkSecurityLevel()
+{
+    return mContainer->checkSecurityLevel();
+}
 }
 }

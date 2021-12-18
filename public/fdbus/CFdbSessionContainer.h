@@ -107,8 +107,10 @@ private:
     void addSession(CFdbSession *session);
     void removeSession(CFdbSession *session);
     void callSessionDestroyHook(CFdbSession *session);
+    int32_t checkSecurityLevel();
 
     friend class CFdbSession;
+    friend class CBaseSession;
     friend class CBaseEndpoint;
     friend class CFdbUDPSession;
     friend class CBaseServer;

@@ -129,6 +129,21 @@ public:
     void terminateMessage(FdbMsgSn_t msg, int32_t status, const char *reason = 0);
     CFdbMessage *peepPendingMessage(FdbMsgSn_t sn);
     void getSessionInfo(CFdbSessionInfo &info);
+    virtual const std::string &getUDPDestAddr(int32_t &port) const
+    {
+        static const std::string dummy;
+        port = FDB_INET_PORT_INVALID;
+        return dummy;
+    }
+    virtual void getUDPDestAddr(tFdbIpV4 &peer_ip, int32_t &peer_port) const
+    {
+        peer_ip = 0;
+        peer_port = FDB_INET_PORT_INVALID;
+    }
+    virtual void setUDPDestAddr(const char *ip_addr, int32_t port)
+    {}
+    EFdbSocketType getSocketType() const;
+    int32_t checkSecurityLevel();
 protected:
     CFdbSessionContainer *mContainer;
     CSocketImp *mSocket;

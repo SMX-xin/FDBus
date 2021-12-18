@@ -185,6 +185,11 @@ const std::string &CFdbUDPSession::getUDPDestAddr(int32_t &port) const
     auto udp_socket_imp = fdb_dynamic_cast_if_available<CUDPTransportSocket *>(mSocket);
     return udp_socket_imp->getUDPDestAddr(port);
 }
+void CFdbUDPSession::getUDPDestAddr(tFdbIpV4 &peer_ip, int32_t &peer_port) const
+{
+    auto udp_socket_imp = fdb_dynamic_cast_if_available<CUDPTransportSocket *>(mSocket);
+    return udp_socket_imp->getUDPDestAddr(peer_ip, peer_port);
+}
 
 EFdbQOS CFdbUDPSession::qos()
 {

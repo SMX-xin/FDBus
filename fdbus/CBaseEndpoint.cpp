@@ -1081,7 +1081,7 @@ bool CBaseEndpoint::onMessageAuthentication(CFdbMessage *msg, CBaseSession *sess
         auto actual_security_level = session->securityLevel();
         if (actual_security_level == FDB_SECURITY_LEVEL_UNKNOWN)
         {
-            actual_security_level = checkSecurityLevel(msg->token().c_str());
+            actual_security_level = session->checkSecurityLevel();
         }
         return actual_security_level >= required_security_level;
     }
@@ -1097,7 +1097,7 @@ bool CBaseEndpoint::onGetEventAuthentication(CFdbMessage *msg, CBaseSession *ses
         auto actual_security_level = session->securityLevel();
         if (actual_security_level == FDB_SECURITY_LEVEL_UNKNOWN)
         {
-            actual_security_level = checkSecurityLevel(msg->token().c_str());
+            actual_security_level = session->checkSecurityLevel();
         }
         return actual_security_level >= required_security_level;
     }

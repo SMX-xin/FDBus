@@ -84,6 +84,11 @@ public:
     int32_t recv(uint8_t *data, int32_t size, tFdbIpV4 &ip, int32_t &port);
     int getFd();
     bool setUDPDestAddr(const char *ip_addr, int32_t port);
+    void getUDPDestAddr(tFdbIpV4 &peer_ip, int32_t &peer_port) const
+    {
+        peer_ip = mPeerUDPIp;
+        peer_port = mPeerUDPPort;
+    }
     const std::string &getUDPDestAddr(int32_t &port) const
     {
         port = mPeerUDPPort;

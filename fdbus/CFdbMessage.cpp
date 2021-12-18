@@ -92,10 +92,6 @@ CFdbMessage::CFdbMessage(FdbMsgCode_t code, CFdbBaseObject *obj, FdbSessionId_t 
     , mLifeTime(0)
 {
     setDestination(obj, dest_sid);
-    if (qos == FDB_QOS_BEST_EFFORTS)
-    {
-        setToken(obj);
-    }
     if (obj->timeStampEnabled())
     {
         mTimeStamp = new CFdbMsgMetadata();
@@ -187,10 +183,6 @@ CFdbMessage::CFdbMessage(FdbMsgCode_t code
     , mLifeTime(0)
 {
     setDestination(obj, dest_sid);
-    if (qos == FDB_QOS_BEST_EFFORTS)
-    {
-        setToken(obj);
-    }
 
     if (filter)
     {
@@ -251,20 +243,6 @@ void CFdbMessage::setDestination(CFdbBaseObject *obj, FdbSessionId_t dest_sid)
     mEpid = obj->epid();
     mOid = obj->objId();
     mContext = obj->endpoint()->context();
-}
-
-void CFdbMessage::setToken(CFdbBaseObject *obj)
-{
-    auto ep = obj->endpoint();
-    if (ep->role() == FDB_OBJECT_ROLE_CLIENT)
-    {
-        auto client = fdb_dynamic_cast_if_available<CBaseClient *>(ep);
-        auto token = client->token();
-        if (token)
-        {
-            mToken = *token;
-        }
-    }
 }
 
 void CFdbMessage::run(CBaseWorker *worker, Ptr &ref)
@@ -634,10 +612,6 @@ bool CFdbMessage::buildHeader(CBaseSession *session)
     msg_hdr.set_object_id(mOid);
     msg_hdr.set_payload_size(mPayloadSize);
     msg_hdr.qos(session->qos());
-    if (!mToken.empty())
-    {
-        msg_hdr.set_token(mToken.c_str());
-    }
 
     encodeDebugInfo(msg_hdr);
 
