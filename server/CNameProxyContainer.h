@@ -54,10 +54,9 @@ public:
     void getHostTbl(FdbMsgHostAddressList &host_tbl);
 
 protected:
-    CNameServer *mNameServer;
-private:
     typedef std::map<std::string, CInterNameProxy *> tNameProxyTbl;
     tNameProxyTbl mNameProxyTbl;
+    CNameServer *mNameServer;
 };
 };
 }

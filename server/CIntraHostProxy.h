@@ -57,8 +57,6 @@ protected:
     void onOffline(const CFdbOnlineInfo &info);
     void isolate();
 private:
-    typedef std::map<std::string, CInterNameProxy *> tNameProxyTbl;
-    tNameProxyTbl mNameProxyTbl;
     std::string mSelfIp;
     tSvcAddrDescTbl mSvcAddrTbl;
 
