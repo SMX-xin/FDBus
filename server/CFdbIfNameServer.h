@@ -309,6 +309,7 @@ public:
     void populateTokens(const CFdbToken::tTokenList &tokens)
     {
         mTokenList.clear_tokens();
+        mOptions |= mMaskTokenList;
         for (auto it = tokens.begin(); it != tokens.end(); ++it)
         {
             mTokenList.add_tokens(*it);

@@ -52,13 +52,12 @@ void CApiSecurityConfig::parseApiConfig(const void *json_handle, CApiSecLevelTbl
                                 if (cJSON_IsTrue(item_default))
                                 {
                                     cfg.mDefaultLevel = level;
-                                    continue;
                                 }
-                            }
-                            else
-                            {
-                                err_msg = "default should be true or false.";
-                                return;
+                                else
+                                {
+                                    err_msg = "default should be true or false.";
+                                    return;
+                                }
                             }
                             cJSON *item_group = cJSON_GetObjectItem(sec_level, "group");
                             if (cJSON_IsNumber(item_group))
