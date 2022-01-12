@@ -140,6 +140,9 @@ void CFdEventLoop::buildFdArray()
         }
         endWatchBlackList();
     }
+
+    // re-build until all updates are reflected in FD array
+    buildFdArray();
 }
 
 void CFdEventLoop::buildInputFdArray(tWatchPollTbl &watches, tFdPollTbl &fds)
