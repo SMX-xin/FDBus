@@ -999,6 +999,69 @@ void sckt::getIpAddress(CFdbInterfaceTable &addr_tbl)
     }
     if (pAdapterInfo)
         FREE(pAdapterInfo);
+#elif defined(CONFIG_NO_IFADDR)
+    int sock_fd;
+    struct ifreq buf[MAXINTERFACES];
+    struct ifconf ifc;
+    int interface_num;
+    const char *addr;//[ADDR_LEN];
+
+    if((sock_fd = socket(AF_INET, SOCK_DGRAM, 0)) < 0)
+    {
+        throw sckt::Exc("Create socket failed");
+    }
+    ifc.ifc_len = sizeof(buf);
+    ifc.ifc_req = buf;
+    if(ioctl(sock_fd, SIOCGIFCONF, (char *)&ifc) < 0)
+    {
+        close(sock_fd);
+        throw sckt::Exc("Get a list of interface addresses failed");
+    }
+    
+    interface_num = (int)(ifc.ifc_len / sizeof(struct ifreq));
+
+    while(interface_num--)
+    {
+        if(ioctl(sock_fd, SIOCGIFFLAGS, (char *)&buf[interface_num]) < 0)
+        {
+            continue;
+        }
+
+        if(!(buf[interface_num].ifr_flags & IFF_UP))
+        {
+            continue;
+        }
+        addr_tbl.mAddrTbl.resize(addr_tbl.mAddrTbl.size() + 1);
+        auto &if_desc = addr_tbl.mAddrTbl.back();
+        if_desc.mIfName = buf[interface_num].ifr_name;
+
+        if(ioctl(sock_fd, SIOCGIFADDR, (char *)&buf[interface_num]) < 0)
+        {
+            // fail to get address
+            continue;
+        }
+        char str[INET_ADDRSTRLEN];
+        addr = inet_ntop(AF_INET, &((struct sockaddr_in*)(&buf[interface_num].ifr_addr))->sin_addr,
+                         str, sizeof(str));
+        if (addr)
+        {
+            if_desc.mIpAddr = const_cast<char *>(addr);
+        }
+
+        if(ioctl(sock_fd, SIOCGIFNETMASK, (char *)&buf[interface_num]) < 0)
+        {
+            // fail to get address
+            continue;
+        }
+        addr = inet_ntop(AF_INET, &((struct sockaddr_in*)(&buf[interface_num].ifr_netmask))->sin_addr,
+                         str, sizeof(str));
+        if (addr)
+        {
+            if_desc.mMask = const_cast<char *>(addr);
+        }
+    }
+
+    close(sock_fd);
 #else
     struct ifaddrs *ifaddr;
     int family, s;
@@ -1059,6 +1122,7 @@ void sckt::getIpAddress(CFdbInterfaceTable &addr_tbl)
     freeifaddrs(ifaddr);
 #endif
 }
+
 
 bool sckt::sameSubnet(const char *ip1, const char *ip2, const char *mask)
 {
