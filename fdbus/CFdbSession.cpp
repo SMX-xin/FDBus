@@ -43,7 +43,7 @@ CFdbSession::CFdbSession(FdbSessionId_t sid, CFdbSessionContainer *container, CS
 {
     if (mContainer->owner()->enableAysncRead())
     {
-        mInputChunk.checkBufferSize();
+        mInputChunk.enable(true);
     }
 }
 
@@ -247,8 +247,9 @@ int32_t CFdbSession::writeStream(const uint8_t *data, int32_t size)
     return mSocket->send((uint8_t *)data, size);
 }
 
-void CFdbSession::onInputReady()
+int32_t CFdbSession::onInputReady()
 {
+    int32_t size_expected = 0;
     while (1)
     {
         if (fatalError())
@@ -258,18 +259,17 @@ void CFdbSession::onInputReady()
                 delete[] mPayloadBuffer;
                 mPayloadBuffer = 0;
             }
+            size_expected = 0;
             break;
         }
         if (mPayloadBuffer)
         {
-            if (mInputChunk.mConsumed < (int32_t)mMsgPrefix.mTotalLength)
+            size_expected = mInputChunk.extractData(mPayloadBuffer, mMsgPrefix.mTotalLength);
+            if (size_expected)
             {
                 break;
             }
-            memcpy(mPayloadBuffer, mInputChunk.mBuffer + mInputChunk.mOffset,
-                   mMsgPrefix.mTotalLength);
-            mInputChunk.mOffset += mMsgPrefix.mTotalLength;
-            mInputChunk.mConsumed -= mMsgPrefix.mTotalLength;
+
             processPayload();
             if (mPayloadBuffer)
             {
@@ -279,13 +279,15 @@ void CFdbSession::onInputReady()
         }
         else
         {
-            if (mInputChunk.mConsumed < CFdbMessage::mPrefixSize)
+            size_expected = mInputChunk.getExpectedSize(CFdbMessage::mPrefixSize);
+            if (size_expected)
             {
                 break;
             }
-            parsePrefix(mInputChunk.mBuffer + mInputChunk.mOffset);
+            parsePrefix(mInputChunk.getBufferHead());
         }
     }
+    return size_expected;
 }
 
 void CFdbSession::onInput()

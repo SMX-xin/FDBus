@@ -77,7 +77,7 @@ public:
     void setUDPDestAddr(const char *ip_addr, int32_t port);
 protected:
     void onInput();
-    void onInputReady();
+    int32_t onInputReady();
     void onError();
     void onHup();
     void doSubscribeReq(CFdbMessageHeader &head, bool subscribe);

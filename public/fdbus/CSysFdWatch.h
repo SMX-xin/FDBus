@@ -102,7 +102,8 @@ public:
     }
 
 protected:
-    static const int32_t mDefaultInputChunkZize = ((1 << 15) - 0xbad);
+    static const int32_t mDefaultInputChunkSize = ((1 << 15) - 0xbad);
+    static const int32_t mMaxInputChunkSize = mDefaultInputChunkSize * 16;
     struct CInputDataChunk
     {
         uint8_t *mBuffer;
@@ -111,7 +112,25 @@ protected:
         int32_t mConsumed;
         CInputDataChunk();
         ~CInputDataChunk();
-        void checkBufferSize();
+        int32_t getTailSize()
+        {
+            return mSize - mOffset - mConsumed;
+        }
+        uint8_t *getBufferHead()
+        {
+            return mBuffer + mOffset;
+        }
+        uint8_t *getBufferTail()
+        {
+            return mBuffer + mOffset + mConsumed;
+        }
+        int32_t getExpectedSize(int32_t total_size)
+        {
+            return (total_size > mConsumed) ? (total_size - mConsumed) : 0;
+        }
+        int32_t extractData(uint8_t *output, int32_t size);
+        bool checkBufferSize(int32_t size_expected);
+        void enable(bool enb);
     };
 
     struct COutputDataChunk
@@ -178,8 +197,10 @@ protected:
         return revents;
     }
 
-    virtual void onInputReady()
-    {}
+    virtual int32_t onInputReady()
+    {
+        return 0;
+    }
 
     virtual int32_t writeStream(const uint8_t *data, int32_t size)
     {

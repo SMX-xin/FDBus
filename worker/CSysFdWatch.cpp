@@ -90,30 +90,75 @@ CSysFdWatch::CInputDataChunk::~CInputDataChunk()
     }
 }
 
-void CSysFdWatch::CInputDataChunk::checkBufferSize()
+int32_t CSysFdWatch::CInputDataChunk::extractData(uint8_t *output, int32_t size)
 {
+    if (size > mConsumed)
+    {
+        return size - mConsumed;
+    }
+    memcpy(output, getBufferHead(), size);
+    mOffset += size;
+    mConsumed -= size;
+    return 0;
+}
+
+bool CSysFdWatch::CInputDataChunk::checkBufferSize(int32_t size_expected)
+{
+    if (size_expected > mMaxInputChunkSize)
+    {
+        LOG_E("checkBufferSize: expected size %d too big!\n", size_expected);
+        return false;
+    }
+
     if (!mBuffer)
     {
-        mSize = mDefaultInputChunkZize;
+        mSize = CSysFdWatch::mDefaultInputChunkSize;
+        if (mSize < size_expected)
+        {
+            mSize = size_expected + CSysFdWatch::mDefaultInputChunkSize;
+        }
         mBuffer = (uint8_t *)malloc(mSize);
         mOffset = 0;
         mConsumed = 0;
+        return true;
     }
-    else if (!mConsumed)
+
+    if (mConsumed)
     {
-        mOffset = 0;
-    }
-    else if ((mOffset + mConsumed) >= (mSize - (mSize >> 4)))
-    {
-        if (mConsumed < (mSize >> 1))
+        if (getTailSize() < size_expected)
         {
             memcpy(mBuffer, mBuffer + mOffset, mConsumed);
             mOffset = 0;
         }
-        else
+    }
+    else
+    {
+        mOffset = 0;
+    }
+
+    if (mSize < size_expected)
+    {
+        mSize = size_expected + CSysFdWatch::mDefaultInputChunkSize;
+        mBuffer = (uint8_t*)realloc(mBuffer, mSize);
+    }
+    return true;
+}
+
+void CSysFdWatch::CInputDataChunk::enable(bool enb)
+{
+    if (enb)
+    {
+        checkBufferSize(0);
+    }
+    else
+    {
+        if (mBuffer)
         {
-            mSize += mConsumed << 1;
-            mBuffer = (uint8_t*)realloc(mBuffer, mSize);
+            free(mBuffer);
+            mBuffer = 0;
+            mSize = 0;
+            mOffset = 0;
+            mConsumed = 0;
         }
     }
 }
@@ -194,19 +239,22 @@ void CSysFdWatch::processInput()
         return;
     }
 
-    mInputChunk.checkBufferSize();
-
-    auto buffer = mInputChunk.mBuffer + mInputChunk.mOffset + mInputChunk.mConsumed;
-    auto size = mInputChunk.mSize - mInputChunk.mOffset - mInputChunk.mConsumed;
-    auto num_read = readStream(buffer, size);
+    int32_t size_expected = 0;
+    auto num_read = readStream(mInputChunk.getBufferTail(), mInputChunk.getTailSize());
     if (num_read < 0)
     {
         fatalError(true);
-        onInputReady();
+        size_expected = onInputReady();
     }
     else if (num_read > 0)
     {
         mInputChunk.mConsumed += num_read;
+        size_expected = onInputReady();
+    }
+
+    if (!mInputChunk.checkBufferSize(size_expected))
+    {
+        fatalError(true);
         onInputReady();
     }
 }
