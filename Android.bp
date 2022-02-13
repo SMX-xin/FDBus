@@ -263,6 +263,7 @@ cc_binary {
         "server/CIntraHostProxy.cpp",
         "server/CBaseHostProxy.cpp",
         "server/CSvcAddrUtils.cpp",
+        "server/CNameProxyContainer.cpp",
         "security/CServerSecurityConfig.cpp",
     ],
 
