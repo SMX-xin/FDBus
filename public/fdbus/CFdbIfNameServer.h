@@ -20,7 +20,7 @@
 #include <string>
 #include <list>
 #include <fdbus/CFdbSimpleSerializer.h>
-#include <utils/CFdbIfMsgTokens.h>
+#include <fdbus/CFdbIfMsgTokens.h>
 #include <fdbus/CBaseSysDep.h>
 #include <fdbus/CFdbToken.h>
 
@@ -39,16 +39,10 @@ enum FdbNsMsgCode
     REQ_QUERY_HOST_LOCAL = 5,
     REQ_NS_QUERY_EXPORTABLE_SERVICE = 6,
 
-    NTF_SERVICE_ONLINE = 0,
-    NTF_SERVICE_ONLINE_INTER_MACHINE = 1,
-    NTF_MORE_ADDRESS = 2,
-    NTF_SERVICE_ONLINE_MONITOR = 3,
-    NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE = 4,
+    NTF_HOST_ONLINE_LOCAL = 1,
+    NTF_HOST_INFO = 2,
 
-    NTF_HOST_ONLINE_LOCAL = 5,
-    NTF_HOST_INFO = 6,
-
-    NTF_WATCHDOG = 7
+    NTF_WATCHDOG = 3
 };
 
 enum FdbHsMsgCode
@@ -272,6 +266,14 @@ public:
     {
         mDomainName = name;
     }
+    FdbInstanceId_t instance_id()
+    {
+        return mInstanceId;
+    }
+    void set_instance_id(FdbInstanceId_t id)
+    {
+        mInstanceId = id;
+    }
     bool is_local() const
     {
         return mIsLocal;
@@ -331,6 +333,7 @@ public:
                    << mHostName
                    << mEndpointName
                    << mDomainName
+                   << mInstanceId
                    << mIsLocal
                    << (uint32_t)mPid
                    << mAddressList
@@ -347,6 +350,7 @@ public:
                      >> mHostName
                      >> mEndpointName
                      >> mDomainName
+                     >> mInstanceId
                      >> mIsLocal
                      >> pid
                      >> mAddressList
@@ -362,6 +366,7 @@ private:
     std::string mHostName;
     std::string mEndpointName;
     std::string mDomainName;
+    FdbInstanceId_t mInstanceId;
     bool mIsLocal;
     CBASE_tProcId mPid;
     CFdbParcelableArray<FdbMsgAddressItem> mAddressList;
@@ -420,7 +425,7 @@ public:
     {
         return mServiceName;
     }
-    void service_name(const std::string &name)
+    void set_service_name(const std::string &name)
     {
         mServiceName = name;
     }
@@ -432,20 +437,32 @@ public:
     {
         return mAddrList.Add();
     }
+    FdbInstanceId_t instance_id() const
+    {
+        return mInstanceId;
+    }
+
+    void set_instance_id(FdbInstanceId_t id)
+    {
+        mInstanceId = id;
+    }
 protected:
     void serialize(CFdbSimpleSerializer &serializer) const
     {
         serializer << mServiceName
-                   << mAddrList;
+                   << mAddrList
+                   << mInstanceId;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
         deserializer >> mServiceName
-                     >> mAddrList;
+                     >> mAddrList
+                     >> mInstanceId;
     }
 private:
     std::string mServiceName;
     CFdbParcelableArray<FdbAddrBindStatus> mAddrList;
+    FdbInstanceId_t mInstanceId;
 };
 
 class FdbMsgServerName : public IFdbParcelable
@@ -454,6 +471,7 @@ public:
     FdbMsgServerName()
         : mFlag(0)
         , mExportableLevel(FDB_EXPORTABLE_NODE_INTERNAL)
+        , mInstanceId(FDB_DEFAULT_INSTANCE)
     {
     }
 #define FDB_NS_LOCAL_ONLY               (1 << 0)
@@ -545,25 +563,38 @@ public:
         return mFlag;
     }
 
+    FdbInstanceId_t instance_id() const
+    {
+        return mInstanceId;
+    }
+
+    void set_instance_id(FdbInstanceId_t id)
+    {
+        mInstanceId = id;
+    }
+
     void serialize(CFdbSimpleSerializer &serializer) const
     {
         serializer << mName
                    << mFlag
                    << mEndpointName
-                   << mExportableLevel;
+                   << mExportableLevel
+                   << mInstanceId;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
         deserializer >> mName
                      >> mFlag
                      >> mEndpointName
-                     >> mExportableLevel;
+                     >> mExportableLevel
+                     >> mInstanceId;
     }
 private:
     std::string mName;
     std::string mEndpointName;
     uint8_t mFlag;
     int32_t mExportableLevel;
+    FdbInstanceId_t mInstanceId;
 };
 
 class FdbMsgExportableSvcAddress : public IFdbParcelable

@@ -22,7 +22,9 @@
 #include <fdbus/CNotificationCenter.h>
 #include <fdbus/CFdbContext.h>
 #include <fdbus/CMethodJob.h>
-#include <utils/CBaseNameProxy.h>
+#include <fdbus/CBaseNameProxy.h>
+
+#define CONFIG_SERVICE_MONITOR  0
 
 namespace ipc {
 namespace fdbus {
@@ -40,19 +42,24 @@ public:
         std::string &mHostName;
     };
     CIntraNameProxy();
-    void listenOnService(const char *svc_name, CBaseEndpoint *endpoint);
-    void listenOnService(const char *svc_name, FdbContextId_t ctx_id, FdbEndpointId_t ep_id);
-    void removeServiceListener(const char *svc_name);
-    void addAddressListener(const char *svc_name);
-    void removeAddressListener(const char *svc_name);
-    void registerService(const char *svc_name, CBaseEndpoint *endpoint);
-    void unregisterService(const char *svc_name);
+    void listenOnService(CBaseEndpoint *endpoint);
+    void listenOnService(FdbInstanceId_t instance_id, const char *svc_name, FdbContextId_t ctx_id,
+                         FdbEndpointId_t ep_id);
+    void removeServiceListener(FdbInstanceId_t instance_id, const char *svc_name);
+    void addAddressListener(FdbInstanceId_t instance_id, const char *svc_name);
+    void removeAddressListener(FdbInstanceId_t instance_id, const char *svc_name);
+    void registerService(CBaseEndpoint *endpoint);
+    void unregisterService(CBaseEndpoint *endpoint);
     std::string &hostName()
     {
         return mHostName;
     }
     void registerHostNameReadyNotify(CBaseNotification<CHostNameReady> *notification);
     void registerNsWatchdogListener(tNsWatchdogListenerFn &watchdog_listener);
+    void registerServiceNotify(CBaseNotification<FdbMsgAddressList> *notification,
+                               FdbInstanceId_t instance_id, const char *svc_name);
+    void unregisterServiceNotify(CBaseNotification<FdbMsgAddressList> *notification,
+                               FdbInstanceId_t instance_id, const char *svc_name);
     
 protected:
     void onReply(CBaseJob::Ptr &msg_ref);
@@ -62,7 +69,29 @@ protected:
     void validateUrl(FdbMsgAddressList &msg_addr_list, CFdbSession *session);
     
 private:
-    std::string mHostName;
+    class ConnectAddrSubscriber : public CFdbBaseObject
+    {
+    public:
+        ConnectAddrSubscriber(CIntraNameProxy *ns_proxy, SubscribeType type, const char *name);
+        void connectWithProxy();
+    protected:
+        void onBroadcast(CBaseJob::Ptr &msg_ref);
+    private:
+        CIntraNameProxy *mNsProxy;
+        SubscribeType mType;
+    };
+
+    class BindAddrSubscriber : public CFdbBaseObject
+    {
+    public:
+        BindAddrSubscriber(CIntraNameProxy *ns_proxy, const char *name);
+        void connectWithProxy();
+    protected:
+        void onBroadcast(CBaseJob::Ptr &msg_ref);
+    private:
+        CIntraNameProxy *mNsProxy;
+    };
+
     class CHostNameNotificationCenter : public CBaseNotificationCenter<CHostNameReady>
     {
     public:
@@ -84,8 +113,17 @@ private:
     private:
         CIntraNameProxy *mHostProxy;
     };
-    CHostNameNotificationCenter mNotificationCenter;
+
+    std::string mHostName;
+    CHostNameNotificationCenter mHostNameNtfCenter;
     tNsWatchdogListenerFn mNsWatchdogListener;
+
+    ConnectAddrSubscriber mIntraNormalSubscriber;
+#if CONFIG_SERVICE_MONITOR
+    ConnectAddrSubscriber mIntraMonitorSubscriber;
+    CBaseNotificationCenter<FdbMsgAddressList> mSvcListNtfCenter;
+#endif
+    BindAddrSubscriber mBindAddrSubscriber;
 
     void doConnectToServer(CFdbBaseContext *context, FdbEndpointId_t ep_id,
                            FdbMsgAddressList &msg_addr_list, bool is_init_response);
@@ -98,11 +136,14 @@ private:
     void callConnectToServer(CBaseWorker *worker, CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref);
     void callBindAddress(CBaseWorker *worker, CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref);
     void callQueryServiceAddress(CBaseWorker *worker, CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref);
+    void onServiceBroadcast(CBaseJob::Ptr &msg_ref, SubscribeType subscribe_type);
 
     friend class CRegisterWatchdogJob;
     friend class CConnectToServerJob;
     friend class CBindAddressJob;
     friend class CQueryServiceAddressJob;
+    friend class ConnectAddrSubscriber;
+    friend class BindAddrSubscriber;
 };
 }
 }

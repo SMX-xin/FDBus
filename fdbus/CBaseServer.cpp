@@ -19,7 +19,7 @@
 #include <fdbus/CFdbSession.h>
 #include <fdbus/CBaseSocketFactory.h>
 #include <utils/CFdbIfMessageHeader.h>
-#include <server/CFdbIfNameServer.h>
+#include <fdbus/CFdbIfNameServer.h>
 #include <utils/Log.h>
 
 namespace ipc {
@@ -150,7 +150,8 @@ CServerSocket *CBaseServer::doBind(const char *url, int32_t udp_port)
 {
     CFdbSocketAddr addr;
     EFdbSocketType skt_type;
-    const char *server_name;
+    const char *server_name = 0;
+    FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE;
 
     if (url)
     {
@@ -159,7 +160,11 @@ CServerSocket *CBaseServer::doBind(const char *url, int32_t udp_port)
             return 0;
         }
         skt_type = addr.mType;
-        server_name = addr.mAddr.c_str();
+        if (skt_type == FDB_SOCKET_SVC)
+        {
+            server_name = addr.mAddr.c_str();
+            instance_id = addr.mPort;
+        }
     }
     else
     {
@@ -169,8 +174,11 @@ CServerSocket *CBaseServer::doBind(const char *url, int32_t udp_port)
 
     if (skt_type == FDB_SOCKET_SVC)
     {
-        mApiSecurity.importSecLevel(server_name);
-        requestServiceAddress(server_name);
+        if (server_name)
+        {
+            mApiSecurity.importSecLevel(server_name);
+        }
+        requestServiceAddress(server_name, instance_id);
         return 0;
     }
 

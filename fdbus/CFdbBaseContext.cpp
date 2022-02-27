@@ -103,26 +103,6 @@ void CFdbBaseContext::unregisterEndpoint(CBaseEndpoint *endpoint)
     }
 }
 
-bool CFdbBaseContext::serverAlreadyRegistered(const char *bus_name)
-{
-    if (!bus_name || (bus_name[0] == '\0'))
-    {
-        return false;
-    }
-        
-    auto &container = mEndpointContainer.getContainer();
-    for (auto it = container.begin(); it != container.end(); ++it)
-    {
-        if ((it->second->role() == FDB_OBJECT_ROLE_SERVER) &&
-            !it->second->nsName().compare(bus_name))
-        {
-            return true;
-        }
-    }
-
-    return false;
-}
-
 bool CFdbBaseContext::serverAlreadyRegistered(CBaseEndpoint *endpoint)
 {
     auto &container = mEndpointContainer.getContainer();
@@ -130,6 +110,7 @@ bool CFdbBaseContext::serverAlreadyRegistered(CBaseEndpoint *endpoint)
     {
         if ((it->second->role() == FDB_OBJECT_ROLE_SERVER) &&
             !it->second->nsName().compare(endpoint->nsName()) &&
+            (it->second->instanceId() == endpoint->instanceId()) &&
             (it->second != endpoint))
         {
             return true;

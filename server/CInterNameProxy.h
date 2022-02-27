@@ -20,7 +20,7 @@
 #include <string>
 #include <set>
 #include <list>
-#include <utils/CBaseNameProxy.h>
+#include <fdbus/CBaseNameProxy.h>
 #include <utils/CNsConfig.h>
 
 namespace ipc {
@@ -55,12 +55,13 @@ public:
                     const char *ns_url,
                     const char *host_name);
     ~CInterNameProxy();
-    void addServiceListener(const char *svc_name);
-    void addServiceListener(const char *svc_name, CBaseJob::Ptr &msg_ref);
-    void removeServiceListener(const char *svc_name);
-    void addServiceMonitorListener(const char *svc_name);
-    void addServiceMonitorListener(const char *svc_name, CBaseJob::Ptr &msg_ref);
-    void removeServiceMonitorListener(const char *svc_name);
+    void addServiceListener(FdbInstanceId_t instance_id, const char *svc_name);
+    void addServiceListener(FdbInstanceId_t instance_id, const char *svc_name, CBaseJob::Ptr &msg_ref);
+    void removeServiceListener(FdbInstanceId_t instance_id, const char *svc_name);
+    void addServiceMonitorListener(FdbInstanceId_t instance_id, const char *svc_name);
+    void addServiceMonitorListener(FdbInstanceId_t instance_id, const char *svc_name,
+                                   CBaseJob::Ptr &msg_ref);
+    void removeServiceMonitorListener(FdbInstanceId_t instance_id, const char *svc_name);
     const std::string &getHostIp() const
     {
         return mIpAddress;
@@ -72,19 +73,33 @@ public:
         return mHostName;
     }
 protected:
-    void onBroadcast(CBaseJob::Ptr &msg_ref);
     void onReply(CBaseJob::Ptr &msg_ref);
     void onOnline(const CFdbOnlineInfo &info);
     void onOffline(const CFdbOnlineInfo &info);
 
     CNameProxyContainer *mContainer;
-    void subscribeListener(FdbNsMsgCode code
-                         , const char *svc_name
-                         , CBaseJob::Ptr &msg_ref);
     void validateUrl(FdbMsgAddressList &msg_addr_list, CFdbSession *session);
 private:
+    class ConnectAddrSubscriber : public CFdbBaseObject
+    {
+    public:
+        ConnectAddrSubscriber(CInterNameProxy *ns_proxy, SubscribeType type, const char *name);
+        void connectWithProxy();
+    protected:
+        void onBroadcast(CBaseJob::Ptr &msg_ref);
+    private:
+        CInterNameProxy *mNsProxy;
+        SubscribeType mType;
+    };
     std::string mIpAddress;
     std::string mHostName;
+
+    ConnectAddrSubscriber mInterNormalSubscriber;
+    ConnectAddrSubscriber mInterMonitorSubscriber;
+
+    void onServiceBroadcast(CFdbMessage *msg, SubscribeType subscribe_type);
+
+    friend class ConnectAddrSubscriber;
 };
 }
 }

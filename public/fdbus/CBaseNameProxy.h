@@ -19,7 +19,7 @@
 
 #include <fdbus/common_defs.h>
 #include <fdbus/CBaseClient.h>
-#include <server/CFdbIfNameServer.h>
+#include <fdbus/CFdbIfNameServer.h>
 #include <fdbus/CBaseJob.h>
 #include <fdbus/CMethodLoopTimer.h>
 
@@ -27,14 +27,21 @@ namespace ipc {
 namespace fdbus {
 class CFdbSession;
 
+enum SubscribeType
+{
+    INTRA_NORMAL = FDB_CUSTOM_OBJECT_BEGIN,   //NTF_SERVICE_ONLINE
+    INTRA_MONITOR,  //NTF_SERVICE_ONLINE_MONITOR
+    INTER_NORMAL,   //NTF_SERVICE_ONLINE_INTER_MACHINE
+    INTER_MONITOR,   //NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE
+
+    MORE_ADDRESS, //NTF_MORE_ADDRESS
+};
+
 class CBaseNameProxy : public CBaseClient
 {
 public:
     CBaseNameProxy();
 
-    virtual void addServiceListener(const char *svc_name) {}
-    virtual void addServiceListener(const char *svc_name, CBaseJob::Ptr &msg_ref) {}
-    virtual void removeServiceListener(const char *svc_name) {}
     void enableNsMonitor(bool enb)
     {
         mEnableReconnectToNS = enb;
@@ -57,8 +64,6 @@ protected:
     };
     CConnectTimer mConnectTimer;
 
-    void subscribeListener(FdbNsMsgCode code, const char *svc_name);
-    void unsubscribeListener(FdbNsMsgCode code, const char *svc_name);
     virtual void validateUrl(FdbMsgAddressList &msg_addr_list, CFdbSession *session) {}
 
     void onConnectTimer(CMethodLoopTimer<CBaseNameProxy> *timer);

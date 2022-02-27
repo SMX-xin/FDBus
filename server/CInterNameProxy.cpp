@@ -69,6 +69,33 @@ void CQueryServiceMsg::onAsyncError(Ptr &ref, FdbMsgStatusCode code, const char 
     mNameServer->finalizeServiceQuery(0, this);
 }
 
+CInterNameProxy::ConnectAddrSubscriber::ConnectAddrSubscriber(CInterNameProxy *ns_proxy, SubscribeType type,
+                                                              const char *name)
+    : CFdbBaseObject(name)
+    , mNsProxy(ns_proxy)
+    , mType(type)
+{
+}
+
+void CInterNameProxy::ConnectAddrSubscriber::onBroadcast(CBaseJob::Ptr &msg_ref)
+{
+    auto msg = castToMessage<CFdbMessage *>(msg_ref);
+    FdbMsgAddressList msg_addr_list;
+    CFdbParcelableParser parser(msg_addr_list);
+    if (!msg->deserialize(parser))
+    {
+        return;
+    }
+
+    mNsProxy->onServiceBroadcast(msg, mType);
+}
+
+void CInterNameProxy::ConnectAddrSubscriber::connectWithProxy()
+{
+    // type is regarded as object ID
+    connect(mNsProxy, mType);
+}
+
 CInterNameProxy::CInterNameProxy(CNameProxyContainer *container,
                                  const char *host_ip,
                                  const char *ns_url,
@@ -76,11 +103,16 @@ CInterNameProxy::CInterNameProxy(CNameProxyContainer *container,
     : mContainer(container)
     , mIpAddress(host_ip)
     , mHostName(host_name)
+    , mInterNormalSubscriber(this, INTER_NORMAL, "SVC subscriber")
+    , mInterMonitorSubscriber(this, INTER_MONITOR, "SVC monitor")
 {
     mName = mContainer->nameServer()->hostName();
     mName += "(remote)";
 
     mNsUrl = ns_url;
+
+    mInterNormalSubscriber.connectWithProxy();
+    mInterMonitorSubscriber.connectWithProxy();
 }
 
 CInterNameProxy::~CInterNameProxy()
@@ -88,51 +120,67 @@ CInterNameProxy::~CInterNameProxy()
     mContainer->deleteNameProxy(this);
 }
 
-void CInterNameProxy::addServiceListener(const char *svc_name)
+void CInterNameProxy::addServiceListener(FdbInstanceId_t instance_id, const char *svc_name)
 {
     if (connected())
     {
-        CBaseNameProxy::subscribeListener(NTF_SERVICE_ONLINE_INTER_MACHINE, svc_name);
+        CFdbMsgSubscribeList subscribe_list;
+        subscribe_list.addNotifyItem(instance_id, svc_name);
+        mInterNormalSubscriber.subscribe(subscribe_list);
     }
 }
 
-void CInterNameProxy::addServiceListener(const char *svc_name, CBaseJob::Ptr &msg_ref)
+void CInterNameProxy::addServiceListener(FdbInstanceId_t instance_id, const char *svc_name,
+                                         CBaseJob::Ptr &msg_ref)
 {
     if (connected())
     {
-        subscribeListener(NTF_SERVICE_ONLINE_INTER_MACHINE, svc_name, msg_ref);
+        CFdbMsgSubscribeList subscribe_list;
+        subscribe_list.addNotifyItem(instance_id, svc_name);
+        auto msg = new CServiceSubscribeMsg(msg_ref);
+        mInterNormalSubscriber.subscribe(subscribe_list, msg);
     }
 }
 
-void CInterNameProxy::removeServiceListener(const char *svc_name)
+void CInterNameProxy::removeServiceListener(FdbInstanceId_t instance_id, const char *svc_name)
 {
     if (connected())
     {
-        unsubscribeListener(NTF_SERVICE_ONLINE_INTER_MACHINE, svc_name);
+        CFdbMsgSubscribeList subscribe_list;
+        subscribe_list.addNotifyItem(instance_id, svc_name);
+        mInterNormalSubscriber.unsubscribe(subscribe_list);
     }
 } 
 
-void CInterNameProxy::addServiceMonitorListener(const char *svc_name)
+void CInterNameProxy::addServiceMonitorListener(FdbInstanceId_t instance_id, const char *svc_name)
 {
     if (connected())
     {
-        CBaseNameProxy::subscribeListener(NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE, svc_name);
+        CFdbMsgSubscribeList subscribe_list;
+        subscribe_list.addNotifyItem(instance_id, svc_name);
+        mInterMonitorSubscriber.subscribe(subscribe_list);
     }
 }
 
-void CInterNameProxy::addServiceMonitorListener(const char *svc_name, CBaseJob::Ptr &msg_ref)
+void CInterNameProxy::addServiceMonitorListener(FdbInstanceId_t instance_id, const char *svc_name,
+                                                CBaseJob::Ptr &msg_ref)
 {
     if (connected())
     {
-        subscribeListener(NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE, svc_name, msg_ref);
+        CFdbMsgSubscribeList subscribe_list;
+        subscribe_list.addNotifyItem(instance_id, svc_name);
+        auto msg = new CServiceSubscribeMsg(msg_ref);
+        mInterMonitorSubscriber.subscribe(subscribe_list, msg);
     }
 }
 
-void CInterNameProxy::removeServiceMonitorListener(const char *svc_name)
+void CInterNameProxy::removeServiceMonitorListener(FdbInstanceId_t instance_id, const char *svc_name)
 {
     if (connected())
     {
-        unsubscribeListener(NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE, svc_name);
+        CFdbMsgSubscribeList subscribe_list;
+        subscribe_list.addNotifyItem(instance_id, svc_name);
+        mInterMonitorSubscriber.unsubscribe(subscribe_list);
     }
 }
 
@@ -141,83 +189,70 @@ void CInterNameProxy::validateUrl(FdbMsgAddressList &msg_addr_list, CFdbSession 
     CSvcAddrUtils::validateUrl(msg_addr_list, session);
 }
 
-void CInterNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
+void CInterNameProxy::onServiceBroadcast(CFdbMessage *msg, SubscribeType subscribe_type)
 {
-    auto msg = castToMessage<CFdbMessage *>(msg_ref);
     auto name_server = mContainer->nameServer();
-    switch (msg->code())
+    auto forward_type = subscribe_type == INTER_NORMAL ? INTRA_NORMAL : INTRA_MONITOR;
+    FdbMsgAddressList msg_addr_list;
+    CFdbParcelableParser parser(msg_addr_list);
+    if (!msg->deserialize(parser))
     {
-        case NTF_SERVICE_ONLINE_INTER_MACHINE:
-        case NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE:
+        return;
+    }
+
+    tSubscribedSessionSets sessions;
+    auto svc_name = msg_addr_list.service_name().c_str();
+    mContainer->nameServer()->getSvcSubscribeTable(msg->code(), svc_name, sessions, forward_type);
+    if (sessions.empty())
+    {
+        // if no client is connected to the server, unsubscrie it from
+        // name server of other hosts.
+        name_server->recallServiceListener(msg->code(), svc_name, subscribe_type);
+        return;
+    }
+
+    // now show forward appear/disappear of the server to local clients
+    auto *session = msg->getSession();
+    validateUrl(msg_addr_list, session);
+
+    CFdbMessage *initial_sub_msg = 0;
+    if (session)
+    {
+        auto out_going_msg = session->peepPendingMessage(msg->sn());
+        if (out_going_msg && (out_going_msg->getTypeId() == FDB_MSG_TYPE_SUBSCRIBE))
         {
-            FdbMsgAddressList msg_addr_list;
-            CFdbParcelableParser parser(msg_addr_list);
-            if (!msg->deserialize(parser))
-            {
-                return;
-            }
-
-            FdbMsgCode_t code = (msg->code() == NTF_SERVICE_ONLINE_INTER_MACHINE) ?
-                                NTF_SERVICE_ONLINE :
-                                NTF_SERVICE_ONLINE_MONITOR;
-            tSubscribedSessionSets sessions;
-            auto svc_name = msg_addr_list.service_name().c_str();
-            mContainer->nameServer()->getSubscribeTable(code, svc_name, sessions);
-            if (sessions.empty())
-            {
-                // if no client is connected to the server, unsubscrie it from
-                // name server of other hosts.
-                name_server->recallServiceListener(msg->code(), svc_name);
-                return;
-            }
-
-            // now show forward appear/disappear of the server to local clients
-            auto *session = msg->getSession();
-            validateUrl(msg_addr_list, session);
-
-            CFdbMessage *initial_sub_msg = 0;
-            if (session)
-            {
-                auto out_going_msg = session->peepPendingMessage(msg->sn());
-                if (out_going_msg && (out_going_msg->getTypeId() == FDB_MSG_TYPE_SUBSCRIBE))
-                {
-                    auto second_sub_msg = fdb_dynamic_cast_if_available<CServiceSubscribeMsg *>(out_going_msg);
-                    initial_sub_msg = castToMessage<CFdbMessage *>(second_sub_msg->getMsgRef());
-                }
-            }
-            
-            if (code == NTF_SERVICE_ONLINE)
-            {
-                CFdbToken::tTokenList tokens;
-                msg_addr_list.dumpTokens(tokens);
-                msg_addr_list.token_list().clear_tokens();
-                if (initial_sub_msg)
-                {
-                    name_server->broadcastSvcAddrLocal(tokens, msg_addr_list, initial_sub_msg);
-                }
-                else
-                {
-                    name_server->broadcastSvcAddrLocal(tokens, msg_addr_list);
-                }
-            }
-            else
-            {
-                // never broadcast token to monitors!!!
-                msg_addr_list.token_list().clear_tokens();
-                CFdbParcelableBuilder builder(msg_addr_list);
-                if (initial_sub_msg)
-                {
-                    initial_sub_msg->broadcast(code, builder, svc_name);
-                }
-                else
-                {
-                    name_server->broadcast(code, builder, svc_name);
-                }
-            }
+            auto second_sub_msg = fdb_dynamic_cast_if_available<CServiceSubscribeMsg *>(out_going_msg);
+            initial_sub_msg = castToMessage<CFdbMessage *>(second_sub_msg->getMsgRef());
         }
-        break;
-        default:
-        break;
+    }
+
+    if (forward_type == INTRA_NORMAL)
+    {
+        CFdbToken::tTokenList tokens;
+        msg_addr_list.dumpTokens(tokens);
+        msg_addr_list.token_list().clear_tokens();
+        if (initial_sub_msg)
+        {
+            name_server->broadcastSvcAddrLocal(tokens, msg_addr_list, initial_sub_msg);
+        }
+        else
+        {
+            name_server->broadcastSvcAddrLocal(tokens, msg_addr_list);
+        }
+    }
+    else
+    {
+        // never broadcast token to monitors!!!
+        msg_addr_list.token_list().clear_tokens();
+        CFdbParcelableBuilder builder(msg_addr_list);
+        if (initial_sub_msg)
+        {
+            initial_sub_msg->broadcast(msg->code(), builder, svc_name);
+        }
+        else
+        {
+            name_server->broadcastService(msg->code(), builder, svc_name, forward_type);
+        }
     }
 }
 
@@ -277,16 +312,6 @@ void CInterNameProxy::onOnline(const CFdbOnlineInfo &info)
 void CInterNameProxy::onOffline(const CFdbOnlineInfo &info)
 {
     CBaseNameProxy::onOffline(info);
-}
-
-void CInterNameProxy::subscribeListener(FdbNsMsgCode code
-                                      , const char *svc_name
-                                      , CBaseJob::Ptr &msg_ref)
-{
-    CFdbMsgSubscribeList subscribe_list;
-    addNotifyItem(subscribe_list, code, svc_name);
-    auto msg = new CServiceSubscribeMsg(msg_ref);
-    subscribe(subscribe_list, msg);
 }
 }
 }

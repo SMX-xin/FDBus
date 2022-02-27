@@ -64,4 +64,7 @@
 #include "CGenericSocket.h"
 #include "CGenericTcpSession.h"
 #include "CGenericUdpSession.h"
+#include "CBaseNameProxy.h"
+#include "CFdbIfMsgTokens.h"
+#include "CFdbIfNameServer.h"
 #endif

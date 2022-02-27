@@ -19,7 +19,7 @@
 
 #include <string>
 #include <fdbus/CFdbSimpleMsgBuilder.h>
-#include "CFdbIfMsgTokens.h"
+#include <fdbus/CFdbIfMsgTokens.h>
 #include <fdbus/common_defs.h>
 
 namespace ipc {

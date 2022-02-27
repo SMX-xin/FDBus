@@ -23,7 +23,7 @@
 #include <fdbus/CBaseSocketFactory.h>
 #include <fdbus/CFdbSession.h>
 #include <utils/CFdbIfMessageHeader.h>
-#include "CFdbIfNameServer.h"
+#include <fdbus/CFdbIfNameServer.h>
 #include <security/CFdbusSecurityConfig.h>
 #include "CIntraHostProxy.h"
 #include <utils/CNsConfig.h>
@@ -66,12 +66,61 @@ protected:
     }
 };
 
+CNameServer::ConnectAddrPublisher::ConnectAddrPublisher(CNameServer *ns, SubscribeType type,
+                                                        const char *name)
+    : CFdbBaseObject(name)
+    , mNameServer(ns)
+    , mType(type)
+{
+}
+
+void CNameServer::ConnectAddrPublisher::bindToNs()
+{
+    // type is regarded as object ID
+    bind(mNameServer, mType);
+}
+
+void CNameServer::ConnectAddrPublisher::onSubscribe(CBaseJob::Ptr &msg_ref)
+{
+    auto msg = castToMessage<CFdbMessage *>(msg_ref);
+    const CFdbMsgSubscribeItem *sub_item;
+    /* iterate all message id subscribed */
+    FDB_BEGIN_FOREACH_SIGNAL(msg, sub_item)
+    {
+        FdbMsgCode_t instance_id = sub_item->msg_code();
+        const char *svc_name = "";
+        if (sub_item->has_filter())
+        {
+            svc_name = sub_item->filter().c_str();
+        }
+        mNameServer->onServiceOnlineReg(svc_name, instance_id, msg_ref, mType);
+    }
+    FDB_END_FOREACH_SIGNAL()
+}
+
+CNameServer::BindAddrPublisher::BindAddrPublisher(CNameServer *ns, const char *name)
+    : CFdbBaseObject(name)
+    , mNameServer(ns)
+{
+}
+
+void CNameServer::BindAddrPublisher::bindToNs()
+{
+    // type is regarded as object ID
+    bind(mNameServer, MORE_ADDRESS);
+}
+
 CNameServer::CNameServer(const char *host_name,
                          int32_t self_exportable_level,
                          int32_t max_domain_exportable_level,
                          int32_t min_upstream_exportable_level)
     : CBaseServer()
     , mStaticNameProxy(this)
+    , mIntraNormalPublisher(this, INTRA_NORMAL, "Intra SVC publisher")
+    , mIntraMonitorPublisher(this, INTRA_MONITOR, "Intra SVC monitor")
+    , mInterNormalPublisher(this, INTER_NORMAL, "Inter SVC publisher")
+    , mInterMonitorPublisher(this, INTER_MONITOR, "Inter SVC publisher")
+    , mBindAddrPublisher(this, "Bind address publisher")
 {
     mMaxDomainExportableLevel = (max_domain_exportable_level < 0) ?
                                 FDB_EXPORTABLE_DOMAIN : max_domain_exportable_level;
@@ -105,8 +154,6 @@ CNameServer::CNameServer(const char *host_name,
 
     mMsgHdl.registerCallback(REQ_QUERY_HOST_LOCAL, &CNameServer::onQueryHostReq);
 
-    mSubscribeHdl.registerCallback(NTF_SERVICE_ONLINE, &CNameServer::onServiceOnlineReg);
-    mSubscribeHdl.registerCallback(NTF_SERVICE_ONLINE_INTER_MACHINE, &CNameServer::onServiceOnlineReg); mSubscribeHdl.registerCallback(NTF_SERVICE_ONLINE_MONITOR, &CNameServer::onServiceOnlineReg); mSubscribeHdl.registerCallback(NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE, &CNameServer::onServiceOnlineReg);
     mSubscribeHdl.registerCallback(NTF_HOST_ONLINE_LOCAL, &CNameServer::onHostOnlineReg);
 
     mSubscribeHdl.registerCallback(NTF_HOST_INFO, &CNameServer::onHostInfoReg);
@@ -121,6 +168,13 @@ CNameServer::CNameServer(const char *host_name,
     mIPCAllocator.setExportableLevel(FDB_EXPORTABLE_NODE_INTERNAL);
     mIPCAllocator.setInterfaceId(FDB_INVALID_ID);
 #endif
+
+    mIntraNormalPublisher.bindToNs();
+    mIntraMonitorPublisher.bindToNs();
+    mInterNormalPublisher.bindToNs();
+    mInterMonitorPublisher.bindToNs();
+
+    mBindAddrPublisher.bindToNs();
 }
 
 CNameServer::~CNameServer()
@@ -216,10 +270,10 @@ void CNameServer::populateAddrList(const tAddressDescTbl &addr_tbl, FdbMsgAddres
 
 void CNameServer::populateNsAddrList(FdbMsgHostAddress &host_address)
 {
-    auto it = mRegistryTbl.find(CNsConfig::getNameServerName());
-    if (it != mRegistryTbl.end())
+    auto entry = findService(CNsConfig::getNameServerName());
+    if (entry)
     {
-        auto &addr_tbl = it->second.mAddrTbl;
+        auto &addr_tbl = entry->mAddrTbl;
         for (auto desc_it = addr_tbl.begin(); desc_it != addr_tbl.end(); ++desc_it)
         {
             if ((desc_it->mAddress.mType != FDB_SOCKET_IPC) &&
@@ -234,7 +288,8 @@ void CNameServer::populateNsAddrList(FdbMsgHostAddress &host_address)
 
 void CNameServer::setServiceInfo(FdbMsgAddressList &addr_list,
                                  const char *svc_name, const char *endpoint_name,
-                                 bool is_local, CBASE_tProcId pid)
+                                 bool is_local, CBASE_tProcId pid,
+                                 FdbInstanceId_t instance_id)
 {
     addr_list.set_service_name(svc_name);
     addr_list.set_endpoint_name(endpoint_name);
@@ -242,38 +297,44 @@ void CNameServer::setServiceInfo(FdbMsgAddressList &addr_list,
     addr_list.set_domain_name(mDomainName);
     addr_list.set_is_local(is_local);
     addr_list.set_pid(pid);
+    addr_list.set_instance_id(instance_id);
 }
 
 void CNameServer::setServiceInfo(FdbMsgAddressList &addr_list,
                                  const CSvcRegistryEntry &registry,
                                  bool is_local, CBASE_tProcId pid)
 {
-    setServiceInfo(addr_list, registry.mSvcName.c_str(), registry.mEndpointName.c_str(), is_local, pid);
+    setServiceInfo(addr_list, registry.mSvcName.c_str(), registry.mEndpointName.c_str(),
+                   is_local, pid, registry.mInstanceId);
 }
 
 void CNameServer::populateExportAddrList(FdbMsgExportableSvcAddress &export_svc_addr_list)
 {
-    for (auto reg_it = mRegistryTbl.begin(); reg_it != mRegistryTbl.end(); ++reg_it)
+    for (auto it_name = mRegistryTbl.begin(); it_name != mRegistryTbl.end(); ++it_name)
     {
-        FdbMsgAddressList *addr_list = 0;
-        for (auto addr_it = reg_it->second.mAddrTbl.begin(); addr_it != reg_it->second.mAddrTbl.end(); ++addr_it)
+        for (auto it_id = it_name->second.begin(); it_id != it_name->second.end(); ++it_id)
         {
-            auto &desc = *addr_it;
-            if ((desc.mExportableLevel < mMinUpstreamExportableLevel) ||
-                (desc.mStatus != CFdbAddressDesc::ADDR_BOUND))
+            auto &reg_entry = it_id->second;
+            FdbMsgAddressList *addr_list = 0;
+            for (auto addr_it = reg_entry.mAddrTbl.begin(); addr_it != reg_entry.mAddrTbl.end(); ++addr_it)
             {
-                continue;
+                auto &desc = *addr_it;
+                if ((desc.mExportableLevel < mMinUpstreamExportableLevel) ||
+                    (desc.mStatus != CFdbAddressDesc::ADDR_BOUND))
+                {
+                    continue;
+                }
+                if (!addr_list)
+                {
+                    addr_list = export_svc_addr_list.add_svc_address_list();
+                    setServiceInfo(*addr_list, reg_entry, false, 0);
+                }
+                auto addr_item = addr_list->add_address_list();
+                addr_item->fromSocketAddress(desc.mAddress);
+                addr_item->set_udp_port(desc.mUDPPort);
+                addr_item->set_exportable_level(desc.mExportableLevel);
+                addr_item->set_interface_id(desc.mInterfaceId);
             }
-            if (!addr_list)
-            {
-                addr_list = export_svc_addr_list.add_svc_address_list();
-                setServiceInfo(*addr_list, reg_it->second, false, 0);
-            }
-            auto addr_item = addr_list->add_address_list();
-            addr_item->fromSocketAddress(desc.mAddress);
-            addr_item->set_udp_port(desc.mUDPPort);
-            addr_item->set_exportable_level(desc.mExportableLevel);
-            addr_item->set_interface_id(desc.mInterfaceId);
         }
     }
 }
@@ -300,24 +361,28 @@ void CNameServer::populateServerTable(CFdbSession *session, FdbMsgServiceTable &
     }
     else
     {
-        for (auto it = mRegistryTbl.begin(); it != mRegistryTbl.end(); ++it)
+        for (auto it_name = mRegistryTbl.begin(); it_name != mRegistryTbl.end(); ++it_name)
         {
-            auto msg_svc_info = svc_tbl.add_service_tbl();
-            setHostInfo(session, msg_svc_info, it->first.c_str());
-            // lssvc only need to get UDP port of servers
-            populateAddrList(it->second.mAddrTbl, msg_svc_info->service_addr(), FDB_SOCKET_MAX,
-                             FDB_EXPORTABLE_ANY);
-            CBASE_tProcId pid = 0;
-            auto svc_session = getSession(it->second.mSid);
-            if (svc_session)
+            for (auto it_id = it_name->second.begin(); it_id != it_name->second.end(); ++it_id)
             {
-                pid = svc_session->pid();
+                auto &reg_entry = it_id->second;
+                auto msg_svc_info = svc_tbl.add_service_tbl();
+                setHostInfo(session, msg_svc_info, reg_entry.mSvcName.c_str());
+                // lssvc only need to get UDP port of servers
+                populateAddrList(reg_entry.mAddrTbl, msg_svc_info->service_addr(), FDB_SOCKET_MAX,
+                                 FDB_EXPORTABLE_ANY);
+                CBASE_tProcId pid = 0;
+                auto svc_session = getSession(reg_entry.mSid);
+                if (svc_session)
+                {
+                    pid = svc_session->pid();
+                }
+                else if (reg_entry.mSvcName == nsName())
+                {
+                    pid = CBaseThread::getPid();
+                }
+                setServiceInfo(msg_svc_info->service_addr(), reg_entry, is_local, pid);
             }
-            else if (it->second.mSvcName == nsName())
-            {
-                pid = CBaseThread::getPid();
-            }
-            setServiceInfo(msg_svc_info->service_addr(), it->second, is_local, pid);
         }
     }
 
@@ -353,18 +418,23 @@ bool CNameServer::addressRegistered(const tAddressDescTbl &addr_list,
 }
 
 void CNameServer::addOneServiceAddress(CSvcRegistryEntry &addr_tbl,
-                                       EFdbSocketType skt_type,
+                                       bool inet_address,
                                        FdbMsgAddressList *msg_addr_list)
 {
     tSocketAddrTbl sckt_addr_tbl;
-    if (skt_type == FDB_SOCKET_IPC)
-    {
-        allocateIPCAddress(addr_tbl, sckt_addr_tbl);
-    }
-    else
+    if (inet_address)
     {
         allocateTCPAddress(addr_tbl, sckt_addr_tbl);
     }
+    else
+    {
+#if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
+        allocateTCPAddress(mLocalAllocator, addr_tbl, sckt_addr_tbl);
+#else
+        allocateIPCAddress(addr_tbl, sckt_addr_tbl);
+#endif
+    }
+
     for (auto it = sckt_addr_tbl.begin(); it != sckt_addr_tbl.end(); ++it)
     {
         if (addressRegistered(addr_tbl.mAddrTbl, it->mSocketAddr))
@@ -378,7 +448,7 @@ void CNameServer::addOneServiceAddress(CSvcRegistryEntry &addr_tbl,
         desc.mExportableLevel = it->mExportableLevel;
         desc.mInterfaceId = it->mInterfaceId;
         desc.mStatus = CFdbAddressDesc::ADDR_PENDING;
-        if (skt_type != FDB_SOCKET_IPC)
+        if (desc.mAddress.mType != FDB_SOCKET_IPC)
         {
             allocateUDPPort(desc.mAddress.mAddr.c_str(), desc.mUDPPort);
         }
@@ -390,7 +460,7 @@ void CNameServer::addOneServiceAddress(CSvcRegistryEntry &addr_tbl,
 }
 
 bool CNameServer::addServiceAddress(CSvcRegistryEntry &addr_tbl,
-                                    EFdbSocketType skt_type,
+                                    bool inet_only,
                                     FdbMsgAddressList *msg_addr_list)
 {
     if (msg_addr_list)
@@ -399,11 +469,11 @@ bool CNameServer::addServiceAddress(CSvcRegistryEntry &addr_tbl,
         setServiceInfo(*msg_addr_list, addr_tbl, true, pid);
     }
 
-    if (skt_type == FDB_SOCKET_IPC)
+    if (!inet_only)
     {
-        addOneServiceAddress(addr_tbl, FDB_SOCKET_IPC, msg_addr_list);
+        addOneServiceAddress(addr_tbl, false, msg_addr_list);
     }
-    addOneServiceAddress(addr_tbl, FDB_SOCKET_TCP, msg_addr_list);
+    addOneServiceAddress(addr_tbl, true, msg_addr_list);
 
     return msg_addr_list ? !msg_addr_list->address_list().empty() : false;
 }
@@ -420,15 +490,14 @@ void CNameServer::onAllocServiceAddressReq(CBaseJob::Ptr &msg_ref)
         return;
     }
 
-    auto it = mRegistryTbl.find(svc_name.name());
-    if (it != mRegistryTbl.end())
+    if (findService(svc_name.name().c_str(), svc_name.instance_id()))
     {
         msg->status(msg_ref, FDB_ST_ALREADY_EXIST);
         return;
     }
 
     FdbMsgAddressList reply_addr_list;
-    auto &reg_entry = mRegistryTbl[svc_name.name()];
+    auto &reg_entry = mRegistryTbl[svc_name.name()][svc_name.instance_id()];
     CFdbToken::allocateToken(reg_entry.mTokens);
     reply_addr_list.populateTokens(reg_entry.mTokens);
     reg_entry.setSvcName(svc_name.name().c_str());
@@ -438,8 +507,9 @@ void CNameServer::onAllocServiceAddressReq(CBaseJob::Ptr &msg_ref)
     reg_entry.mAllowTcpSecure = !!(flag & FDB_NS_ALLOW_TCP_SECURE);
     reg_entry.mAllowTcpNormal = !!(flag & FDB_NS_ALLOW_TCP_NORMAL);
     reg_entry.mExportableLevel = svc_name.exportable_level();
+    reg_entry.mInstanceId = svc_name.instance_id();
 
-    addServiceAddress(reg_entry, getSocketType(sid), &reply_addr_list);
+    addServiceAddress(reg_entry, false, &reply_addr_list);
 
     if (reply_addr_list.address_list().empty())
     {
@@ -476,13 +546,12 @@ void CNameServer::broadcastSvcAddrRemote(const CFdbToken::tTokenList &tokens,
                                          FdbMsgAddressList &addr_list,
                                          CFdbMessage *msg)
 {
-    auto svc_name = addr_list.service_name().c_str();
     auto session = msg->getSession();
     if (session)
     {    
         populateTokensRemote(tokens, addr_list, session);
         CFdbParcelableBuilder builder(addr_list);
-        msg->broadcast(NTF_SERVICE_ONLINE_INTER_MACHINE, builder, svc_name);
+        msg->broadcast(addr_list.instance_id(), builder, addr_list.service_name().c_str());
         addr_list.token_list().clear_tokens();
     }
 }
@@ -491,11 +560,10 @@ void CNameServer::broadcastSvcAddrRemote(const CFdbToken::tTokenList &tokens,
                                          FdbMsgAddressList &addr_list,
                                          CFdbSession *session)
 {
-    auto svc_name = addr_list.service_name().c_str();
     populateTokensRemote(tokens, addr_list, session);
     CFdbParcelableBuilder builder(addr_list);
-    broadcast(session->sid(), FDB_OBJECT_MAIN, NTF_SERVICE_ONLINE_INTER_MACHINE,
-              builder, svc_name);
+    mInterNormalPublisher.broadcast(session->sid(), addr_list.instance_id(), builder,
+                                    addr_list.service_name().c_str());
     addr_list.token_list().clear_tokens();
 }
 
@@ -503,8 +571,9 @@ void CNameServer::broadcastSvcAddrRemote(const CFdbToken::tTokenList &tokens,
                                          FdbMsgAddressList &addr_list)
 {
     tSubscribedSessionSets sessions;
-    auto svc_name = addr_list.service_name().c_str();
-    getSubscribeTable(NTF_SERVICE_ONLINE_INTER_MACHINE, svc_name, sessions);
+    mInterNormalPublisher.getSubscribeTable(addr_list.instance_id(),
+                                             addr_list.service_name().c_str(),
+                                             sessions);
     for (tSubscribedSessionSets::iterator it = sessions.begin(); it != sessions.end(); ++it)
     {
         CFdbSession *session = *it;
@@ -534,7 +603,6 @@ void CNameServer::broadcastSvcAddrLocal(const CFdbToken::tTokenList &tokens,
                                         FdbMsgAddressList &addr_list,
                                         CFdbMessage *msg)
 {
-    auto svc_name = addr_list.service_name().c_str();
     auto session = msg->getSession();
     if (session)
     {    
@@ -542,7 +610,7 @@ void CNameServer::broadcastSvcAddrLocal(const CFdbToken::tTokenList &tokens,
         allocateUDPPortForClients(addr_list);
         
         CFdbParcelableBuilder builder(addr_list);
-        msg->broadcast(NTF_SERVICE_ONLINE, builder, svc_name);
+        msg->broadcast(addr_list.instance_id(), builder, addr_list.service_name().c_str());
         addr_list.token_list().clear_tokens();
     }
 }
@@ -551,13 +619,12 @@ void CNameServer::broadcastSvcAddrLocal(const CFdbToken::tTokenList &tokens,
                                         FdbMsgAddressList &addr_list,
                                         CFdbSession *session)
 {
-    auto svc_name = addr_list.service_name().c_str();
     populateTokensLocal(tokens, addr_list, session);
     allocateUDPPortForClients(addr_list);
 
     CFdbParcelableBuilder builder(addr_list);
-    broadcast(session->sid(), FDB_OBJECT_MAIN, NTF_SERVICE_ONLINE,
-              builder, svc_name);
+    mIntraNormalPublisher.broadcast(session->sid(), addr_list.instance_id(), builder,
+                                    addr_list.service_name().c_str());
     addr_list.token_list().clear_tokens();
 }
 
@@ -565,8 +632,9 @@ void CNameServer::broadcastSvcAddrLocal(const CFdbToken::tTokenList &tokens,
                                         FdbMsgAddressList &addr_list)
 {
     tSubscribedSessionSets sessions;
-    auto svc_name = addr_list.service_name().c_str();
-    getSubscribeTable(NTF_SERVICE_ONLINE, svc_name, sessions);
+    mIntraNormalPublisher.getSubscribeTable(addr_list.instance_id(),
+                                             addr_list.service_name().c_str(),
+                                             sessions);
     for (auto it = sessions.begin(); it != sessions.end(); ++it)
     {
         auto session = *it;
@@ -574,9 +642,9 @@ void CNameServer::broadcastSvcAddrLocal(const CFdbToken::tTokenList &tokens,
     }
 }
 
-bool CNameServer::hasPendingAddress(const CSvcRegistryEntry &entry)
+bool CNameServer::hasPendingAddress(const CSvcRegistryEntry &reg_entry)
 {
-    for (auto it = entry.mAddrTbl.begin(); it != entry.mAddrTbl.end(); ++it)
+    for (auto it = reg_entry.mAddrTbl.begin(); it != reg_entry.mAddrTbl.end(); ++it)
     {
         if (it->mStatus == CFdbAddressDesc::ADDR_PENDING)
         {
@@ -701,10 +769,11 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
         return;
     }
     const std::string &svc_name = addr_list.service_name();
+    auto instance_id = addr_list.instance_id();
 
-    auto reg_it = mRegistryTbl.find(svc_name);
+    auto reg_entry = findService(svc_name.c_str(), instance_id);
 #if 1
-    if (reg_it == mRegistryTbl.end())
+    if (!reg_entry)
     {
         msg->status(msg_ref, FDB_ST_NON_EXIST);
         return;
@@ -719,20 +788,19 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
     auto &addrs = addr_list.address_list();
     if (addrs.pool().empty())
     {
-        mRegistryTbl.erase(reg_it);
+        eraseService(svc_name.c_str(), instance_id);
         LOG_E("CNameServer: Fail to register service %s!\n", svc_name.c_str());
         return;
     }
 
-    auto &addr_tbl = reg_it->second;
-    addr_tbl.mSid = msg->session();
+    reg_entry->mSid = msg->session();
     tAddressDescTbl new_addr_tbl;
     for (auto msg_it = addrs.pool().begin(); msg_it != addrs.pool().end(); ++msg_it)
     {
         CFdbAddressDesc *desc = 0;
-        tAddressDescTbl::iterator desc_it = addr_tbl.mAddrTbl.end();
-        for (auto addr_it = addr_tbl.mAddrTbl.begin();
-                addr_it != addr_tbl.mAddrTbl.end(); ++addr_it)
+        tAddressDescTbl::iterator desc_it = reg_entry->mAddrTbl.end();
+        for (auto addr_it = reg_entry->mAddrTbl.begin();
+                addr_it != reg_entry->mAddrTbl.end(); ++addr_it)
         {
             auto &addr_in_tbl = addr_it->mAddress;
             if (!msg_it->request_address().compare(addr_in_tbl.mUrl))
@@ -778,11 +846,11 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
         {
             if (desc->mStatus != CFdbAddressDesc::ADDR_BOUND)
             {
-                if (!rebindToAddress(desc, addr_tbl))
+                if (!rebindToAddress(desc, *reg_entry))
                 {
-                    if (desc_it != addr_tbl.mAddrTbl.end())
+                    if (desc_it != reg_entry->mAddrTbl.end())
                     {
-                        addr_tbl.mAddrTbl.erase(desc_it);
+                        reg_entry->mAddrTbl.erase(desc_it);
                     }
                 }
             }
@@ -790,24 +858,24 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
     }
     if (!new_addr_tbl.empty())
     {
-        addr_tbl.mAddrTbl.insert(addr_tbl.mAddrTbl.end(), new_addr_tbl.begin(), new_addr_tbl.end());
+        reg_entry->mAddrTbl.insert(reg_entry->mAddrTbl.end(), new_addr_tbl.begin(), new_addr_tbl.end());
     }
 
-    if (hasPendingAddress(addr_tbl))
+    if (hasPendingAddress(*reg_entry))
     {
         LOG_I("CNameServer: Service %s: registry fails.\n", svc_name.c_str());
         return;
     }
     else
     {
-        LOG_I("CNameServer: Service %s (%s) is registered.\n", svc_name.c_str(), addr_tbl.mEndpointName.c_str());
+        LOG_I("CNameServer: Service %s (%s) is registered.\n", svc_name.c_str(), reg_entry->mEndpointName.c_str());
     }
 
     std::string best_local_url;
     FdbMsgAddressList local_addr_list;
     FdbMsgAddressList remote_tcp_addr_list;
     FdbMsgAddressList all_addr_list;
-    prepareAddressesToNotify(best_local_url, addr_tbl, local_addr_list, 
+    prepareAddressesToNotify(best_local_url, *reg_entry, local_addr_list,
                              remote_tcp_addr_list, all_addr_list);
 
     if (svc_name == CNsConfig::getHostServerName())
@@ -827,25 +895,23 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
         all_addr_list.set_is_local(true);
         {
         CFdbParcelableBuilder builder(all_addr_list);
-        broadcast(NTF_SERVICE_ONLINE_MONITOR,
-                  builder, svc_name.c_str());
+        mIntraMonitorPublisher.broadcast(instance_id, builder, svc_name.c_str());
         }
         all_addr_list.set_is_local(false);
         {
         CFdbParcelableBuilder builder(all_addr_list);
-        broadcast(NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE,
-                  builder, svc_name.c_str());
+        mInterMonitorPublisher.broadcast(instance_id, builder, svc_name.c_str());
         }
     }
     if (!local_addr_list.address_list().empty())
     {
-        broadcastSvcAddrLocal(reg_it->second.mTokens, local_addr_list);
+        broadcastSvcAddrLocal(reg_entry->mTokens, local_addr_list);
     }
     if (!remote_tcp_addr_list.address_list().empty())
     {
         // send all tokens to the local name server, which will send appropiate
         // token to local clients according to security level
-        broadcastSvcAddrRemote(reg_it->second.mTokens, remote_tcp_addr_list);
+        broadcastSvcAddrRemote(reg_entry->mTokens, remote_tcp_addr_list);
     }
 
     FdbMsgExportableSvcAddress export_addr_tbl;
@@ -918,10 +984,10 @@ bool CNameServer::rebindToAddress(CFdbAddressDesc *addr_desc, const CSvcRegistry
         {
             item->set_udp_port(udp_port);
         }
-        setServiceInfo(addr_list, addr_tbl.mSvcName.c_str(), addr_tbl.mEndpointName.c_str(), true, 0);
+        setServiceInfo(addr_list, addr_tbl, true, 0);;
 
         CFdbParcelableBuilder builder(addr_list);
-        broadcast(NTF_MORE_ADDRESS, builder, addr_tbl.mSvcName.c_str());
+        mBindAddrPublisher.broadcast(addr_list.instance_id(), builder, addr_tbl.mSvcName.c_str());
         LOG_E("CNameServer: Service %s: fail to bind address and retry...\n", addr_tbl.mSvcName.c_str());
         return true;
     }
@@ -938,7 +1004,7 @@ void CNameServer::notifyRemoteNameServerDrop(const char *host_name)
     setServiceInfo(broadcast_addr_list, nsName().c_str(), name().c_str(), false, 0);
 
     CFdbParcelableBuilder builder(broadcast_addr_list);
-    broadcast(NTF_SERVICE_ONLINE_MONITOR, builder, svc_name);
+    mIntraMonitorPublisher.broadcast(FDB_DEFAULT_INSTANCE, builder, svc_name);
 }
 
 void CNameServer::onHostOnline(bool online, CIntraHostProxy *host_proxy)
@@ -959,55 +1025,62 @@ void CNameServer::onHostOnline(bool online, CIntraHostProxy *host_proxy)
 
     // allocate TCP address upon online of the first host server
     createTCPAllocator();
-    for (auto it = mRegistryTbl.begin(); it != mRegistryTbl.end(); ++it)
+    for (auto it_name = mRegistryTbl.begin(); it_name != mRegistryTbl.end(); ++it_name)
     {
-        if (!it->first.compare(CNsConfig::getHostServerName()))
+        for (auto it_id = it_name->second.begin(); it_id != it_name->second.end(); ++it_id)
         {
-            continue;
-        }
-        FdbMsgAddressList net_addr_list;
-        if (addServiceAddress(it->second, FDB_SOCKET_TCP, &net_addr_list))
-        {
-            if (it->first.compare(nsName()))
+            auto &reg_entry = it_id->second;
+            if (!reg_entry.mSvcName.compare(CNsConfig::getHostServerName()))
             {
-                CFdbParcelableBuilder builder(net_addr_list);
-                broadcast(NTF_MORE_ADDRESS, builder, it->first.c_str());
+                continue;
             }
-            else
+            FdbMsgAddressList net_addr_list;
+            if (addServiceAddress(reg_entry, true, &net_addr_list))
             {
-                bindNsAddress(it->second.mAddrTbl);
+                if (reg_entry.mSvcName.compare(nsName()))
+                {
+                    CFdbParcelableBuilder builder(net_addr_list);
+                    mBindAddrPublisher.broadcast(reg_entry.mInstanceId, builder, reg_entry.mSvcName.c_str());
+                }
+                else
+                {
+                    bindNsAddress(reg_entry.mAddrTbl);
+                }
             }
         }
     }
 }
 
-void CNameServer::removeService(tRegistryTbl::iterator &reg_it)
+bool CNameServer::removeService(const char *svc_name, FdbInstanceId_t instance_id)
 {
-    auto svc_name = reg_it->first.c_str();
-    auto &reg_item = reg_it->second;
+    auto reg_entry = findService(svc_name, instance_id);
+    if (!reg_entry)
+    {
+        return false;
+    }
 
     LOG_I("CNameServer: Service %s is unregistered.\n", svc_name);
     FdbMsgAddressList broadcast_addr_list;
-    setServiceInfo(broadcast_addr_list, reg_item, true, 0);
+    setServiceInfo(broadcast_addr_list, *reg_entry, true, 0);
 
-    broadcastSvcAddrLocal(reg_item.mTokens, broadcast_addr_list);
+    broadcastSvcAddrLocal(reg_entry->mTokens, broadcast_addr_list);
     broadcast_addr_list.token_list().clear_tokens(); // never broadcast token to monitors!!!
     {
     CFdbParcelableBuilder builder(broadcast_addr_list);
-    broadcast(NTF_SERVICE_ONLINE_MONITOR, builder, svc_name);
+    mIntraMonitorPublisher.broadcast(instance_id, builder, svc_name);
     }
 
     broadcast_addr_list.set_is_local(false);
     // send all tokens to the local name server, which will send appropiate
     // token to local clients according to security level
-    broadcastSvcAddrRemote(reg_item.mTokens, broadcast_addr_list);
+    broadcastSvcAddrRemote(reg_entry->mTokens, broadcast_addr_list);
     broadcast_addr_list.token_list().clear_tokens(); // never broadcast token to monitors!!!
     {
     CFdbParcelableBuilder builder(broadcast_addr_list);
-    broadcast(NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE, builder, svc_name);
+    mInterMonitorPublisher.broadcast(instance_id, builder, svc_name);
     }
     bool unbind_exported_address = false;
-    for (auto it = reg_item.mAddrTbl.begin(); it != reg_item.mAddrTbl.end(); ++it)
+    for (auto it = reg_entry->mAddrTbl.begin(); it != reg_entry->mAddrTbl.end(); ++it)
     {
         if ((it->mExportableLevel > FDB_EXPORTABLE_NODE_INTERNAL) && 
             (it->mStatus == CFdbAddressDesc::ADDR_BOUND))
@@ -1016,7 +1089,7 @@ void CNameServer::removeService(tRegistryTbl::iterator &reg_it)
             break;
         }
     }
-    mRegistryTbl.erase(reg_it);
+    bool ret = eraseService(svc_name, instance_id);
 
     if (unbind_exported_address)
     {
@@ -1028,6 +1101,8 @@ void CNameServer::removeService(tRegistryTbl::iterator &reg_it)
             proxy->postSvcTable(export_addr_tbl);
         }
     }
+
+    return ret;
 }
 
 void CNameServer::onUnegisterServiceReq(CBaseJob::Ptr &msg_ref)
@@ -1041,12 +1116,7 @@ void CNameServer::onUnegisterServiceReq(CBaseJob::Ptr &msg_ref)
         return;
     }
 
-    auto svc_name = msg_svc_name.name().c_str();
-    auto it = mRegistryTbl.find(svc_name);
-    if (it != mRegistryTbl.end())
-    {
-        removeService(it);
-    }
+    removeService(msg_svc_name.name().c_str(), msg_svc_name.instance_id());
 }
 
 void CNameServer::onQueryServiceReq(CBaseJob::Ptr &msg_ref)
@@ -1187,16 +1257,16 @@ void CNameServer::onQueryHostReq(CBaseJob::Ptr &msg_ref)
     msg->reply(msg_ref, builder);
 }
 
-void CNameServer::broadServiceAddress(tRegistryTbl::iterator &reg_it, CFdbMessage *msg,
-                                        FdbMsgCode_t msg_code)
+void CNameServer::broadServiceAddress(const CSvcRegistryEntry &reg_entry, CFdbMessage *msg,
+                                      SubscribeType subscribe_type)
 {
-    if ((msg_code == NTF_SERVICE_ONLINE_INTER_MACHINE) && (reg_it->first == nsName()))
+    if ((subscribe_type == INTER_NORMAL) && (reg_entry.mSvcName == nsName()))
     {
         /* never broadcast name server to remote for normal request! */
         return;
     }
-    auto &addr_tbl = reg_it->second;
-    if (hasPendingAddress(addr_tbl))
+
+    if (hasPendingAddress(reg_entry))
     {
         return;
     }
@@ -1204,8 +1274,7 @@ void CNameServer::broadServiceAddress(tRegistryTbl::iterator &reg_it, CFdbMessag
     FdbMsgAddressList addr_list;
     EFdbSocketType skt_type;
     int32_t max_exported_level;
-    if ((msg_code == NTF_SERVICE_ONLINE_MONITOR) ||
-            (msg_code == NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE))
+    if ((subscribe_type == INTRA_MONITOR) || (subscribe_type == INTER_MONITOR))
     {
         skt_type = FDB_SOCKET_MAX;
         max_exported_level = FDB_EXPORTABLE_ANY;
@@ -1213,14 +1282,14 @@ void CNameServer::broadServiceAddress(tRegistryTbl::iterator &reg_it, CFdbMessag
     else
     {   // do not send external address to local clients
         skt_type = getSocketType(msg->session());
-        max_exported_level = (msg_code == NTF_SERVICE_ONLINE) ?
+        max_exported_level = (subscribe_type == INTRA_NORMAL) ?
                              FDB_EXPORTABLE_NODE_INTERNAL : mMaxDomainExportableLevel;
     }
 
-    populateAddrList(addr_tbl.mAddrTbl, addr_list, skt_type, max_exported_level);
+    populateAddrList(reg_entry.mAddrTbl, addr_list, skt_type, max_exported_level);
     if ((skt_type == FDB_SOCKET_IPC) && addr_list.address_list().empty())
     {   /* for request from local, fallback to TCP connection */
-        populateAddrList(addr_tbl.mAddrTbl, addr_list, FDB_SOCKET_TCP, mMaxDomainExportableLevel);
+        populateAddrList(reg_entry.mAddrTbl, addr_list, FDB_SOCKET_TCP, mMaxDomainExportableLevel);
     }
 
     if (addr_list.address_list().empty())
@@ -1229,8 +1298,7 @@ void CNameServer::broadServiceAddress(tRegistryTbl::iterator &reg_it, CFdbMessag
     }
     
     bool is_local;
-    if ((msg_code == NTF_SERVICE_ONLINE_INTER_MACHINE) ||
-        (msg_code == NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE))
+    if ((subscribe_type == INTER_NORMAL) || (subscribe_type == INTER_MONITOR))
     {
         is_local = false;
     }
@@ -1238,53 +1306,55 @@ void CNameServer::broadServiceAddress(tRegistryTbl::iterator &reg_it, CFdbMessag
     {
         is_local = true;
     }
-    setServiceInfo(addr_list, reg_it->second, is_local, 0);
+    setServiceInfo(addr_list, reg_entry, is_local, 0);
 
-    if (msg_code == NTF_SERVICE_ONLINE)
+    if (subscribe_type == INTRA_NORMAL)
     {
-        broadcastSvcAddrLocal(reg_it->second.mTokens, addr_list, msg);
+        broadcastSvcAddrLocal(reg_entry.mTokens, addr_list, msg);
     }
-    else if (msg_code == NTF_SERVICE_ONLINE_INTER_MACHINE)
+    else if (subscribe_type == INTER_NORMAL)
     {
-        broadcastSvcAddrRemote(reg_it->second.mTokens, addr_list, msg);
+        broadcastSvcAddrRemote(reg_entry.mTokens, addr_list, msg);
     }
     else
     {
         CFdbParcelableBuilder builder(addr_list);
-        msg->broadcast(msg_code, builder, reg_it->first.c_str());
+        msg->broadcast(reg_entry.mInstanceId, builder, reg_entry.mSvcName.c_str());
     }
 }
 
-void CNameServer::onServiceOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribeItem *sub_item)
+void CNameServer::onServiceOnlineReg(const char *svc_name, FdbInstanceId_t instance_id,
+                                     CBaseJob::Ptr &msg_ref, SubscribeType subscribe_type)
 {
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
-    auto msg_code = sub_item->msg_code();
-    auto svc_name = sub_item->has_filter() ? sub_item->filter().c_str() : "";
     bool service_specified = svc_name[0] != '\0';
 
     if (service_specified)
     {
-        auto it = mRegistryTbl.find(svc_name);
-        if (it != mRegistryTbl.end())
+        auto reg_entry = findService(svc_name, instance_id);
+        if (reg_entry)
         {
-            broadServiceAddress(it, msg, msg_code);
+            broadServiceAddress(*reg_entry, msg, subscribe_type);
         }
     }
     else
     {
-        for (auto it = mRegistryTbl.begin(); it != mRegistryTbl.end(); ++it)
+        for (auto it_name = mRegistryTbl.begin(); it_name != mRegistryTbl.end(); ++it_name)
         {
-            broadServiceAddress(it, msg, msg_code);
+            for (auto it_id = it_name->second.begin(); it_id != it_name->second.end(); ++it_id)
+            {
+                broadServiceAddress(it_id->second, msg, subscribe_type);
+            }
         }
     }
+
     for (auto it = mHostProxyTbl.begin(); it != mHostProxyTbl.end(); ++it)
     {
         auto proxy = it->second;
-        proxy->broadcastExternalService(false, msg_code, svc_name, msg);
+        proxy->broadcastExternalService(false, subscribe_type, instance_id, svc_name, msg);
     }
 
-    if ((msg_code == NTF_SERVICE_ONLINE_INTER_MACHINE) ||
-            (msg_code == NTF_SERVICE_ONLINE_MONITOR_INTER_MACHINE))
+    if ((subscribe_type == INTER_NORMAL) || (subscribe_type == INTER_MONITOR))
     {
         LOG_I("CNameServer: Registry of %s is received from remote.\n",
                 service_specified ? svc_name : "all services");
@@ -1294,9 +1364,9 @@ void CNameServer::onServiceOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscr
         for (auto it = mHostProxyTbl.begin(); it != mHostProxyTbl.end(); ++it)
         {
             auto proxy = it->second;
-            proxy->forwardServiceListener(msg_code, svc_name, msg_ref);
+            proxy->forwardServiceListener(subscribe_type, instance_id, svc_name, msg_ref);
         }
-        mStaticNameProxy.forwardServiceListener(msg_code, svc_name, msg_ref);
+        mStaticNameProxy.forwardServiceListener(subscribe_type, instance_id, svc_name, msg_ref);
     }
 }
 
@@ -1329,17 +1399,20 @@ void CNameServer::onWatchdogReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribeIt
 
 CNameServer::CFdbAddressDesc *CNameServer::findAddress(EFdbSocketType type, const char *url)
 {
-    for (auto it = mRegistryTbl.begin(); it != mRegistryTbl.end(); ++it)
+    for (auto it_name = mRegistryTbl.begin(); it_name != mRegistryTbl.end(); ++it_name)
     {
-        auto &desc_tbl = it->second;
-        for (auto desc_it = desc_tbl.mAddrTbl.begin();
-                desc_it != desc_tbl.mAddrTbl.end(); ++desc_it)
+        for (auto it_id = it_name->second.begin(); it_id != it_name->second.end(); ++it_id)
         {
-            if ((type == FDB_SOCKET_MAX) || (desc_it->mAddress.mType == type))
+            auto &reg_entry = it_id->second;
+            for (auto desc_it = reg_entry.mAddrTbl.begin();
+                    desc_it != reg_entry.mAddrTbl.end(); ++desc_it)
             {
-                if (desc_it->mAddress.mUrl == url)
+                if ((type == FDB_SOCKET_MAX) || (desc_it->mAddress.mType == type))
                 {
-                    return &(*desc_it);
+                    if (desc_it->mAddress.mUrl == url)
+                    {
+                        return &(*desc_it);
+                    }
                 }
             }
         }
@@ -1349,18 +1422,21 @@ CNameServer::CFdbAddressDesc *CNameServer::findAddress(EFdbSocketType type, cons
 
 CNameServer::CFdbAddressDesc *CNameServer::findUDPPort(const char *ip_address, int32_t port)
 {
-    for (auto it = mRegistryTbl.begin(); it != mRegistryTbl.end(); ++it)
+    for (auto it_name = mRegistryTbl.begin(); it_name != mRegistryTbl.end(); ++it_name)
     {
-        auto &desc_tbl = it->second;
-        for (auto desc_it = desc_tbl.mAddrTbl.begin();
-                desc_it != desc_tbl.mAddrTbl.end(); ++desc_it)
+        for (auto it_id = it_name->second.begin(); it_id != it_name->second.end(); ++it_id)
         {
-            if (desc_it->mAddress.mType != FDB_SOCKET_IPC)
+            auto &reg_entry = it_id->second;
+            for (auto desc_it = reg_entry.mAddrTbl.begin();
+                    desc_it != reg_entry.mAddrTbl.end(); ++desc_it)
             {
-                if (!desc_it->mAddress.mAddr.compare(ip_address) &&
-                        (desc_it->mUDPPort > 0) && (desc_it->mUDPPort == port))
+                if (desc_it->mAddress.mType != FDB_SOCKET_IPC)
                 {
-                    return &(*desc_it);
+                    if (!desc_it->mAddress.mAddr.compare(ip_address) &&
+                            (desc_it->mUDPPort > 0) && (desc_it->mUDPPort == port))
+                    {
+                        return &(*desc_it);
+                    }
                 }
             }
         }
@@ -1494,19 +1570,22 @@ void CNameServer::createTCPAllocator()
 IAddressAllocator *CNameServer::getTCPAllocator(tTCPAllocatorTbl &allocator_tbl,
                                                 const std::string &ip_address)
 {
+#if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
+    // For windows, TCP is also used for local communication
+    if (!ip_address.compare(FDB_LOCAL_HOST))
+    {
+        return &mLocalAllocator;
+    }
+#endif
     auto it = allocator_tbl.find(ip_address);
     if (it == allocator_tbl.end())
     {
-#if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
-        // For windows, TCP is also used for local communication
-        if (!ip_address.compare(FDB_LOCAL_HOST))
-        {
-            return &mLocalAllocator;
-        }
-#endif
         return 0;
     }
-    return &it->second;
+    else
+    {
+        return &it->second;
+    }
 }
 
 IAddressAllocator *CNameServer::getTCPAllocator(const std::string &ip_address)
@@ -1591,18 +1670,13 @@ void CNameServer::allocateTCPAddress(CTCPAddressAllocator &allocator, CSvcRegist
 void CNameServer::allocateTCPAddress(tTCPAllocatorTbl &allocator_tbl, CSvcRegistryEntry &addr_tbl,
                                      tSocketAddrTbl &sckt_addr_tbl)
 {
-      for (auto it = allocator_tbl.begin(); it != allocator_tbl.end(); ++it)
-      {
-          if (addr_tbl.mExportableLevel >= it->second.exportableLevel())
-          {
-              allocateTCPAddress(it->second, addr_tbl, sckt_addr_tbl);
-          }
-      }
-
-#if defined(__WIN32__) || defined(CONFIG_FORCE_LOCALHOST)
-      // For windows, always allocate from local host
-      allocateTCPAddress(mLocalAllocator, addr_tbl, sckt_addr_tbl);
-#endif
+     for (auto it = allocator_tbl.begin(); it != allocator_tbl.end(); ++it)
+     {
+         if (addr_tbl.mExportableLevel >= it->second.exportableLevel())
+         {
+             allocateTCPAddress(it->second, addr_tbl, sckt_addr_tbl);
+         }
+     }
 }
 
 void CNameServer::allocateTCPAddress(CSvcRegistryEntry &addr_tbl, tSocketAddrTbl &sckt_addr_tbl)
@@ -1648,14 +1722,31 @@ EFdbSocketType CNameServer::getSocketType(FdbSessionId_t sid)
 
 void CNameServer::onOffline(const CFdbOnlineInfo &info)
 {
-    for (auto it = mRegistryTbl.begin(); it != mRegistryTbl.end();)
+    while (1)
     {
-        auto &addr_tbl = it->second;
-        auto cur_it = it;
-        ++it;
-        if (addr_tbl.mSid == info.mSid)
+        bool rescan = false;
+        for (auto it_name = mRegistryTbl.begin(); it_name != mRegistryTbl.end(); ++it_name)
         {
-            removeService(cur_it);
+            for (auto it_id = it_name->second.begin(); it_id != it_name->second.end(); ++it_id)
+            {
+                auto &reg_entry = it_id->second;
+                if (reg_entry.mSid == info.mSid)
+                {
+                    rescan = removeService(reg_entry.mSvcName.c_str(), reg_entry.mInstanceId);
+                    if (rescan)
+                    {
+                        break;
+                    }
+                }
+            }
+            if (rescan)
+            {
+                break;
+            }
+        }
+        if (!rescan)
+        {
+            break;
         }
     }
 }
@@ -1778,7 +1869,7 @@ bool CNameServer::online(const CNameServer::COnlineParams &params)
         createTCPAllocator();
     }
 
-    auto &reg_entry = mRegistryTbl[nsName()];
+    auto &reg_entry = mRegistryTbl[nsName()][FDB_DEFAULT_INSTANCE];
     CFdbToken::allocateToken(reg_entry.mTokens);
     reg_entry.setSvcName(nsName().c_str());
 
@@ -1788,7 +1879,7 @@ bool CNameServer::online(const CNameServer::COnlineParams &params)
     reg_entry.mAllowTcpNormal = true;
     reg_entry.mExportableLevel = exportableLevel();
 
-    addServiceAddress(reg_entry, FDB_SOCKET_IPC, 0);
+    addServiceAddress(reg_entry, false, 0);
 
     if (!bindNsAddress(reg_entry.mAddrTbl))
     {
@@ -1862,19 +1953,22 @@ int32_t CNameServer::getSecurityLevel(CFdbSession *session, const char *svc_name
 
 bool CNameServer::isLocalService(CFdbSvcAddress &exported_addr)
 {
-    for (auto reg_it = mRegistryTbl.begin(); reg_it != mRegistryTbl.end(); ++reg_it)
+    for (auto it_name = mRegistryTbl.begin(); it_name != mRegistryTbl.end(); ++it_name)
     {
-        auto &entry = reg_it->second;
-        if (entry.mSvcName == exported_addr.mSvcName)
+        for (auto it_id = it_name->second.begin(); it_id != it_name->second.end(); ++it_id)
         {
-            for (auto addr_it = entry.mAddrTbl.begin(); addr_it != entry.mAddrTbl.end(); ++addr_it)
+            auto &reg_entry = it_id->second;
+            if (reg_entry.mSvcName == exported_addr.mSvcName)
             {
-                auto &svc_addr = *addr_it;
-                for (auto sock_it = exported_addr.mAddrTbl.begin(); sock_it != exported_addr.mAddrTbl.end(); ++sock_it)
-                {   // if any address in list matches, the two services are regarded as the same
-                    if (svc_addr.mAddress.mUrl == sock_it->mAddress.mUrl)
-                    {
-                        return true;
+                for (auto addr_it = reg_entry.mAddrTbl.begin(); addr_it != reg_entry.mAddrTbl.end(); ++addr_it)
+                {
+                    auto &svc_addr = *addr_it;
+                    for (auto sock_it = exported_addr.mAddrTbl.begin(); sock_it != exported_addr.mAddrTbl.end(); ++sock_it)
+                    {   // if any address in list matches, the two services are regarded as the same
+                        if (svc_addr.mAddress.mUrl == sock_it->mAddress.mUrl)
+                        {
+                            return true;
+                        }
                     }
                 }
             }
@@ -1914,14 +2008,15 @@ bool CNameServer::sameSubnet(const char *ip_addr)
     return false;
 }
 
-void CNameServer::recallServiceListener(FdbMsgCode_t msg_code, const char *service_name)
+void CNameServer::recallServiceListener(FdbMsgCode_t instance_id, const char *service_name,
+                                        SubscribeType subscribe_type)
 {
     for (auto it = mHostProxyTbl.begin(); it != mHostProxyTbl.end(); ++it)
     {
         auto proxy = it->second;
-        proxy->recallServiceListener(msg_code, service_name);
+        proxy->recallServiceListener(instance_id, service_name, subscribe_type);
     }
-    mStaticNameProxy.recallServiceListener(msg_code, service_name);
+    mStaticNameProxy.recallServiceListener(instance_id, service_name, subscribe_type);
 }
 
 void CNameServer::deleteNameProxy(CInterNameProxy *proxy)
@@ -1935,21 +2030,79 @@ void CNameServer::deleteNameProxy(CInterNameProxy *proxy)
 
 void CNameServer::forwardServiceSubscription(CInterNameProxy *proxy)
 {
-    tFdbFilterSets registered_service_tbl;
-    getSubscribeTable(NTF_SERVICE_ONLINE, registered_service_tbl);
-    tFdbFilterSets monitored_service_tbl;
-    getSubscribeTable(NTF_SERVICE_ONLINE_MONITOR, monitored_service_tbl);
+    tFdbSubscribeMsgTbl registered_service_tbl;
+    mIntraNormalPublisher.getSubscribeTable(registered_service_tbl);
+    for (auto it_inst = registered_service_tbl.begin(); it_inst != registered_service_tbl.end(); ++it_inst)
+    {
+        for (auto it_name = it_inst->second.begin(); it_name != it_inst->second.end(); ++it_name)
+        {
+            proxy->addServiceListener(it_inst->first, it_name->c_str());
+        }
+    }
+    tFdbSubscribeMsgTbl monitored_service_tbl;
+    mIntraMonitorPublisher.getSubscribeTable(registered_service_tbl);
+    for (auto it_inst = monitored_service_tbl.begin(); it_inst != monitored_service_tbl.end(); ++it_inst)
+    {
+        for (auto it_name = it_inst->second.begin(); it_name != it_inst->second.end(); ++it_name)
+        {
+            proxy->addServiceMonitorListener(it_inst->first, it_name->c_str());
+        }
+    }
+}
 
-    for (auto filter_it = registered_service_tbl.begin();
-                filter_it != registered_service_tbl.end(); ++filter_it)
+CNameServer::CSvcRegistryEntry *CNameServer::findService(const char *svc_name, FdbInstanceId_t instance_id)
+{
+    auto it_name = mRegistryTbl.find(svc_name);
+    if (it_name != mRegistryTbl.end())
     {
-        proxy->addServiceListener(filter_it->c_str());
+        auto it_id = it_name->second.find(instance_id);
+        if (it_id != it_name->second.end())
+        {
+            return &it_id->second;
+        }
     }
-    for (auto filter_it = monitored_service_tbl.begin();
-                filter_it != monitored_service_tbl.end(); ++filter_it)
+    return 0;
+}
+
+bool CNameServer::eraseService(const char *svc_name, FdbInstanceId_t instance_id)
+{
+    bool erased = false;
+    auto it_name = mRegistryTbl.find(svc_name);
+    if (it_name != mRegistryTbl.end())
     {
-        proxy->addServiceMonitorListener(filter_it->c_str());
+        auto it_id = it_name->second.find(instance_id);
+        if (it_id != it_name->second.end())
+        {
+            it_name->second.erase(it_id);
+            erased = true;
+        }
+        if (it_name->second.empty())
+        {
+            mRegistryTbl.erase(it_name);
+        }
     }
+    return erased;
+}
+
+CNameServer::ConnectAddrPublisher *CNameServer::getPublisher(SubscribeType subscribe_type)
+{
+    static CNameServer::ConnectAddrPublisher *publishers[] = {&mIntraNormalPublisher,
+                                                              &mIntraMonitorPublisher,
+                                                              &mInterNormalPublisher,
+                                                              &mInterMonitorPublisher};
+    return publishers[subscribe_type - INTRA_NORMAL];
+}
+
+void CNameServer::getSvcSubscribeTable(FdbMsgCode_t instance_id, const char *svc_name,
+                                       tSubscribedSessionSets &session_tbl, SubscribeType type)
+{
+    getPublisher(type)->getSubscribeTable(instance_id, svc_name, session_tbl);
+}
+
+void CNameServer::broadcastService(FdbMsgCode_t instance_id, IFdbMsgBuilder &data, const char *svc_name,
+                                   SubscribeType type)
+{
+    getPublisher(type)->broadcast(instance_id, data, svc_name);
 }
 
 #if 0

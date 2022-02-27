@@ -201,9 +201,13 @@ bool CEventSubscribeHandle::broadcast(CFdbMessage *msg, CFdbSession *session, Fd
         if (it_objects != sessions.end())
         {
             auto &objects = it_objects->second;
-            auto it_subitems = objects.find(msg->objectId());
-            if (it_subitems != objects.end())
+            for (auto it_subitems = objects.begin(); it_subitems != objects.end(); ++it_subitems)
             {
+                if (FDB_OBJECT_GET_CLASS(it_subitems->first) != FDB_OBJECT_GET_CLASS(msg->objectId()))
+                {
+                    continue;
+                }
+                msg->updateObjectId(it_subitems->first); // send to the specific object.
                 auto filter = msg->topic().c_str();
                 auto &subitems = it_subitems->second;
                 auto it_subitem = subitems.find(filter);

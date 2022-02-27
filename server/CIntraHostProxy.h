@@ -46,8 +46,11 @@ public:
         return mSelfIp;
     }
     void postSvcTable(FdbMsgExportableSvcAddress &svc_address_tbl);
-    void broadcastExternalService(bool remove,FdbMsgCode_t msg_code,
-                                  const char *svc_name = 0, CFdbMessage *msg = 0);
+    void broadcastExternalService(bool remove,
+                                  SubscribeType subscribe_type,
+                                  FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE,
+                                  const char *svc_name = 0,
+                                  CFdbMessage *msg = 0);
     void dumpExportedSvcInfo(FdbMsgExportableSvcAddress &svc_info_tbl);
     bool sendQueryExportableServiceReq(CFdbMessage *msg);
 protected:
@@ -71,10 +74,13 @@ private:
                                         CBaseEndpoint *endpoint);
     bool getNsAddress(FdbMsgHostAddress &host_addr, CFdbSession *session,
                       std::string &ns_ip, std::string &ns_url);
-    void broadcastOneExtService(CFdbSvcAddress &exported_addr, bool remove, 
-                                 FdbMsgCode_t msg_code, CFdbMessage *msg);
-    void broadcastExternalService(tSvcAddrDescTbl &svc_addr_tbl, bool remove, 
-                                  FdbMsgCode_t msg_code, const char *svc_name = 0, CFdbMessage *msg = 0);
+    void broadcastOneExtService(CFdbSvcAddress &exported_addr, bool remove,
+                                 SubscribeType subscribe_type, CFdbMessage *msg);
+    void broadcastExternalService(tSvcAddrDescTbl &svc_addr_tbl,
+                                  bool remove,
+                                  SubscribeType subscribe_type,
+                                  FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE,
+                                  const char *svc_name = 0, CFdbMessage *msg = 0);
 };
 }
 }

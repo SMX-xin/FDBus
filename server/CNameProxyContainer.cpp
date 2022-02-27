@@ -17,14 +17,15 @@
 #include "CNameProxyContainer.h"
 #include "CInterNameProxy.h"
 #include "CNameServer.h"
-#include "CFdbIfNameServer.h"
+#include <fdbus/CFdbIfNameServer.h>
 
 namespace ipc {
 namespace fdbus {
     
-void CNameProxyContainer::forwardServiceListener(FdbMsgCode_t msg_code
-                                                 , const char *service_name
-                                                 , CBaseJob::Ptr &msg_ref)
+void CNameProxyContainer::forwardServiceListener(SubscribeType subscribe_type
+                                               , FdbInstanceId_t instance_id
+                                               , const char *service_name
+                                               , CBaseJob::Ptr &msg_ref)
 {
     for (auto it = mNameProxyTbl.begin(); it != mNameProxyTbl.end(); ++it)
     {
@@ -33,18 +34,20 @@ void CNameProxyContainer::forwardServiceListener(FdbMsgCode_t msg_code
             continue;
         }
         auto ns_proxy = it->second;
-        if (msg_code == NTF_SERVICE_ONLINE_MONITOR)
+        if (subscribe_type == INTRA_MONITOR)
         {
-            ns_proxy->addServiceMonitorListener(service_name, msg_ref);
+            ns_proxy->addServiceMonitorListener(instance_id, service_name, msg_ref);
         }
         else
         {
-            ns_proxy->addServiceListener(service_name, msg_ref);
+            ns_proxy->addServiceListener(instance_id, service_name, msg_ref);
         }
     }
 }
 
-void CNameProxyContainer::recallServiceListener(FdbMsgCode_t msg_code, const char *service_name)
+void CNameProxyContainer::recallServiceListener(FdbInstanceId_t instance_id,
+                                                const char *service_name,
+                                                SubscribeType subscribe_type)
 {
     for (auto it = mNameProxyTbl.begin(); it != mNameProxyTbl.end(); ++it)
     {
@@ -53,13 +56,13 @@ void CNameProxyContainer::recallServiceListener(FdbMsgCode_t msg_code, const cha
             continue;
         }
         auto ns_proxy = it->second;
-        if (msg_code == NTF_SERVICE_ONLINE_MONITOR)
+        if (subscribe_type == INTRA_MONITOR)
         {
-            ns_proxy->removeServiceMonitorListener(service_name);
+            ns_proxy->removeServiceMonitorListener(instance_id, service_name);
         }
         else
         {
-            ns_proxy->removeServiceListener(service_name);
+            ns_proxy->removeServiceListener(instance_id, service_name);
         }
     }
 }

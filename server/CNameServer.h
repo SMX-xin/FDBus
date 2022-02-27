@@ -28,6 +28,7 @@
 #include "CAddressAllocator.h"
 #include "CSvcAddrUtils.h"
 #include "CNameProxyContainer.h"
+#include <fdbus/CBaseNameProxy.h>
 
 namespace ipc {
 namespace fdbus {
@@ -108,15 +109,40 @@ public:
     {
         return mStaticNameProxy;
     }
-    void recallServiceListener(FdbMsgCode_t msg_code, const char *service_name);
+    void recallServiceListener(FdbMsgCode_t instance_id, const char *service_name,
+                               SubscribeType subscribe_type);
     void deleteNameProxy(CInterNameProxy *proxy);
     void forwardServiceSubscription(CInterNameProxy *proxy);
+    void getSvcSubscribeTable(FdbMsgCode_t instance_id, const char *svc_name,
+                              tSubscribedSessionSets &session_tbl, SubscribeType type);
+    void broadcastService(FdbMsgCode_t instance_id, IFdbMsgBuilder &data, const char *svc_name,
+                          SubscribeType type);
 protected:
     void onSubscribe(CBaseJob::Ptr &msg_ref);
     void onInvoke(CBaseJob::Ptr &msg_ref);
     void onOffline(const CFdbOnlineInfo &info);
     void onBark(CFdbSession * session);
 private:
+    class ConnectAddrPublisher : public CFdbBaseObject
+    {
+    public:
+        ConnectAddrPublisher(CNameServer *ns, SubscribeType type, const char *name);
+        void bindToNs();
+    protected:
+        void onSubscribe(CBaseJob::Ptr &msg_ref);
+    private:
+        CNameServer *mNameServer;
+        SubscribeType mType;
+    };
+    class BindAddrPublisher : public CFdbBaseObject
+    {
+    public:
+        BindAddrPublisher(CNameServer *ns, const char *name);
+        void bindToNs();
+    private:
+        CNameServer *mNameServer;
+    };
+
     typedef std::list<CFdbAddressDesc> tAddressDescTbl;
     typedef std::map<std::string, CIntraHostProxy *> tHostProxyTbl;
     struct CSvcRegistryEntry
@@ -127,6 +153,7 @@ private:
             , mAllowTcpNormal(true)
             , mExportableLevel(FDB_EXPORTABLE_NODE_INTERNAL)
             , mSvcType(FDB_SVC_UNKNOWN)
+            , mInstanceId(FDB_DEFAULT_INSTANCE)
         {}
         void setSvcName(const char *svc_name)
         {
@@ -142,8 +169,10 @@ private:
         std::string mEndpointName;
         std::string mSvcName;
         FdbServerType mSvcType;
+        FdbInstanceId_t mInstanceId;
     };
-    typedef std::map<std::string, CSvcRegistryEntry> tRegistryTbl;
+    typedef std::map<FdbInstanceId_t, CSvcRegistryEntry> tSvcRegistryTbl;
+    typedef std::map<std::string, tSvcRegistryTbl> tRegistryTbl;
     typedef std::map<std::string, CTCPAddressAllocator> tTCPAllocatorTbl;
     typedef std::map<std::string, CUDPPortAllocator> tUDPAllocatorTbl;
     typedef std::vector<CAllocatedAddress> tSocketAddrTbl;
@@ -179,6 +208,13 @@ private:
 
     CNameProxyContainer mStaticNameProxy;
 
+    ConnectAddrPublisher mIntraNormalPublisher;
+    ConnectAddrPublisher mIntraMonitorPublisher;
+    ConnectAddrPublisher mInterNormalPublisher;
+    ConnectAddrPublisher mInterMonitorPublisher;
+
+    BindAddrPublisher mBindAddrPublisher;
+
     void populateAddrList(const tAddressDescTbl &addr_tbl, FdbMsgAddressList &list,
                           EFdbSocketType type, int32_t max_exported_level);
 
@@ -190,7 +226,8 @@ private:
     void onQueryExportableServiceReq(CBaseJob::Ptr &msg_ref);
     void onQueryHostReq(CBaseJob::Ptr &msg_ref);
     
-    void onServiceOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribeItem *sub_item);
+    void onServiceOnlineReg(const char *svc_name, FdbInstanceId_t instance_id, CBaseJob::Ptr &msg_ref,
+                            SubscribeType subscribe_type);
     void onHostOnlineReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribeItem *sub_item);
     void onHostInfoReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribeItem *sub_item);
     void onWatchdogReg(CBaseJob::Ptr &msg_ref, const CFdbMsgSubscribeItem *sub_item);
@@ -213,17 +250,18 @@ private:
     void allocateIPCAddress(CSvcRegistryEntry &addr_tbl, tSocketAddrTbl &sckt_addr_tbl);
 
     EFdbSocketType getSocketType(FdbSessionId_t sid);
-    void removeService(tRegistryTbl::iterator &it);
+    bool removeService(const char *svc_name, FdbInstanceId_t instance_id);
     void connectToHostServer(const char *hs_url, bool is_local);
     bool addressRegistered(const tAddressDescTbl &addr_list, CFdbSocketAddr &sckt_addr);
     void addOneServiceAddress(CSvcRegistryEntry &addr_tbl,
-                              EFdbSocketType skt_type,
+                              bool inet_address,
                               FdbMsgAddressList *msg_addr_list);
     bool addServiceAddress(CSvcRegistryEntry &addr_tbl,
-                           EFdbSocketType skt_type,
+                           bool inet_only,
                            FdbMsgAddressList *msg_addr_list);
     void setHostInfo(CFdbSession *session, FdbMsgServiceInfo *msg_svc_info, const char *svc_name);
-    void broadServiceAddress(tRegistryTbl::iterator &reg_it, CFdbMessage *msg, FdbMsgCode_t msg_code);
+    void broadServiceAddress(const CSvcRegistryEntry &reg_entry, CFdbMessage *msg,
+                             SubscribeType subscribe_type);
     bool bindNsAddress(tAddressDescTbl &addr_tbl);
     bool rebindToAddress(CFdbAddressDesc *addr_desc, const CSvcRegistryEntry &addr_tbl);
     void populateTokensRemote(const CFdbToken::tTokenList &tokens,
@@ -262,7 +300,8 @@ private:
     void allocateUDPPortForClients(FdbMsgAddressList &addr_list);
     CFdbAddressDesc *findUDPPort(const char *ip_address, int32_t port);
     void setServiceInfo(FdbMsgAddressList &addr_list, const char *svc_name,
-                        const char *endpoint_name, bool is_local, CBASE_tProcId pid);
+                        const char *endpoint_name, bool is_local, CBASE_tProcId pid,
+                        FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE);
     void setServiceInfo(FdbMsgAddressList &addr_list, const CSvcRegistryEntry &registry,
                         bool is_local, CBASE_tProcId pid);
     
@@ -271,9 +310,13 @@ private:
                                   FdbMsgAddressList &local_addr_list,
                                   FdbMsgAddressList &remote_tcp_addr_list,
                                   FdbMsgAddressList &all_addr_list);
+    CSvcRegistryEntry *findService(const char *svc_name, FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE);
+    bool eraseService(const char *svc_name, FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE);
+    ConnectAddrPublisher *getPublisher(SubscribeType subscribe_type);
 
     friend class CInterNameProxy;
     friend class CIntraHostProxy;
+    friend class ConnectAddrPublisher;
 };
 }
 }

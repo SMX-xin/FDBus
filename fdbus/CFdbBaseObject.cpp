@@ -21,7 +21,7 @@
 #include <fdbus/CFdbSession.h>
 #include <fdbus/CFdbContext.h>
 #include <utils/CFdbIfMessageHeader.h>
-#include <server/CFdbIfNameServer.h>
+#include <fdbus/CFdbIfNameServer.h>
 #include "CFdbWatchdog.h"
 #include <utils/Log.h>
 #include <string.h>
@@ -1005,8 +1005,13 @@ void CFdbBaseObject::broadcast(CFdbMessage *msg)
 {
     if (updateEventCache(msg))
     {
-        mEventSubscribeHandle.broadcast(msg, msg->code());
-        mGroupSubscribeHandle.broadcast(msg, fdbMakeGroup(msg->code()));
+        auto code = msg->code();
+        mEventSubscribeHandle.broadcast(msg, code);
+        mGroupSubscribeHandle.broadcast(msg, fdbMakeGroup(code));
+        if (!fdbEventInGroup(code, FDB_EVENT_ALL_GROUPS))
+        {
+            mGroupSubscribeHandle.broadcast(msg, fdbMakeEventGroup(FDB_EVENT_ALL_GROUPS));
+        }
     }
 }
 
@@ -1014,12 +1019,28 @@ bool CFdbBaseObject::broadcast(CFdbMessage *msg, CFdbSession *session)
 {
     if (updateEventCache(msg))
     {
-        if (!mEventSubscribeHandle.broadcast(msg, session, msg->code()))
+        auto code = msg->code();
+        if (mEventSubscribeHandle.broadcast(msg, session, code))
         {
-            return mGroupSubscribeHandle.broadcast(msg, session, fdbMakeGroup(msg->code()));
+            return true;
+        }
+        else if (mGroupSubscribeHandle.broadcast(msg, session, fdbMakeGroup(code)))
+        {
+            return true;
+        }
+        else if (fdbEventInGroup(code, FDB_EVENT_ALL_GROUPS))
+        {
+            return false;
+        }
+        else
+        {
+            return mGroupSubscribeHandle.broadcast(msg, session, fdbMakeEventGroup(FDB_EVENT_ALL_GROUPS));
         }
     }
-    return false;
+    else
+    {
+        return true;
+    }
 }
 
 void CFdbBaseObject::getSubscribeTable(tFdbSubscribeMsgTbl &table)
@@ -1032,6 +1053,10 @@ void CFdbBaseObject::getSubscribeTable(FdbMsgCode_t code, tFdbFilterSets &filter
 {
     mEventSubscribeHandle.getSubscribeTable(code, filters);
     mGroupSubscribeHandle.getSubscribeTable(fdbMakeGroup(code), filters);
+    if (!fdbEventInGroup(code, FDB_EVENT_ALL_GROUPS))
+    {
+        mGroupSubscribeHandle.getSubscribeTable(fdbMakeEventGroup(FDB_EVENT_ALL_GROUPS), filters);
+    }
 }
 
 void CFdbBaseObject::getSubscribeTable(FdbMsgCode_t code, CFdbSession *session,
@@ -1039,6 +1064,10 @@ void CFdbBaseObject::getSubscribeTable(FdbMsgCode_t code, CFdbSession *session,
 {
     mEventSubscribeHandle.getSubscribeTable(code, session, filter_tbl);
     mGroupSubscribeHandle.getSubscribeTable(fdbMakeGroup(code), session, filter_tbl);
+    if (!fdbEventInGroup(code, FDB_EVENT_ALL_GROUPS))
+    {
+        mGroupSubscribeHandle.getSubscribeTable(fdbMakeEventGroup(FDB_EVENT_ALL_GROUPS), session, filter_tbl);
+    }
 }
 
 void CFdbBaseObject::getSubscribeTable(FdbMsgCode_t code, const char *filter,
@@ -1046,6 +1075,10 @@ void CFdbBaseObject::getSubscribeTable(FdbMsgCode_t code, const char *filter,
 {
     mEventSubscribeHandle.getSubscribeTable(code, filter, session_tbl);
     mGroupSubscribeHandle.getSubscribeTable(fdbMakeGroup(code), filter, session_tbl);
+    if (!fdbEventInGroup(code, FDB_EVENT_ALL_GROUPS))
+    {
+        mGroupSubscribeHandle.getSubscribeTable(fdbMakeEventGroup(FDB_EVENT_ALL_GROUPS), filter, session_tbl);
+    }
 }
 
 FdbObjectId_t CFdbBaseObject::addToEndpoint(CBaseEndpoint *endpoint, FdbObjectId_t obj_id)
@@ -1204,13 +1237,12 @@ void CFdbBaseObject::disconnect()
 }
 
 bool CFdbBaseObject::broadcast(FdbSessionId_t sid
-                              , FdbObjectId_t obj_id
                               , FdbMsgCode_t code
                               , IFdbMsgBuilder &data
                               , const char *filter
                               , EFdbQOS qos)
 {
-    auto msg = new CFdbMessage(code, this, filter, sid, obj_id, qos);
+    auto msg = new CFdbMessage(code, this, filter, sid, FDB_INVALID_ID, qos);
     if (!msg->serialize(data, this))
     {
         delete msg;
@@ -1220,7 +1252,6 @@ bool CFdbBaseObject::broadcast(FdbSessionId_t sid
 }
 
 bool CFdbBaseObject::broadcast(FdbSessionId_t sid
-                      , FdbObjectId_t obj_id
                       , FdbMsgCode_t code
                       , const void *buffer
                       , int32_t size
@@ -1228,7 +1259,7 @@ bool CFdbBaseObject::broadcast(FdbSessionId_t sid
                       , EFdbQOS qos
                       , const char *log_data)
 {
-    auto msg = new CFdbMessage(code, this, filter, sid, obj_id, qos);
+    auto msg = new CFdbMessage(code, this, filter, sid, FDB_INVALID_ID, qos);
     msg->setLogData(log_data);
     if (!msg->serialize(buffer, size, this))
     {

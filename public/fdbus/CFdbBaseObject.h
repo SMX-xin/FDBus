@@ -810,7 +810,6 @@ public:
 
     // Internal use only!!!
     bool broadcast(FdbSessionId_t sid
-                  , FdbObjectId_t obj_id
                   , FdbMsgCode_t code
                   , IFdbMsgBuilder &data
                   , const char *filter = 0
@@ -818,7 +817,6 @@ public:
 
     // Internal use only!!!
     bool broadcast(FdbSessionId_t sid
-                  , FdbObjectId_t obj_id
                   , FdbMsgCode_t code
                   , const void *buffer = 0
                   , int32_t size = 0

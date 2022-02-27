@@ -20,6 +20,7 @@
 #include <fdbus/CBaseJob.h>
 #include <utils/CNsConfig.h>
 #include <map>
+#include <fdbus/CBaseNameProxy.h>
 
 namespace ipc {
 namespace fdbus {
@@ -35,10 +36,12 @@ public:
     CNameProxyContainer(CNameServer *name_server)
         : mNameServer(name_server)
     {}
-    void forwardServiceListener(FdbMsgCode_t msg_code
+    void forwardServiceListener(SubscribeType subscribe_type
+                              , FdbInstanceId_t instance_id
                               , const char *service_name
                               , CBaseJob::Ptr &msg_ref);
-    void recallServiceListener(FdbMsgCode_t msg_code, const char *service_name);
+    void recallServiceListener(FdbInstanceId_t instance_id, const char *service_name,
+                               SubscribeType subscribe_type);
     CNameServer *nameServer()
     {
         return mNameServer;

@@ -15,7 +15,7 @@
  */
 
 #include <vector>
-#include "CBaseNameProxy.h"
+#include <fdbus/CBaseNameProxy.h>
 #include <fdbus/CBaseSocketFactory.h>
 #include <utils/CNsConfig.h>
 #include <fdbus/CFdbBaseContext.h>
@@ -28,20 +28,6 @@ CBaseNameProxy::CBaseNameProxy()
     , mConnectTimer(this)
 {
     mConnectTimer.attach(mContext, false);
-}
-
-void CBaseNameProxy::subscribeListener(FdbNsMsgCode code, const char *svc_name)
-{
-    CFdbMsgSubscribeList subscribe_list;
-    addNotifyItem(subscribe_list, code, svc_name);
-    subscribe(subscribe_list);
-}
-
-void CBaseNameProxy::unsubscribeListener(FdbNsMsgCode code, const char *svc_name)
-{
-    CFdbMsgSubscribeList subscribe_list;
-    addNotifyItem(subscribe_list, code, svc_name);
-    unsubscribe(subscribe_list);
 }
 
 void CBaseNameProxy::CConnectTimer::fire()

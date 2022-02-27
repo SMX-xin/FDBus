@@ -218,7 +218,29 @@ int32_t CBaseSocketFactory::buildIPCAddress(const char *addr_str, CFdbSocketAddr
 
 int32_t CBaseSocketFactory::buildSvcAddress(const char *host_name, CFdbSocketAddr &addr)
 {
-    addr.mAddr = host_name;
+    const char *delimiter = strrchr(host_name, ':');
+    if (delimiter)
+    {
+        std::string svc_name(host_name, delimiter - host_name);
+        std::string inst_id(delimiter + 1);
+        FdbInstanceId_t id = FDB_DEFAULT_INSTANCE;
+        try
+        {
+            id = std::stoi(inst_id);
+        }
+        catch (...)
+        {
+            return -1;
+        }
+        addr.mAddr = svc_name;
+        addr.mPort = id;
+    }
+    else
+    {
+        addr.mAddr = host_name;
+        addr.mPort = FDB_DEFAULT_INSTANCE;
+    }
+
     return 0;
 }
 
@@ -290,10 +312,14 @@ void CBaseSocketFactory::buildUrl(std::string &url, uint32_t uds_id, const char 
     }
 }
 
-void CBaseSocketFactory::buildUrl(std::string &url, const char *svc_name)
+void CBaseSocketFactory::buildUrl(std::string &url, const char *svc_name, FdbInstanceId_t instance_id)
 {
     url = FDB_URL_SVC;
     url = url + ":" + svc_name;
+    if (instance_id != FDB_DEFAULT_INSTANCE)
+    {
+        url = url + ":" + std::to_string(instance_id);
+    }
 }
 
 void CFdbSocketAddr::buildUrl()

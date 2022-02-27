@@ -17,12 +17,13 @@
 #include <string>
 #include <fdbus/CFdbContext.h>
 #include <fdbus/CBaseClient.h>
-#include <server/CFdbIfNameServer.h>
+#include <fdbus/CFdbIfNameServer.h>
 #include <iostream>
 #include <stdlib.h>
 #include <fdbus/fdb_option_parser.h>
 #include <utils/Log.h>
 #include <fdbus/CFdbSimpleMsgBuilder.h>
+#include <fdbus/CBaseNameProxy.h>
 
 using namespace ipc::fdbus;
 
@@ -34,11 +35,7 @@ static std::string host_of_ns;
 class CNameServerProxy : public CBaseClient
 {
 public:
-    CNameServerProxy()
-        : CBaseClient(FDB_NAME_SERVER_NAME)
-    {
-
-    }
+    CNameServerProxy();
     ~CNameServerProxy()
     {
         disconnect();
@@ -97,6 +94,7 @@ protected:
                         prev_host = host_addr.host_name().c_str();
                     }
                     std::cout << "    [" << service_addr.service_name()
+                              << ":" << service_addr.instance_id()
                               << " (" << service_addr.endpoint_name() << "), pid: "
                               << service_addr.pid() << "]" << std::endl;
                     auto &addr_list = service_addr.address_list();
@@ -151,67 +149,6 @@ protected:
         }
     }
 
-    void onBroadcast(CBaseJob::Ptr &msg_ref)
-    {
-        auto msg = castToMessage<CFdbMessage *>(msg_ref);
-        switch (msg->code())
-        {
-            case NTF_SERVICE_ONLINE_MONITOR:
-            {
-                FdbMsgAddressList msg_addr_list;
-                CFdbParcelableParser parser(msg_addr_list);
-                if (!msg->deserialize(parser))
-                {
-                    LOG_E("CNameServerProxy: unable to decode FdbMsgAddressList.\n");
-                    return;
-                }
-                const char *location = msg_addr_list.is_local() ? "(local)" : "(remote)";
-                
-                if (msg_addr_list.address_list().empty())
-                {
-                    std::cout << "[" << msg_addr_list.service_name()
-                              << " (" << msg_addr_list.endpoint_name()
-                              << ")]@" << msg_addr_list.host_name() << location
-                              << " - Dropped" << std::endl;
-                }
-                else
-                {
-                    std::cout << "[" << msg_addr_list.service_name()
-                              << " (" << msg_addr_list.endpoint_name()
-                              << ")]@" << msg_addr_list.host_name() << location
-                              << " - Online" << std::endl;
-                    auto &addr_list = msg_addr_list.address_list();
-                    for (auto it = addr_list.vpool().begin(); it != addr_list.vpool().end(); ++it)
-                    {
-                        if (it->has_udp_port() && FDB_VALID_PORT(it->udp_port()))
-                        {
-                            std::cout << "    > " << it->tcp_ipc_url()
-                                      << " udp://" << it->udp_port()
-                                      << ", exportable: " << it->exportable_level()
-                                      << ", id: " << it->interface_id()
-                                      << std::endl;
-                        }
-                        else
-                        {
-                            std::cout << "    > " << it->tcp_ipc_url()
-                                      << ", exportable: " << it->exportable_level()
-                                      << ", id: " << it->interface_id()
-                                      << std::endl;
-                        }
-                    }
-                }
-                
-                if (ls_verbose)
-                {
-                    invoke(REQ_QUERY_SERVICE);
-                }
-            }
-            break;
-            default:
-            break;
-        }
-    }
-
     void onOnline(const CFdbOnlineInfo &info)
     {
         if (!info.mFirstOrLast)
@@ -223,19 +160,88 @@ protected:
             ls_follow = false;
             invoke(REQ_NS_QUERY_EXPORTABLE_SERVICE, (const void *)0, 0, 0, info.mQOS);
         }
-        else if (ls_follow)
-        {
-            CFdbMsgSubscribeList subscribe_list;
-            addNotifyItem(subscribe_list, NTF_SERVICE_ONLINE_MONITOR);
-            subscribe(subscribe_list, 0, info.mQOS);
-        }
-        else
+        else if (!ls_follow)
         {
             invoke(REQ_QUERY_SERVICE, (const void *)0, 0, 0, info.mQOS);
         }
     }
     
 private:
+    class ConnectAddrSubscriber : public CFdbBaseObject
+    {
+    public:
+        ConnectAddrSubscriber(CNameServerProxy *ns_proxy)
+            : mNsProxy(ns_proxy)
+        {}
+        void connectWithProxy()
+        {
+            connect(mNsProxy, INTRA_MONITOR);
+        }
+    protected:
+        void onOnline(const CFdbOnlineInfo &info)
+        {
+            if (!ls_exportable_service && ls_follow)
+            {
+                CFdbMsgSubscribeList subscribe_list;
+                addNotifyGroup(subscribe_list, FDB_EVENT_ALL_GROUPS);
+                subscribe(subscribe_list, 0, info.mQOS);
+            }
+        }
+        void onBroadcast(CBaseJob::Ptr &msg_ref)
+        {
+            auto msg = castToMessage<CFdbMessage *>(msg_ref);
+            FdbMsgAddressList msg_addr_list;
+            CFdbParcelableParser parser(msg_addr_list);
+            if (!msg->deserialize(parser))
+            {
+                LOG_E("CNameServerProxy: unable to decode FdbMsgAddressList.\n");
+                return;
+            }
+            const char *location = msg_addr_list.is_local() ? "(local)" : "(remote)";
+            if (msg_addr_list.address_list().empty())
+            {
+                std::cout << "[" << msg_addr_list.service_name()
+                          << ":" << msg_addr_list.instance_id()
+                          << " (" << msg_addr_list.endpoint_name()
+                          << ")]@" << msg_addr_list.host_name() << location
+                          << " - Dropped" << std::endl;
+            }
+            else
+            {
+                std::cout << "[" << msg_addr_list.service_name()
+                          << ":" << msg_addr_list.instance_id()
+                          << " (" << msg_addr_list.endpoint_name()
+                          << ")]@" << msg_addr_list.host_name() << location
+                          << " - Online" << std::endl;
+                auto &addr_list = msg_addr_list.address_list();
+                for (auto it = addr_list.vpool().begin(); it != addr_list.vpool().end(); ++it)
+                {
+                    if (it->has_udp_port() && FDB_VALID_PORT(it->udp_port()))
+                    {
+                        std::cout << "    > " << it->tcp_ipc_url()
+                                  << " udp://" << it->udp_port()
+                                  << ", exportable: " << it->exportable_level()
+                                  << ", id: " << it->interface_id()
+                                  << std::endl;
+                    }
+                    else
+                    {
+                        std::cout << "    > " << it->tcp_ipc_url()
+                                  << ", exportable: " << it->exportable_level()
+                                  << ", id: " << it->interface_id()
+                                  << std::endl;
+                    }
+                }
+            }
+
+            if (ls_verbose)
+            {
+                mNsProxy->invoke(REQ_QUERY_SERVICE);
+            }
+        }
+    private:
+        CNameServerProxy *mNsProxy;
+    };
     void quit()
     {
         exit(0);
@@ -254,6 +260,7 @@ private:
                 prev_host_name = service_addr.host_name();
             }
             std::cout << prefix << "    [" << service_addr.service_name()
+                      << ":" << service_addr.instance_id()
                       << " (" << service_addr.endpoint_name() << ")]" << std::endl;
             auto &addr_list = service_addr.address_list();
             for (auto addr_it = addr_list.vpool().begin();
@@ -277,7 +284,16 @@ private:
             }
         }
     }
+
+    ConnectAddrSubscriber mIntraMonitorSubscriber;
 };
+
+CNameServerProxy::CNameServerProxy()
+    : CBaseClient(FDB_NAME_SERVER_NAME)
+    , mIntraMonitorSubscriber(this)
+{
+    mIntraMonitorSubscriber.connectWithProxy();
+}
 
 int main(int argc, char **argv)
 {
