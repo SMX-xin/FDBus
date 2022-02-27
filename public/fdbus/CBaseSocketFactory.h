@@ -73,7 +73,8 @@ public:
     static void buildUrl(std::string &url, const char *ip_addr, int32_t port, bool secure);
     static void buildUrl(std::string &url, tFdbIpV4 ip_addr, int32_t port, bool secure, EFdbSocketType type);
     static void buildUrl(std::string &url, uint32_t uds_id, const char *ipc_path = 0);
-    static void buildUrl(std::string &url, const char *svc_name);
+    static void buildUrl(std::string &url, const char *svc_name,
+                         FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE);
     static bool sameSubnet(const char *ip1, const char *ip2, const char *mask);
     static void *createSSL(const char *public_key,
                            const char *private_key,

@@ -22,7 +22,7 @@
 #include <security/CFdbusSecurityConfig.h>
 #include <utils/CNsConfig.h>
 #include <utils/Log.h>
-#include "CFdbIfNameServer.h"
+#include <fdbus/CFdbIfNameServer.h>
 #include "CInterHostProxy.h"
 
 namespace ipc {
@@ -578,7 +578,7 @@ void CHostServer::broadcastSingleHost(bool online, CLocalHostInfo &info)
             if (!addr_list.address_list().empty())
             {
                 CFdbParcelableBuilder builder(addr_list);
-                broadcast(session->sid(), FDB_OBJECT_MAIN, NTF_HOST_ONLINE, builder);
+                broadcast(session->sid(), NTF_HOST_ONLINE, builder);
             }
         }
     }

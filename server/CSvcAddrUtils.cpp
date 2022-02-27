@@ -15,7 +15,7 @@
  */
 
 #include "CSvcAddrUtils.h"
-#include "CFdbIfNameServer.h"
+#include <fdbus/CFdbIfNameServer.h>
 #include <fdbus/CFdbSession.h>
 #include <fdbus/CBaseSocketFactory.h>
 #include <utils/Log.h>
@@ -34,6 +34,7 @@ void CSvcAddrUtils::setServiceInfo(const CFdbSvcAddress &exported_addr,
     export_addr_list.set_pid(0);
     export_addr_list.set_is_local(false);
     export_addr_list.populateTokens(exported_addr.mTokens);
+    export_addr_list.set_instance_id(exported_addr.mInstanceId);
 }
 
 bool CSvcAddrUtils::getExportable(int32_t exportable, int32_t &level, bool &at_least)
@@ -166,6 +167,7 @@ void CSvcAddrUtils::populateToHostInfo(FdbMsgAddressList &addr_list, CFdbSvcAddr
     exported_addr.mEndpointName = addr_list.endpoint_name();
     exported_addr.mHostName = addr_list.host_name();
     exported_addr.mDomainName = addr_list.domain_name();
+    exported_addr.mInstanceId = addr_list.instance_id();
     addr_list.dumpTokens(exported_addr.mTokens);
 
     for (auto addr_it = addr_list.address_list().vpool().begin();
@@ -195,7 +197,8 @@ void CSvcAddrUtils::compareSvcTable(FdbMsgExportableSvcAddress &new_address_tbl,
         bool found = false;
         for (auto svc_it = current_svc_tbl.begin(); svc_it != current_svc_tbl.end(); ++svc_it)
         {
-            if (svc_it->mSvcName == addr_list.service_name())
+            if ((svc_it->mSvcName == addr_list.service_name()) &&
+                (svc_it->mInstanceId == addr_list.instance_id()))
             {
                 found = true;
                 break;
@@ -217,7 +220,8 @@ void CSvcAddrUtils::compareSvcTable(FdbMsgExportableSvcAddress &new_address_tbl,
         bool found = false;
         for (auto addr_it = addr_tbl.vpool().begin(); addr_it != addr_tbl.vpool().end(); ++addr_it)
         {
-            if (addr_it->service_name() == exported_addr.mSvcName)
+            if ((addr_it->service_name() == exported_addr.mSvcName) &&
+                (addr_it->instance_id() == exported_addr.mInstanceId))
             {
                 found = true;
                 break;

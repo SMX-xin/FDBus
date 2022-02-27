@@ -49,6 +49,7 @@ typedef std::list<CFdbSocketAddrInfo> tSocketAddrTbl;
 struct CFdbSvcAddress
 {
     tSocketAddrTbl mAddrTbl;
+    FdbInstanceId_t mInstanceId;
     std::string mSvcName;
     std::string mEndpointName;
     std::string mHostName;

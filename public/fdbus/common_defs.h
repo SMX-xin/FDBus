@@ -33,6 +33,7 @@ typedef FdbMsgCode_t FdbEventCode_t;
 typedef uint32_t FdbObjectId_t;
 typedef uint8_t FdbEventGroup_t;
 typedef uint16_t FdbContextId_t;
+typedef int32_t FdbInstanceId_t;
 
 #define FDB_NAME_SERVER_NAME            "org.fdbus.name-server"
 #define FDB_HOST_SERVER_NAME            "org.fdbus.host-server"
@@ -63,6 +64,7 @@ typedef uint16_t FdbContextId_t;
 #define FDB_OBJECT_MAKE_ID(_sn, _class) (((_sn) << FDB_OBJECT_SN_SHIFT) | \
                                         ((_class) & FDB_OBJECT_CLASS_MASK))
 #define FDB_OBJECT_GET_CLASS(_id) ((_id) & FDB_OBJECT_CLASS_MASK)
+#define FDB_CUSTOM_OBJECT_BEGIN (FDB_OBJECT_MAIN + 1)
 
 #define FDB_LOCAL_HOST "127.0.0.1"
 
@@ -77,6 +79,8 @@ typedef uint16_t FdbContextId_t;
 #define FDB_UDP_PORT            60000
 
 typedef uint32_t tFdbIpV4;
+
+#define FDB_DEFAULT_INSTANCE    0
 
 #ifdef __cplusplus
 namespace ipc {
@@ -179,6 +183,7 @@ enum EFdbQOS
 
 #define FDB_EVENT_GROUP_SHIFT 24
 #define FDB_EVENT_GROUP_BITS 0xFF
+#define FDB_EVENT_ALL_GROUPS FDB_EVENT_GROUP_BITS
 #define FDB_DEFAULT_GROUP 0
 #define FDB_EVENT_GROUP_MASK (FDB_EVENT_GROUP_BITS << FDB_EVENT_GROUP_SHIFT)
 #define FDB_EVENT_ID_MASK (~FDB_EVENT_GROUP_MASK)
@@ -191,6 +196,8 @@ enum EFdbQOS
 #define fdbIsGroup(_event) (((_event) & FDB_EVENT_ID_MASK) == FDB_EVENT_ID_MASK)
 #define fdbEventGroup(_event) ((FdbEventGroup_t)((((uint32_t)(_event)) >> FDB_EVENT_GROUP_SHIFT) & FDB_EVENT_GROUP_BITS))
 #define fdbEventCode(_event) ((FdbMsgCode_t)((_event) & FDB_EVENT_ID_MASK))
+#define fdbEventInGroup(_event, _group) (((_event) & FDB_EVENT_GROUP_MASK) == \
+                                         (((_group) & FDB_EVENT_GROUP_BITS) << FDB_EVENT_GROUP_SHIFT))
 
 #define FDB_WATCHDOG_INTERVAL   2000
 #define FDB_WATCHDOG_RETRIES    5

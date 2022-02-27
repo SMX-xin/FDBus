@@ -345,6 +345,16 @@ public:
 
     void setContext(CFdbBaseContext *ctx = 0);
 
+    FdbInstanceId_t instanceId() const
+    {
+        return mInstanceId;
+    }
+
+    void setInstanceId(FdbInstanceId_t id)
+    {
+        mInstanceId = id;
+    }
+
 protected:
     std::string mNsName;
     CFdbToken::tTokenList mTokens;
@@ -358,7 +368,7 @@ protected:
         mEpid = epid;
     }
 
-    bool requestServiceAddress(const char *server_name = 0);
+    bool requestServiceAddress(const char *server_name = 0, FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE);
     bool releaseServiceAddress();
     void onSidebandInvoke(CBaseJob::Ptr &msg_ref);
     void onSidebandReply(CBaseJob::Ptr &msg_ref);
@@ -404,6 +414,7 @@ private:
     std::string mPrivateKey;
     void *mSSLContext;
     int32_t mExportableLevel;
+    FdbInstanceId_t mInstanceId;
     
     CFdbSession *preferredPeer(EFdbQOS qos);
     void checkAutoRemove();

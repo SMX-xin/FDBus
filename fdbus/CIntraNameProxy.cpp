@@ -67,9 +67,52 @@ protected:
     }
 };
 
+CIntraNameProxy::ConnectAddrSubscriber::ConnectAddrSubscriber(CIntraNameProxy *ns_proxy, SubscribeType type,
+                                                              const char *name)
+    : CFdbBaseObject(name)
+    , mNsProxy(ns_proxy)
+    , mType(type)
+{
+}
+
+void CIntraNameProxy::ConnectAddrSubscriber::onBroadcast(CBaseJob::Ptr &msg_ref)
+{
+    mNsProxy->onServiceBroadcast(msg_ref, mType);
+}
+
+void CIntraNameProxy::ConnectAddrSubscriber::connectWithProxy()
+{
+    // type is regarded as object ID
+    connect(mNsProxy, mType);
+}
+
+CIntraNameProxy::BindAddrSubscriber::BindAddrSubscriber(CIntraNameProxy *ns_proxy, const char *name)
+    : CFdbBaseObject(name)
+    , mNsProxy(ns_proxy)
+{
+}
+
+void CIntraNameProxy::BindAddrSubscriber::onBroadcast(CBaseJob::Ptr &msg_ref)
+{
+    auto msg = castToMessage<CFdbMessage *>(msg_ref);
+
+    mNsProxy->bindAddress(msg, FDB_INVALID_ID, FDB_INVALID_ID);
+}
+
+void CIntraNameProxy::BindAddrSubscriber::connectWithProxy()
+{
+    // type is regarded as object ID
+    bind(mNsProxy, MORE_ADDRESS);
+}
+
 CIntraNameProxy::CIntraNameProxy()
-    : mNotificationCenter(this)
+    : mHostNameNtfCenter(this)
     , mNsWatchdogListener(0)
+    , mIntraNormalSubscriber(this, INTRA_NORMAL, "SVC subscriber")
+#if CONFIG_SERVICE_MONITOR
+    , mIntraMonitorSubscriber(this, INTRA_MONITOR, "SVC monitor")
+#endif
+    , mBindAddrSubscriber(this, "Bind address Subscriber")
 {
     mName  = std::to_string(CBaseThread::getPid());
     mName += "-nsproxy(local)";
@@ -79,48 +122,62 @@ CIntraNameProxy::CIntraNameProxy()
     mNsUrl = CNsConfig::getNameServerIPCUrl();
 #endif
     worker(mContext);
+
+    mIntraNormalSubscriber.connectWithProxy();
+#if CONFIG_SERVICE_MONITOR
+    mIntraMonitorSubscriber.connectWithProxy();
+#endif
+    mBindAddrSubscriber.connectWithProxy();
 }
 
-void CIntraNameProxy::listenOnService(const char *svc_name, FdbContextId_t ctx_id, FdbEndpointId_t ep_id)
+void CIntraNameProxy::listenOnService(FdbInstanceId_t instance_id, const char *svc_name,
+                                      FdbContextId_t ctx_id, FdbEndpointId_t ep_id)
 {
     if (connected())
     {
         CFdbMsgSubscribeList subscribe_list;
-        addNotifyItem(subscribe_list, NTF_SERVICE_ONLINE, svc_name);
-        subscribe(subscribe_list, new CNSProxyMsg(ctx_id, ep_id));
+        subscribe_list.addNotifyItem(instance_id, svc_name);
+        mIntraNormalSubscriber.subscribe(subscribe_list, new CNSProxyMsg(ctx_id, ep_id));
     }
 }
 
-void CIntraNameProxy::listenOnService(const char *svc_name, CBaseEndpoint *endpoint)
+void CIntraNameProxy::listenOnService(CBaseEndpoint *endpoint)
 {
-    listenOnService(svc_name, endpoint->context()->ctxId(), endpoint->epid());
+    listenOnService(endpoint->instanceId(), endpoint->nsName().c_str(),
+                    endpoint->context()->ctxId(), endpoint->epid());
 }
 
-void CIntraNameProxy::removeServiceListener(const char *svc_name)
-{
-    if (connected())
-    {
-        unsubscribeListener(NTF_SERVICE_ONLINE, svc_name);
-    }
-}
-
-void CIntraNameProxy::addAddressListener(const char *svc_name)
+void CIntraNameProxy::removeServiceListener(FdbInstanceId_t instance_id, const char *svc_name)
 {
     if (connected())
     {
-        subscribeListener(NTF_MORE_ADDRESS, svc_name);
+        CFdbMsgSubscribeList subscribe_list;
+        subscribe_list.addNotifyItem(instance_id, svc_name);
+        mIntraNormalSubscriber.unsubscribe(subscribe_list);
     }
 }
 
-void CIntraNameProxy::removeAddressListener(const char *svc_name)
+void CIntraNameProxy::addAddressListener(FdbInstanceId_t instance_id, const char *svc_name)
 {
     if (connected())
     {
-        unsubscribeListener(NTF_MORE_ADDRESS, svc_name);
+        CFdbMsgSubscribeList subscribe_list;
+        subscribe_list.addNotifyItem(instance_id, svc_name);
+        mBindAddrSubscriber.subscribe(subscribe_list);
     }
 }
 
-void CIntraNameProxy::registerService(const char *svc_name, CBaseEndpoint *endpoint)
+void CIntraNameProxy::removeAddressListener(FdbInstanceId_t instance_id, const char *svc_name)
+{
+    if (connected())
+    {
+        CFdbMsgSubscribeList subscribe_list;
+        subscribe_list.addNotifyItem(instance_id, svc_name);
+        mBindAddrSubscriber.unsubscribe(subscribe_list);
+    }
+}
+
+void CIntraNameProxy::registerService(CBaseEndpoint *endpoint)
 {
     if (!connected())
     {
@@ -129,23 +186,26 @@ void CIntraNameProxy::registerService(const char *svc_name, CBaseEndpoint *endpo
     CFdbMessage *msg = new CNSProxyMsg(REQ_ALLOC_SERVICE_ADDRESS,
                                        endpoint->context()->ctxId(), endpoint->epid());
     FdbMsgServerName msg_svc_name;
-    msg_svc_name.set_name(svc_name);
+    msg_svc_name.set_name(endpoint->nsName());
     msg_svc_name.set_endpoint_name(endpoint->name());
     msg_svc_name.set_allow_tcp_normal(endpoint->TCPEnabled());
     msg_svc_name.set_allow_tcp_secure(endpoint->TCPSecureEnabled());
     msg_svc_name.set_exportable_level(endpoint->exportableLevel());
+    msg_svc_name.set_instance_id(endpoint->instanceId());
     CFdbParcelableBuilder builder(msg_svc_name);
     invoke(msg, builder);
 }
 
-void CIntraNameProxy::unregisterService(const char *svc_name)
+void CIntraNameProxy::unregisterService(CBaseEndpoint *endpoint)
 {
     if (!connected())
     {
         return;
     }
     FdbMsgServerName msg_svc_name;
-    msg_svc_name.set_name(svc_name);
+    msg_svc_name.set_name(endpoint->nsName());
+    msg_svc_name.set_instance_id(endpoint->instanceId());
+
     CFdbParcelableBuilder builder(msg_svc_name);
     send(REQ_UNREGISTER_SERVICE, builder);
 }
@@ -154,6 +214,7 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
                                         FdbMsgAddressList &msg_addr_list, bool is_init_response)
 {
     auto svc_name = msg_addr_list.service_name().c_str();
+    auto instance_id = msg_addr_list.instance_id();
     const std::string &host_name = msg_addr_list.host_name();
     bool is_offline = msg_addr_list.address_list().empty();
     int32_t udp_success_count = 0;
@@ -173,7 +234,7 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
             LOG_E("CIntraNameProxy: Fail to convert to CBaseEndpoint!\n");
             continue;
         }
-        if (client->nsName().compare(svc_name))
+        if (client->nsName().compare(svc_name) || (client->instanceId() != instance_id))
         {
             continue;
         }
@@ -188,11 +249,11 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
             {
                 // only disconnect the connected server (host name should match)
                 client->doDisconnect();
-                LOG_E("CIntraNameProxy Client %s is disconnected by %s!\n", svc_name, host_name.c_str());
+                LOG_E("CIntraNameProxy Client %s:%d is disconnected by %s!\n", svc_name, instance_id, host_name.c_str());
             }
             else if (client->connected())
             {
-                LOG_I("CIntraNameProxy: Client %s ignore disconnect from %s.\n", svc_name, host_name.c_str());
+                LOG_I("CIntraNameProxy: Client %s:%d ignore disconnect from %s.\n", svc_name, instance_id, host_name.c_str());
             }
         }
         else
@@ -238,16 +299,22 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
                                 (!FDB_VALID_PORT(socket_info.mAddress->mPort)))
                             {
                                 udp_failure = true;
+                                LOG_I("CIntraNameProxy: Server: %s:%d, address %s UDP %d is connected but UDP fail.\n",
+                                      svc_name, instance_id, it->tcp_ipc_url().c_str(), socket_info.mAddress->mPort);
                             }
                             else
                             {
                                 udp_success = true;
+                                LOG_I("CIntraNameProxy: Server: %s:%d, address %s UDP %d is connected.\n",
+                                      svc_name, instance_id, it->tcp_ipc_url().c_str(), socket_info.mAddress->mPort);
                             }
                         }
                     }
                     else
                     {
                         tcp_failure = true;
+                        LOG_I("CIntraNameProxy: Server: %s:%d, address %s fail to connect TCP.\n",
+                              svc_name, instance_id, it->tcp_ipc_url().c_str());
                     }
                 }
                 if (udp_failure)
@@ -297,8 +364,25 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
         for (int32_t i = 0; i < nr_request; ++i)
         {
             LOG_E("CIntraNameProxy: Server: %s: requesting next UDP...\n", svc_name);
-            listenOnService(svc_name, context->ctxId(), ep_id);
+            listenOnService(instance_id, svc_name, context->ctxId(), ep_id);
         }
+    }
+}
+
+void CIntraNameProxy::onServiceBroadcast(CBaseJob::Ptr &msg_ref, SubscribeType subscribe_type)
+{
+    auto msg = castToMessage<CFdbMessage *>(msg_ref);
+    if (subscribe_type == INTRA_NORMAL)
+    {
+        FdbContextId_t ctx_id = FDB_INVALID_ID;
+        FdbEndpointId_t ep_id = FDB_INVALID_ID;
+        if (msg->isInitialResponse() && (msg->getTypeId() == FDB_MSG_TYPE_NSP_SUBSCRIBE))
+        {
+            auto nsp_msg = castToMessage<CNSProxyMsg *>(msg_ref);
+            ctx_id = nsp_msg->mReqCtxId;
+            ep_id = nsp_msg->mReqEpId;
+        }
+        connectToServer(msg, ctx_id, ep_id);
     }
 }
 
@@ -307,24 +391,6 @@ void CIntraNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
     switch (msg->code())
     {
-        case NTF_SERVICE_ONLINE:
-        {
-            FdbContextId_t ctx_id = FDB_INVALID_ID;
-            FdbEndpointId_t ep_id = FDB_INVALID_ID;
-            if (msg->isInitialResponse() && (msg->getTypeId() == FDB_MSG_TYPE_NSP_SUBSCRIBE))
-            {
-                auto nsp_msg = castToMessage<CNSProxyMsg *>(msg_ref);
-                ctx_id = nsp_msg->mReqCtxId;
-                ep_id = nsp_msg->mReqEpId;
-            }
-            connectToServer(msg, ctx_id, ep_id);
-        }
-        break;
-        case NTF_MORE_ADDRESS:
-        {
-            bindAddress(msg, FDB_INVALID_ID, FDB_INVALID_ID);
-        }
-        break;
         case NTF_HOST_INFO:
         {
             FdbMsgHostInfo msg_host_info;
@@ -335,7 +401,7 @@ void CIntraNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
             }
             mHostName = msg_host_info.name();
             CHostNameReady name_ready(mHostName);
-            mNotificationCenter.notify(name_ready);
+            mHostNameNtfCenter.notify(name_ready);
         }
         break;
         case NTF_WATCHDOG:
@@ -369,9 +435,11 @@ void CIntraNameProxy::doBindAddress(CFdbBaseContext *context, FdbEndpointId_t ep
                                     FdbMsgAddressList &msg_addr_list, bool force_rebind)
 {
     auto svc_name = msg_addr_list.service_name().c_str();
+    auto instance_id = msg_addr_list.instance_id();
     FdbMsgAddrBindResults bound_list;
 
-    bound_list.service_name(msg_addr_list.service_name());
+    bound_list.set_service_name(msg_addr_list.service_name());
+    bound_list.set_instance_id(instance_id);
     auto &container = context->getEndpoints().getContainer();
     for (auto ep_it = container.begin(); ep_it != container.end(); ++ep_it)
     {
@@ -380,7 +448,7 @@ void CIntraNameProxy::doBindAddress(CFdbBaseContext *context, FdbEndpointId_t ep
             continue;
         }
         auto server = fdb_dynamic_cast_if_available<CBaseServer *>(ep_it->second);
-        if (server->nsName().compare(svc_name))
+        if ((server->nsName().compare(svc_name)) || (server->instanceId() != instance_id))
         {
             continue;
         }
@@ -469,13 +537,13 @@ void CIntraNameProxy::doBindAddress(CFdbBaseContext *context, FdbEndpointId_t ep
 
             if (FDB_VALID_PORT(bound_port))
             {
-                LOG_I("CIntraNameProxy: Server: %s, address %s UDP %d is bound.\n",
-                      svc_name, char_url, bound_port);
+                LOG_I("CIntraNameProxy: Server: %s:%d, address %s UDP %d is bound.\n",
+                      svc_name, instance_id, char_url, bound_port);
             }
             else
             {
-                LOG_I("CIntraNameProxy: Server: %s, address %s is bound.\n",
-                      svc_name, char_url);
+                LOG_I("CIntraNameProxy: Server: %s:%d, address %s is bound.\n",
+                      svc_name, instance_id, char_url);
             }
         }
         CFdbParcelableBuilder builder(bound_list);
@@ -538,7 +606,33 @@ void CIntraNameProxy::onOffline(const CFdbOnlineInfo &info)
 void CIntraNameProxy::registerHostNameReadyNotify(CBaseNotification<CHostNameReady> *notification)
 {
     CBaseNotification<CHostNameReady>::Ptr ntf(notification);
-    mNotificationCenter.subscribe(ntf);
+    mHostNameNtfCenter.subscribe(ntf);
+}
+
+void CIntraNameProxy::registerServiceNotify(CBaseNotification<FdbMsgAddressList> *notification,
+                                            FdbInstanceId_t instance_id, const char *svc_name)
+{
+#if CONFIG_SERVICE_MONITOR
+    CBaseNotification<FdbMsgAddressList>::Ptr ntf(notification);
+    mSvcListNtfCenter.subscribe(ntf);
+
+    CFdbMsgSubscribeList subscribe_list;
+    subscribe_list.addNotifyItem(instance_id, svc_name);
+    mIntraMonitorSubscriber.subscribe(subscribe_list);
+#endif
+}
+
+void CIntraNameProxy::unregisterServiceNotify(CBaseNotification<FdbMsgAddressList> *notification,
+                                              FdbInstanceId_t instance_id, const char *svc_name)
+{
+#if CONFIG_SERVICE_MONITOR
+    CBaseNotification<FdbMsgAddressList>::Ptr ntf(notification);
+    mSvcListNtfCenter.unsubscribe(ntf);
+
+    CFdbMsgSubscribeList subscribe_list;
+    subscribe_list.addNotifyItem(instance_id, svc_name);
+    mIntraMonitorSubscriber.unsubscribe(subscribe_list);
+#endif
 }
 
 class CRegisterWatchdogJob : public CBaseJob

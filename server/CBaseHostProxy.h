@@ -18,7 +18,7 @@
 #define _CBASEHOSTPROXY_H_
 #include <fdbus/CBaseClient.h>
 #include <fdbus/CMethodLoopTimer.h>
-#include "CFdbIfNameServer.h"
+#include <fdbus/CFdbIfNameServer.h>
 #include <utils/CNsConfig.h>
 #include <fdbus/CFdbMsgDispatcher.h>
 

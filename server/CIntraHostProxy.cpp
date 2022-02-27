@@ -19,7 +19,7 @@
 #include "CInterNameProxy.h"
 #include <fdbus/CFdbContext.h>
 #include "CNameServer.h"
-#include "CFdbIfNameServer.h"
+#include <fdbus/CFdbIfNameServer.h>
 #include <utils/Log.h>
 #include <fdbus/CBaseSocketFactory.h>
 #include <fdbus/CFdbSession.h>
@@ -178,7 +178,7 @@ void CIntraHostProxy::onReply(CBaseJob::Ptr &msg_ref)
 }
 
 void CIntraHostProxy::broadcastOneExtService(CFdbSvcAddress &exported_addr, bool remove,
-                                             FdbMsgCode_t msg_code, CFdbMessage *msg)
+                                             SubscribeType subscribe_type, CFdbMessage *msg)
 {
     if (!connected() || mNameServer->isLocalService(exported_addr))
     {   // if the service is a local one (local service exporting external address),
@@ -197,40 +197,45 @@ void CIntraHostProxy::broadcastOneExtService(CFdbSvcAddress &exported_addr, bool
     // we should only keep one in the address list.
     if (msg)
     {
-        if (msg_code == NTF_SERVICE_ONLINE)
+        if (subscribe_type == INTRA_NORMAL)
         {
             mNameServer->broadcastSvcAddrLocal(tokens, addr_list, msg);
         }
         else
         {
             CFdbParcelableBuilder builder(addr_list);
-            msg->broadcast(msg_code, builder, exported_addr.mSvcName.c_str());
+            msg->broadcast(exported_addr.mInstanceId, builder, exported_addr.mSvcName.c_str());
         }
     }
     else
     {
-        if (msg_code == NTF_SERVICE_ONLINE)
+        if (subscribe_type == INTRA_NORMAL)
         {
             mNameServer->broadcastSvcAddrLocal(tokens, addr_list);
         }
         else
         {
             CFdbParcelableBuilder builder(addr_list);
-            mNameServer->broadcast(msg_code, builder, exported_addr.mSvcName.c_str());
+            mNameServer->broadcastService(exported_addr.mInstanceId, builder,
+                                          exported_addr.mSvcName.c_str(), subscribe_type);
         }
     }
 }
 
-void CIntraHostProxy::broadcastExternalService(tSvcAddrDescTbl &svc_addr_tbl, bool remove, 
-                                    FdbMsgCode_t msg_code, const char *svc_name, CFdbMessage *msg)
+void CIntraHostProxy::broadcastExternalService(tSvcAddrDescTbl &svc_addr_tbl,
+                                               bool remove,
+                                               SubscribeType subscribe_type,
+                                               FdbInstanceId_t instance_id,
+                                               const char *svc_name,
+                                               CFdbMessage *msg)
 {
     if (svc_name && (svc_name[0] != '\0'))
     {
         for (auto it = svc_addr_tbl.begin(); it != svc_addr_tbl.end(); ++it)
         {
-            if (it->mSvcName == svc_name)
+            if ((it->mSvcName == svc_name) && (it->mInstanceId == instance_id))
             {
-                broadcastOneExtService(*it, remove, msg_code, msg);
+                broadcastOneExtService(*it, remove, subscribe_type, msg);
             }
         }
     }
@@ -238,15 +243,18 @@ void CIntraHostProxy::broadcastExternalService(tSvcAddrDescTbl &svc_addr_tbl, bo
     {
         for (auto it = svc_addr_tbl.begin(); it != svc_addr_tbl.end(); ++it)
         {
-            broadcastOneExtService(*it, remove, msg_code, msg);
+            broadcastOneExtService(*it, remove, subscribe_type, msg);
         }
     }
 }
 
-void CIntraHostProxy::broadcastExternalService(bool remove, FdbMsgCode_t msg_code, const char *svc_name,
-                                              CFdbMessage *msg)
+void CIntraHostProxy::broadcastExternalService(bool remove,
+                                               SubscribeType subscribe_type,
+                                               FdbInstanceId_t instance_id,
+                                               const char *svc_name,
+                                               CFdbMessage *msg)
 {
-    broadcastExternalService(mSvcAddrTbl, remove, msg_code, svc_name, msg);
+    broadcastExternalService(mSvcAddrTbl, remove, subscribe_type, instance_id, svc_name, msg);
 }
 
 void CIntraHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
@@ -285,10 +293,10 @@ void CIntraHostProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
             LOG_I("Removed service:\n");
             CSvcAddrUtils::printExternalSvcTbl(removed_svc_tbl, "    ");
 
-            broadcastExternalService(added_svc_tbl, false, NTF_SERVICE_ONLINE);
-            broadcastExternalService(removed_svc_tbl, true, NTF_SERVICE_ONLINE);
-            broadcastExternalService(added_svc_tbl, false, NTF_SERVICE_ONLINE_MONITOR);
-            broadcastExternalService(removed_svc_tbl, true, NTF_SERVICE_ONLINE_MONITOR);
+            broadcastExternalService(added_svc_tbl, false, INTRA_NORMAL);
+            broadcastExternalService(removed_svc_tbl, true, INTRA_NORMAL);
+            broadcastExternalService(added_svc_tbl, false, INTRA_MONITOR);
+            broadcastExternalService(removed_svc_tbl, true, INTRA_MONITOR);
 
             mSvcAddrTbl.clear();
             CSvcAddrUtils::populateToHostInfo(svc_address_tbl, mSvcAddrTbl);

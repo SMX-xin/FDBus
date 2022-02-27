@@ -212,7 +212,8 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
 {
     CFdbSocketAddr addr;
     EFdbSocketType skt_type;
-    const char *server_name;
+    const char *server_name = 0;
+    FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE;
 
     if (url)
     {
@@ -222,7 +223,11 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
             return 0;
         }
         skt_type = addr.mType;
-        server_name = addr.mAddr.c_str();
+        if (skt_type == FDB_SOCKET_SVC)
+        {
+            server_name = addr.mAddr.c_str();
+            instance_id = addr.mPort;
+        }
     }
     else
     {
@@ -232,7 +237,7 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
 
     if (skt_type == FDB_SOCKET_SVC)
     {
-        requestServiceAddress(server_name);
+        requestServiceAddress(server_name, instance_id);
         return 0;
     }
 
@@ -281,16 +286,12 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
             updateSecurityLevel(session);
             if (addConnectedSession(sk, session))
             {
-                LOG_I("CBaseClient: Client %s, Server %s, address %s is connected.\n",
-                        name().c_str(), nsName().c_str(), addr.mAddr.c_str());
                 activateReconnect(true);
                 notifyConnectReady(CONNECTED);
                 return sk;
             }
             else
             {
-                LOG_E("CBaseClient: Client %s, Server %s, fail to connect to %s!\n",
-                        name().c_str(), nsName().c_str(), addr.mAddr.c_str());
                 delete session;
                 deleteSocket(skid);
                 notifyConnectReady(FAILURE);

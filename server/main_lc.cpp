@@ -18,7 +18,7 @@
 #include <string>
 #include <fdbus/CFdbContext.h>
 #include <fdbus/CBaseClient.h>
-#include "CFdbIfNameServer.h"
+#include <fdbus/CFdbIfNameServer.h>
 #include <iostream>
 #include <stdlib.h>
 #include <fdbus/fdb_option_parser.h>

@@ -39,7 +39,6 @@ public:
     CBaseEndpoint *getEndpoint(FdbEndpointId_t server_id);
     FdbEndpointId_t registerEndpoint(CBaseEndpoint *endpoint);
     void unregisterEndpoint(CBaseEndpoint *endpoint);
-    bool serverAlreadyRegistered(const char *bus_name);
     bool serverAlreadyRegistered(CBaseEndpoint *endpoint);
     tEndpointContainer &getEndpoints()
     {

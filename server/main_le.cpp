@@ -19,7 +19,7 @@
 #include <string>
 #include <fdbus/CFdbContext.h>
 #include <fdbus/CBaseClient.h>
-#include "CFdbIfNameServer.h"
+#include <fdbus/CFdbIfNameServer.h>
 #include <iostream>
 #include <stdio.h>
 #include <stdlib.h>

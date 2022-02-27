@@ -60,6 +60,7 @@ CBaseEndpoint::CBaseEndpoint(const char *name, CBaseWorker *worker, CFdbBaseCont
     , mKeepAliveRetries(0)
     , mSSLContext(0)
     , mExportableLevel(FDB_EXPORTABLE_DOMAIN)
+    , mInstanceId(FDB_DEFAULT_INSTANCE)
 {
     autoRemove(false);
     enableBlockingMode(false);
@@ -735,7 +736,7 @@ void CBaseEndpoint::updateSecurityLevel()
     }
 }
 
-bool CBaseEndpoint::requestServiceAddress(const char *server_name)
+bool CBaseEndpoint::requestServiceAddress(const char *server_name, FdbInstanceId_t instance_id)
 {
     if (role() == FDB_OBJECT_ROLE_NS_SERVER)
     {
@@ -744,6 +745,7 @@ bool CBaseEndpoint::requestServiceAddress(const char *server_name)
     if (server_name)
     {
         setNsName(server_name);
+        setInstanceId(instance_id);
     }
     if (mNsName.empty())
     {
@@ -751,7 +753,6 @@ bool CBaseEndpoint::requestServiceAddress(const char *server_name)
         // is connected but bind() or connect() is not called.
         return false;
     }
-    server_name = mNsName.c_str();
 
     auto name_proxy = FDB_CONTEXT->getNameProxy();
     if (!name_proxy)
@@ -763,15 +764,16 @@ bool CBaseEndpoint::requestServiceAddress(const char *server_name)
     {
         if (mContext->serverAlreadyRegistered(this))
         {
-            LOG_E("CBaseEndpoint: service %s exists and fails to bind again!\n", server_name);
+            LOG_E("CBaseEndpoint: service %s, instance: %d exists and fails to bind again!\n",
+                    mNsName.c_str(), mInstanceId);
             return false;
         }
-        name_proxy->registerService(server_name, this);
-        name_proxy->addAddressListener(server_name);
+        name_proxy->addAddressListener(mInstanceId, mNsName.c_str());
+        name_proxy->registerService(this);
     }
     else
     {
-        name_proxy->listenOnService(server_name, this);
+        name_proxy->listenOnService(this);
     }
     mEventRouter.connectPeers();
     return true;
@@ -798,12 +800,12 @@ bool CBaseEndpoint::releaseServiceAddress()
 
     if (role() == FDB_OBJECT_ROLE_SERVER)
     {
-        name_proxy->removeAddressListener(mNsName.c_str());
-        name_proxy->unregisterService(mNsName.c_str());
+        name_proxy->removeAddressListener(mInstanceId, mNsName.c_str());
+        name_proxy->unregisterService(this);
     }
     else
     {
-        name_proxy->removeServiceListener(mNsName.c_str());
+        name_proxy->removeServiceListener(mInstanceId, mNsName.c_str());
     }
     mNsName.clear();
     return true;
