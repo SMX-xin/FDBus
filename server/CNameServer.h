@@ -184,6 +184,7 @@ private:
         bool isIfName;
     };
     typedef std::list<CNetInterface> tInterfaceTbl;
+    typedef std::vector<CSvcRegistryEntry *> tRegistryMatchTbl;
 
     tRegistryTbl mRegistryTbl;
     CFdbMessageHandle<CNameServer> mMsgHdl;
@@ -214,6 +215,8 @@ private:
     ConnectAddrPublisher mInterMonitorPublisher;
 
     BindAddrPublisher mBindAddrPublisher;
+
+    uint32_t mInstanceIdAllocator;
 
     void populateAddrList(const tAddressDescTbl &addr_tbl, FdbMsgAddressList &list,
                           EFdbSocketType type, int32_t max_exported_level);
@@ -304,13 +307,19 @@ private:
                         FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE);
     void setServiceInfo(FdbMsgAddressList &addr_list, const CSvcRegistryEntry &registry,
                         bool is_local, CBASE_tProcId pid);
-    
+ 
     void importNetInterface(const char *net_interface);
     void prepareAddressesToNotify(std::string &best_local_url, CSvcRegistryEntry &reg_entry,
                                   FdbMsgAddressList &local_addr_list,
                                   FdbMsgAddressList &remote_tcp_addr_list,
                                   FdbMsgAddressList &all_addr_list);
-    CSvcRegistryEntry *findService(const char *svc_name, FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE);
+ 
+    bool findService(tRegistryTbl::iterator it_name,
+                     FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE,
+                     tRegistryMatchTbl *reg_tbl = 0);
+    bool findService(const char *svc_name,
+                     FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE,
+                     tRegistryMatchTbl *reg_tbl = 0);
     bool eraseService(const char *svc_name, FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE);
     ConnectAddrPublisher *getPublisher(SubscribeType subscribe_type);
 

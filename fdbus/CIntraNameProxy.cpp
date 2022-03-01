@@ -234,10 +234,16 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
             LOG_E("CIntraNameProxy: Fail to convert to CBaseEndpoint!\n");
             continue;
         }
-        if (client->nsName().compare(svc_name) || (client->instanceId() != instance_id))
+        if (client->nsName().compare(svc_name))
         {
             continue;
         }
+        else if (!fdbIsGroup(client->instanceId()) &&
+                    (client->instanceId() != instance_id))
+        {
+            continue;
+        }
+
         if (fdbValidFdbId(ep_id) && (ep_id != client->epid()))
         {
             continue;
@@ -259,12 +265,17 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
         else
         {
             CConnectionInfo conn_info = {&msg_addr_list.service_name(),
+                                         instance_id,
                                          &msg_addr_list.endpoint_name(),
                                          &msg_addr_list.host_name(),
                                          &msg_addr_list.domain_name(),
                                          msg_addr_list.is_local()};
             if (client->connectionEnabled(conn_info))
             {
+                if (fdbIsGroup(client->instanceId()))
+                {
+                    client->setInstanceId(instance_id);
+                }
                 if (msg_addr_list.has_token_list())
                 {
                     client->importTokens(msg_addr_list.token_list().tokens());
@@ -448,10 +459,16 @@ void CIntraNameProxy::doBindAddress(CFdbBaseContext *context, FdbEndpointId_t ep
             continue;
         }
         auto server = fdb_dynamic_cast_if_available<CBaseServer *>(ep_it->second);
-        if ((server->nsName().compare(svc_name)) || (server->instanceId() != instance_id))
+        if (server->nsName().compare(svc_name))
         {
             continue;
         }
+        else if (!fdbIsGroup(server->instanceId()) &&
+                    (server->instanceId() != instance_id))
+        {
+            continue;
+        }
+
         if (fdbValidFdbId(ep_id))
         {
             if (ep_id == server->epid())
@@ -469,6 +486,11 @@ void CIntraNameProxy::doBindAddress(CFdbBaseContext *context, FdbEndpointId_t ep
             LOG_E("CIntraNameProxy: Unable to bind for server %s - %s since it doesn't own a service name!\n",
                     server->name().c_str(), server->nsName().c_str());
             continue;
+        }
+
+        if (fdbIsGroup(server->instanceId()))
+        {
+            server->setInstanceId(instance_id);
         }
 
         if (msg_addr_list.has_token_list() && server->importTokens(msg_addr_list.token_list().tokens()))

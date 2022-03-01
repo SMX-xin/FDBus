@@ -220,6 +220,7 @@ CClientSocket *CBaseClient::doConnect(const char *url, const char *host_name, in
         if (!CBaseSocketFactory::parseUrl(url, addr))
         {
             notifyConnectReady(FAILURE);
+            LOG_E("CBaseClient: unable to parse url: %s!\n", url);
             return 0;
         }
         skt_type = addr.mType;

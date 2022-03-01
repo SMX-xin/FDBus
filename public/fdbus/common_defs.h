@@ -20,7 +20,7 @@
 #include <stdint.h>
 
 #define FDB_VERSION_MAJOR 5
-#define FDB_VERSION_MINOR 3
+#define FDB_VERSION_MINOR 4
 #define FDB_VERSION_BUILD 0
 
 #define FDB_INVALID_ID (~0)
@@ -79,8 +79,6 @@ typedef int32_t FdbInstanceId_t;
 #define FDB_UDP_PORT            60000
 
 typedef uint32_t tFdbIpV4;
-
-#define FDB_DEFAULT_INSTANCE    0
 
 #ifdef __cplusplus
 namespace ipc {
@@ -198,6 +196,12 @@ enum EFdbQOS
 #define fdbEventCode(_event) ((FdbMsgCode_t)((_event) & FDB_EVENT_ID_MASK))
 #define fdbEventInGroup(_event, _group) (((_event) & FDB_EVENT_GROUP_MASK) == \
                                          (((_group) & FDB_EVENT_GROUP_BITS) << FDB_EVENT_GROUP_SHIFT))
+#define fdbSameGroup(_event1, _event2) (((_event1) & FDB_EVENT_GROUP_MASK) == ((_event2) & FDB_EVENT_GROUP_MASK))
+
+#define FDB_DEFAULT_INSTANCE    0
+#define FDB_AUTO_INSTANCE_BEGIN 0x00ff0000
+#define FDB_AUTO_INSTANCE_END   (FDB_EVENT_ID_MASK - 1)
+#define FDB_ANY_INSTANCE        "x"
 
 #define FDB_WATCHDOG_INTERVAL   2000
 #define FDB_WATCHDOG_RETRIES    5

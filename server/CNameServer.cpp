@@ -121,6 +121,7 @@ CNameServer::CNameServer(const char *host_name,
     , mInterNormalPublisher(this, INTER_NORMAL, "Inter SVC publisher")
     , mInterMonitorPublisher(this, INTER_MONITOR, "Inter SVC publisher")
     , mBindAddrPublisher(this, "Bind address publisher")
+    , mInstanceIdAllocator(FDB_AUTO_INSTANCE_BEGIN)
 {
     mMaxDomainExportableLevel = (max_domain_exportable_level < 0) ?
                                 FDB_EXPORTABLE_DOMAIN : max_domain_exportable_level;
@@ -270,9 +271,10 @@ void CNameServer::populateAddrList(const tAddressDescTbl &addr_tbl, FdbMsgAddres
 
 void CNameServer::populateNsAddrList(FdbMsgHostAddress &host_address)
 {
-    auto entry = findService(CNsConfig::getNameServerName());
-    if (entry)
+    tRegistryMatchTbl reg_tbl;
+    if (findService(CNsConfig::getNameServerName(), FDB_DEFAULT_INSTANCE, &reg_tbl))
     {
+        auto entry = reg_tbl[0];
         auto &addr_tbl = entry->mAddrTbl;
         for (auto desc_it = addr_tbl.begin(); desc_it != addr_tbl.end(); ++desc_it)
         {
@@ -481,33 +483,64 @@ bool CNameServer::addServiceAddress(CSvcRegistryEntry &addr_tbl,
 void CNameServer::onAllocServiceAddressReq(CBaseJob::Ptr &msg_ref)
 {
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
-    FdbMsgServerName svc_name;
+    FdbMsgServerName alloc_req;
     auto sid = msg->session();
-    CFdbParcelableParser parser(svc_name);
+    CFdbParcelableParser parser(alloc_req);
     if (!msg->deserialize(parser))
     {
         msg->status(msg_ref, FDB_ST_MSG_DECODE_FAIL);
         return;
     }
 
-    if (findService(svc_name.name().c_str(), svc_name.instance_id()))
+    const char *svc_name = alloc_req.name().c_str();
+    auto instance_id = alloc_req.instance_id();
+    if (fdbEventInGroup(instance_id, FDB_EVENT_ALL_GROUPS))
+    {
+        bool wrap = false;
+        while (1)
+        {
+            instance_id = mInstanceIdAllocator++;
+            if (instance_id > FDB_AUTO_INSTANCE_END)
+            {
+                mInstanceIdAllocator = FDB_AUTO_INSTANCE_BEGIN;
+                if (wrap)
+                {
+                    LOG_E("CNameServer: service %s: unable to allocate instance!\n", svc_name);
+                    msg->status(msg_ref, FDB_ST_NO_RESOURCE);
+                    return;
+                }
+                wrap = true;
+            }
+            else if (!findService(svc_name, instance_id))
+            {
+                break;
+            }
+        }
+    }
+    else if (fdbIsGroup(instance_id))
+    {
+        LOG_E("CNameServer: service %s: group id is not allowed as instance id!\n", svc_name);
+        msg->status(msg_ref, FDB_ST_BAD_PARAMETER);
+        return;
+    }
+    else if (findService(svc_name, instance_id))
     {
         msg->status(msg_ref, FDB_ST_ALREADY_EXIST);
         return;
     }
 
     FdbMsgAddressList reply_addr_list;
-    auto &reg_entry = mRegistryTbl[svc_name.name()][svc_name.instance_id()];
+    auto &reg_entry = mRegistryTbl[svc_name][instance_id];
     CFdbToken::allocateToken(reg_entry.mTokens);
     reply_addr_list.populateTokens(reg_entry.mTokens);
-    reg_entry.setSvcName(svc_name.name().c_str());
+    reg_entry.setSvcName(svc_name);
     reg_entry.mSid = sid;
-    reg_entry.mEndpointName = svc_name.endpoint_name();
-    auto flag = svc_name.flag();
+    reg_entry.mEndpointName = alloc_req.endpoint_name();
+    auto flag = alloc_req.flag();
     reg_entry.mAllowTcpSecure = !!(flag & FDB_NS_ALLOW_TCP_SECURE);
     reg_entry.mAllowTcpNormal = !!(flag & FDB_NS_ALLOW_TCP_NORMAL);
-    reg_entry.mExportableLevel = svc_name.exportable_level();
-    reg_entry.mInstanceId = svc_name.instance_id();
+    reg_entry.mExportableLevel = alloc_req.exportable_level();
+    reg_entry.mInstanceId = instance_id;
 
     addServiceAddress(reg_entry, false, &reply_addr_list);
 
@@ -771,10 +804,20 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
     const std::string &svc_name = addr_list.service_name();
     auto instance_id = addr_list.instance_id();
 
-    auto reg_entry = findService(svc_name.c_str(), instance_id);
-#if 1
-    if (!reg_entry)
+    if (fdbIsGroup(instance_id))
     {
+        LOG_E("CNameServer: service %s:%d: register bad instance id!\n",
+              svc_name.c_str(), instance_id);
+        msg->status(msg_ref, FDB_ST_BAD_PARAMETER);
+        return;
+    }
+
+    tRegistryMatchTbl reg_tbl;
+#if 1
+    if (!findService(svc_name.c_str(), instance_id, &reg_tbl))
+    {
+        LOG_E("CNameServer: service %s:%d: not authenticated!\n",
+              svc_name.c_str(), instance_id);
         msg->status(msg_ref, FDB_ST_NON_EXIST);
         return;
     }
@@ -785,6 +828,12 @@ void CNameServer::onRegisterServiceReq(CBaseJob::Ptr &msg_ref)
         reg_it = mRegistryTbl.find(svc_name);
     }
 #endif
+    if (reg_tbl.size() > 1)
+    {
+        //TODO: this shall not happen!!!
+    }
+    auto reg_entry = reg_tbl[0];
+
     auto &addrs = addr_list.address_list();
     if (addrs.pool().empty())
     {
@@ -1053,11 +1102,17 @@ void CNameServer::onHostOnline(bool online, CIntraHostProxy *host_proxy)
 
 bool CNameServer::removeService(const char *svc_name, FdbInstanceId_t instance_id)
 {
-    auto reg_entry = findService(svc_name, instance_id);
-    if (!reg_entry)
+    tRegistryMatchTbl reg_tbl;
+    if (!findService(svc_name, instance_id, &reg_tbl))
     {
         return false;
     }
+
+    if (reg_tbl.size() > 1)
+    {
+        //TODO: this shall not happen!
+    }
+    auto reg_entry = reg_tbl[0];
 
     LOG_I("CNameServer: Service %s is unregistered.\n", svc_name);
     FdbMsgAddressList broadcast_addr_list;
@@ -1116,7 +1171,16 @@ void CNameServer::onUnegisterServiceReq(CBaseJob::Ptr &msg_ref)
         return;
     }
 
-    removeService(msg_svc_name.name().c_str(), msg_svc_name.instance_id());
+    auto instance_id = msg_svc_name.instance_id();
+    if (fdbIsGroup(instance_id))
+    {
+        LOG_E("CNameServer: service %s:%d: unregister bad instance id!\n",
+              msg_svc_name.name().c_str(), instance_id);
+        msg->status(msg_ref, FDB_ST_BAD_PARAMETER);
+        return;
+    }
+
+    removeService(msg_svc_name.name().c_str(), instance_id);
 }
 
 void CNameServer::onQueryServiceReq(CBaseJob::Ptr &msg_ref)
@@ -1327,24 +1391,14 @@ void CNameServer::onServiceOnlineReg(const char *svc_name, FdbInstanceId_t insta
                                      CBaseJob::Ptr &msg_ref, SubscribeType subscribe_type)
 {
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
-    bool service_specified = svc_name[0] != '\0';
 
-    if (service_specified)
+    tRegistryMatchTbl reg_tbl;
+    if (findService(svc_name, instance_id, &reg_tbl))
     {
-        auto reg_entry = findService(svc_name, instance_id);
-        if (reg_entry)
+        for (auto it = reg_tbl.begin(); it != reg_tbl.end(); ++it)
         {
+            auto reg_entry = *it;
             broadServiceAddress(*reg_entry, msg, subscribe_type);
-        }
-    }
-    else
-    {
-        for (auto it_name = mRegistryTbl.begin(); it_name != mRegistryTbl.end(); ++it_name)
-        {
-            for (auto it_id = it_name->second.begin(); it_id != it_name->second.end(); ++it_id)
-            {
-                broadServiceAddress(it_id->second, msg, subscribe_type);
-            }
         }
     }
 
@@ -1357,7 +1411,7 @@ void CNameServer::onServiceOnlineReg(const char *svc_name, FdbInstanceId_t insta
     if ((subscribe_type == INTER_NORMAL) || (subscribe_type == INTER_MONITOR))
     {
         LOG_I("CNameServer: Registry of %s is received from remote.\n",
-                service_specified ? svc_name : "all services");
+                svc_name[0] == '\0' ? "all services" : svc_name);
     }
     else if (nsName() != svc_name)
     {
@@ -2050,18 +2104,85 @@ void CNameServer::forwardServiceSubscription(CInterNameProxy *proxy)
     }
 }
 
-CNameServer::CSvcRegistryEntry *CNameServer::findService(const char *svc_name, FdbInstanceId_t instance_id)
+bool CNameServer::findService(tRegistryTbl::iterator it_name, FdbInstanceId_t instance_id,
+                              tRegistryMatchTbl *reg_tbl)
 {
-    auto it_name = mRegistryTbl.find(svc_name);
-    if (it_name != mRegistryTbl.end())
+    bool found = false;
+    if (fdbIsGroup(instance_id))
+    {
+        if (fdbEventInGroup(instance_id, FDB_EVENT_ALL_GROUPS))
+        {
+            if (!it_name->second.empty())
+            {
+                found = true;
+            }
+            if (reg_tbl)
+            {
+                for (auto it_id = it_name->second.begin(); it_id != it_name->second.end(); ++it_id)
+                {
+                    reg_tbl->push_back(&it_id->second);
+                }
+            }
+        }
+        else
+        {
+            for (auto it_id = it_name->second.begin(); it_id != it_name->second.end(); ++it_id)
+            {
+                if (fdbSameGroup(instance_id, it_id->first))
+                {
+                    found = true;
+                    if (reg_tbl)
+                    {
+                        reg_tbl->push_back(&it_id->second);
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    else
     {
         auto it_id = it_name->second.find(instance_id);
         if (it_id != it_name->second.end())
         {
-            return &it_id->second;
+            found = true;
+            if (reg_tbl)
+            {
+                reg_tbl->push_back(&it_id->second);
+            }
         }
     }
-    return 0;
+
+    return found;
+}
+
+bool CNameServer::findService(const char *svc_name, FdbInstanceId_t instance_id,
+                              tRegistryMatchTbl *reg_tbl)
+{
+    bool found = false;
+    if (!svc_name || svc_name[0] == '\0')
+    {
+        for (auto it_name = mRegistryTbl.begin(); it_name != mRegistryTbl.end(); ++it_name)
+        {
+            if (findService(it_name, instance_id, reg_tbl))
+            {
+                found = true;
+            }
+        }
+    }
+    else
+    {
+        auto it_name = mRegistryTbl.find(svc_name);
+        if (it_name != mRegistryTbl.end())
+        {
+            found = findService(it_name, instance_id, reg_tbl);
+        }
+    }
+
+    return found;
 }
 
 bool CNameServer::eraseService(const char *svc_name, FdbInstanceId_t instance_id)

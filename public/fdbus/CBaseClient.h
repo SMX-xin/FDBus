@@ -135,6 +135,7 @@ protected:
     struct CConnectionInfo
     {
         const std::string *mServiceName;
+        FdbInstanceId_t mInstanceId;
         const std::string *mEndpointName;
         const std::string *mHostName;
         const std::string *mDomainName;

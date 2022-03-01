@@ -49,6 +49,7 @@ enum FdbMsgStatusCode
 
     FDB_ST_OBJECT_NOT_FOUND= -29,
     FDB_ST_AUTHENTICATION_FAIL = -30,
+    FDB_ST_NO_RESOURCE = -31,
     FDB_ST_UNKNOWN = -128
 };
 

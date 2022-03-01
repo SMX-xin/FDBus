@@ -157,6 +157,7 @@ CServerSocket *CBaseServer::doBind(const char *url, int32_t udp_port)
     {
         if (!CBaseSocketFactory::parseUrl(url, addr))
         {
+            LOG_E("CBaseServer: unable to parse url: %s!\n", url);
             return 0;
         }
         skt_type = addr.mType;

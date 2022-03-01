@@ -108,9 +108,10 @@ bool CFdbBaseContext::serverAlreadyRegistered(CBaseEndpoint *endpoint)
     auto &container = mEndpointContainer.getContainer();
     for (auto it = container.begin(); it != container.end(); ++it)
     {
+        auto instance_id = it->second->instanceId();
         if ((it->second->role() == FDB_OBJECT_ROLE_SERVER) &&
             !it->second->nsName().compare(endpoint->nsName()) &&
-            (it->second->instanceId() == endpoint->instanceId()) &&
+            (!fdbIsGroup(instance_id) && (instance_id == endpoint->instanceId())) &&
             (it->second != endpoint))
         {
             return true;

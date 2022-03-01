@@ -64,6 +64,7 @@ int main(int argc, char **argv)
         std::cout << "    -o domain_level: specify the maximum level that should be exported within the domain" << std::endl;
         std::cout << "    -p upstream_level: specify the minimum level that should be exported to upstream host server" << std::endl;
         std::cout << "    -d interval,retries: enable watchdog and specify interval between feeding dog in ms (interval)" << std::endl;
+        std::cout << "    -s static_host_url: specify the url of name server to be connected statically without host server" << std::endl;
         std::cout << "    -f: force binding to inet address even though host server is not started" << std::endl;
         std::cout << "         and maximum number of retries (retries). If '0' is given, default value will be used." << std::endl;
         return 0;

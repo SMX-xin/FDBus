@@ -30,7 +30,9 @@ using namespace ipc::fdbus;
 static int32_t ls_verbose = 0;
 static int32_t ls_follow = 0;
 static int32_t ls_exportable_service = 0;
-static std::string host_of_ns;
+static std::string ls_host_of_ns;
+static std::string ls_service_name;
+static FdbInstanceId_t ls_instance_id = fdbMakeEventGroup(FDB_EVENT_ALL_GROUPS);
 
 class CNameServerProxy : public CBaseClient
 {
@@ -43,11 +45,11 @@ public:
 protected:
     bool connectionEnabled(const CBaseClient::CConnectionInfo &conn_info)
     {
-        if (host_of_ns.empty())
+        if (ls_host_of_ns.empty())
         {
             return conn_info.mIsLocal;
         }
-        return *conn_info.mHostName == host_of_ns;
+        return *conn_info.mHostName == ls_host_of_ns;
     }
     void onReply(CBaseJob::Ptr &msg_ref)
     {
@@ -94,7 +96,7 @@ protected:
                         prev_host = host_addr.host_name().c_str();
                     }
                     std::cout << "    [" << service_addr.service_name()
-                              << ":" << service_addr.instance_id()
+                              << ":" << std::hex << (uint32_t)service_addr.instance_id() << std::dec
                               << " (" << service_addr.endpoint_name() << "), pid: "
                               << service_addr.pid() << "]" << std::endl;
                     auto &addr_list = service_addr.address_list();
@@ -183,7 +185,8 @@ private:
             if (!ls_exportable_service && ls_follow)
             {
                 CFdbMsgSubscribeList subscribe_list;
-                addNotifyGroup(subscribe_list, FDB_EVENT_ALL_GROUPS);
+                //addNotifyGroup(subscribe_list, FDB_EVENT_ALL_GROUPS);
+                subscribe_list.addNotifyItem(ls_instance_id, ls_service_name.c_str());
                 subscribe(subscribe_list, 0, info.mQOS);
             }
         }
@@ -201,7 +204,7 @@ private:
             if (msg_addr_list.address_list().empty())
             {
                 std::cout << "[" << msg_addr_list.service_name()
-                          << ":" << msg_addr_list.instance_id()
+                          << ":" << std::hex << (uint32_t)msg_addr_list.instance_id() << std::dec
                           << " (" << msg_addr_list.endpoint_name()
                           << ")]@" << msg_addr_list.host_name() << location
                           << " - Dropped" << std::endl;
@@ -209,7 +212,7 @@ private:
             else
             {
                 std::cout << "[" << msg_addr_list.service_name()
-                          << ":" << msg_addr_list.instance_id()
+                          << ":" << std::hex << (uint32_t)msg_addr_list.instance_id() << std::dec
                           << " (" << msg_addr_list.endpoint_name()
                           << ")]@" << msg_addr_list.host_name() << location
                           << " - Online" << std::endl;
@@ -260,7 +263,7 @@ private:
                 prev_host_name = service_addr.host_name();
             }
             std::cout << prefix << "    [" << service_addr.service_name()
-                      << ":" << service_addr.instance_id()
+                      << ":" << std::hex << (uint32_t)service_addr.instance_id() << std::dec
                       << " (" << service_addr.endpoint_name() << ")]" << std::endl;
             auto &addr_list = service_addr.address_list();
             for (auto addr_it = addr_list.vpool().begin();
@@ -299,11 +302,15 @@ int main(int argc, char **argv)
 {
     int32_t help = 0;
     char *host = 0;
+    char *service_name = 0;
+    char *instance_id = 0;
     const struct fdb_option core_options[] = {
         { FDB_OPTION_BOOLEAN, "follow", 'f', &ls_follow },
         { FDB_OPTION_BOOLEAN, "verbose", 'v', &ls_verbose },
         { FDB_OPTION_BOOLEAN, "exportable", 'e', &ls_exportable_service },
         { FDB_OPTION_STRING, "host", 's', &host },
+        { FDB_OPTION_STRING, "service_name", 'n', &service_name },
+        { FDB_OPTION_STRING, "instance_id", 'i', &instance_id },
         { FDB_OPTION_BOOLEAN, "help", 'h', &help }
     };
 
@@ -321,11 +328,38 @@ int main(int argc, char **argv)
         std::cout << "    -v: verbose mode" << std::endl;
         std::cout << "    -p: show public service" << std::endl;
         std::cout << "    -s host name: specify the host whose information will be retrieved" << std::endl;
+        std::cout << "    -n service name: specify the name of service to monitor (only valid with -f option)" << std::endl;
+        std::cout << "    -i instance id: specify the instance id to monitor; \"x\" means all instance (only valid with -f option)" << std::endl;
         return 0;
     }
     if (host)
     {
-        host_of_ns = host;
+        ls_host_of_ns = host;
+    }
+    if (instance_id)
+    {
+        std::string any_instance = FDB_ANY_INSTANCE;
+        if (any_instance == instance_id)
+        {
+            ls_instance_id = fdbMakeEventGroup(FDB_EVENT_ALL_GROUPS);
+        }
+        else
+        {
+            try
+            {
+                ls_instance_id = std::stoi(instance_id);
+            }
+            catch (...)
+            {
+                std::cout << "Bad instance id: " << instance_id << std::endl;
+                exit(-1);
+            }
+        }
+    }
+
+    if (service_name)
+    {
+        ls_service_name = service_name;
     }
 
     CFdbContext::enableLogger(false);
