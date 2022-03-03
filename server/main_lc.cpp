@@ -27,16 +27,16 @@
 
 using namespace ipc::fdbus;
 
-typedef std::set<std::string> FdbClientList_t;
+typedef std::vector<CBaseEndpoint *> FdbClientList_t;
+FdbClientList_t lc_client_list;
 static const char *fdb_endpoint_name = "org.fdbus.connection-fetcher";
 static FdbSessionId_t fdb_query_sid = FDB_INVALID_ID;
 
 class CConnectionFetcher : public CBaseClient
 {
 public:
-    CConnectionFetcher(FdbClientList_t &list)
+    CConnectionFetcher()
         : CBaseClient(fdb_endpoint_name)
-        , mClientList(list)
     {
 
     }
@@ -70,17 +70,20 @@ protected:
                     fprintf(stderr, "CConnectionFetcher: unable to decode FdbMsgHostAddressList.\n");
                     quit();
                 }
-                auto iter = mClientList.find(client_tbl.server_name());
-                if (iter == mClientList.end())
+                for (auto it = lc_client_list.begin(); it != lc_client_list.end(); ++it)
                 {
-                    fprintf(stderr, "CConnectionFetcher: unexpected service name: %s\n", client_tbl.server_name().c_str());
-                    quit();
-                }
-                mClientList.erase(iter);
-                printClients(client_tbl);
-                if (mClientList.empty())
-                {
-                    quit();
+                    auto client = *it;
+                    if ((client->nsName() == client_tbl.server_name()) &&
+                            (client->instanceId() == client_tbl.instance_id()))
+                    {
+                        lc_client_list.erase(it);
+                        printClients(client_tbl);
+                        if (lc_client_list.empty())
+                        {
+                            quit();
+                        }
+                    }
+                    break;
                 }
             }
             break;
@@ -114,6 +117,7 @@ private:
     void printClients(FdbMsgClientTable &client_tbl)
     {
         std::cout << "Server: " << client_tbl.server_name()
+                  << ":" << client_tbl.instance_id()
                   << "; Endpoint: " << client_tbl.endpoint_name()
                   << "; Context Job Queue: ";
         if (client_tbl.has_context_job_queue_size())
@@ -214,8 +218,6 @@ private:
                     );
         }
     }
-
-    FdbClientList_t &mClientList;
 };
 
 int main(int argc, char **argv)
@@ -240,21 +242,16 @@ int main(int argc, char **argv)
     }
     fdb_query_sid = (FdbSessionId_t)sid;
     
-    FdbClientList_t client_tbl;
-    for (int32_t i = 1; i < argc; ++i)
-    {
-        client_tbl.insert(argv[i]);
-    }
-
     FDB_CONTEXT->enableLogger(false);
  
-    for (auto it = client_tbl.begin(); it != client_tbl.end(); ++it)
+    for (int32_t i = 1; i < argc; ++i)
     {
         std::string server_addr;
-        auto &server_name = *it;
+        auto server_name = argv[i];
         server_addr = FDB_URL_SVC;
         server_addr += server_name;
-        auto fetcher = new CConnectionFetcher(client_tbl);
+        auto fetcher = new CConnectionFetcher();
+        lc_client_list.push_back(fetcher);
         fetcher->connect(server_addr.c_str());
     }
     

@@ -1329,12 +1329,21 @@ public:
     {
         return !!(mOption & mMaskHasWorker);
     }
+    FdbInstanceId_t instance_id()
+    {
+        return mInstanceId;
+    }
+    void set_instance_id(FdbInstanceId_t id)
+    {
+        mInstanceId = id;
+    }
 
     void serialize(CFdbSimpleSerializer &serializer) const
     {
         serializer << mEndpointName
                    << mServerName 
                    << mClientTbl
+                   << mInstanceId
                    << mOption;
         if (mOption & mMaskHasContext)
         {
@@ -1350,6 +1359,7 @@ public:
         deserializer >> mEndpointName
                      >> mServerName 
                      >> mClientTbl
+                     >> mInstanceId
                      >> mOption;
         if (mOption & mMaskHasContext)
         {
@@ -1366,6 +1376,7 @@ private:
     uint32_t mContextJobQueueSize;
     uint32_t mWorkerJobQueueSize;
     CFdbParcelableArray<FdbMsgClientInfo> mClientTbl;
+    FdbInstanceId_t mInstanceId;
     uint8_t mOption;
         static const uint8_t mMaskHasContext = 1 << 0;
         static const uint8_t mMaskHasWorker = 1 << 1;

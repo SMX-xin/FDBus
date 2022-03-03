@@ -848,6 +848,7 @@ void CBaseEndpoint::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
             FdbMsgClientTable clt_tbl;
             clt_tbl.set_endpoint_name(name().c_str());
             clt_tbl.set_server_name(nsName().c_str());
+            clt_tbl.set_instance_id(instanceId());
             if (mContext)
             {
                 clt_tbl.set_context_job_queue_size(mContext->jobQueueSize(false) + mContext->jobQueueSize(true));
