@@ -187,21 +187,23 @@ enum EFdbQOS
 #define FDB_EVENT_ID_MASK (~FDB_EVENT_GROUP_MASK)
 #define fdbMakeGroup(_event) ((FdbMsgCode_t)((_event) | FDB_EVENT_ID_MASK))
 
-#define fdbMakeEventCode(_group, _event) ((FdbMsgCode_t)(((((_group) & FDB_EVENT_GROUP_BITS) << FDB_EVENT_GROUP_SHIFT) | \
-                                         ((_event) & FDB_EVENT_ID_MASK))))
-#define fdbMakeEventGroup(_group) fdbMakeEventCode(_group, FDB_EVENT_ID_MASK)
+#define fdbMakeEventCode(_group, _event) ((FdbMsgCode_t)(((((uint32_t)(_group) & FDB_EVENT_GROUP_BITS) << FDB_EVENT_GROUP_SHIFT) | \
+                                         ((uint32_t)(_event) & FDB_EVENT_ID_MASK))))
+#define fdbMakeGroupEvent(_group) fdbMakeEventCode(_group, FDB_EVENT_ID_MASK)
+#define fdbMergeEventCode(_group, _event) (((uint32_t)(_group) & FDB_EVENT_GROUP_MASK) | (uint32_t)(_event))
 
 #define fdbIsGroup(_event) (((_event) & FDB_EVENT_ID_MASK) == FDB_EVENT_ID_MASK)
 #define fdbEventGroup(_event) ((FdbEventGroup_t)((((uint32_t)(_event)) >> FDB_EVENT_GROUP_SHIFT) & FDB_EVENT_GROUP_BITS))
 #define fdbEventCode(_event) ((FdbMsgCode_t)((_event) & FDB_EVENT_ID_MASK))
-#define fdbEventInGroup(_event, _group) (((_event) & FDB_EVENT_GROUP_MASK) == \
-                                         (((_group) & FDB_EVENT_GROUP_BITS) << FDB_EVENT_GROUP_SHIFT))
-#define fdbSameGroup(_event1, _event2) (((_event1) & FDB_EVENT_GROUP_MASK) == ((_event2) & FDB_EVENT_GROUP_MASK))
+#define fdbEventInGroup(_event, _group) (((uint32_t)(_event) & FDB_EVENT_GROUP_MASK) == \
+                                         (((uint32_t)(_group) & FDB_EVENT_GROUP_BITS) << FDB_EVENT_GROUP_SHIFT))
+#define fdbSameGroup(_event1, _event2) (((uint32_t)(_event1) & FDB_EVENT_GROUP_MASK) == ((uint32_t)(_event2) & FDB_EVENT_GROUP_MASK))
 
 #define FDB_DEFAULT_INSTANCE    0
 #define FDB_AUTO_INSTANCE_BEGIN 0x00ff0000
 #define FDB_AUTO_INSTANCE_END   (FDB_EVENT_ID_MASK - 1)
 #define FDB_ANY_INSTANCE        "x"
+#define FDB_ANY_INSTANCE_CHAR   'x'
 
 #define FDB_WATCHDOG_INTERVAL   2000
 #define FDB_WATCHDOG_RETRIES    5

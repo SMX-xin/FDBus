@@ -494,13 +494,13 @@ void CNameServer::onAllocServiceAddressReq(CBaseJob::Ptr &msg_ref)
 
     const char *svc_name = alloc_req.name().c_str();
     auto instance_id = alloc_req.instance_id();
-    if (fdbEventInGroup(instance_id, FDB_EVENT_ALL_GROUPS))
+    if (fdbIsGroup(instance_id))
     {
         bool wrap = false;
         while (1)
         {
-            instance_id = mInstanceIdAllocator++;
-            if (instance_id > FDB_AUTO_INSTANCE_END)
+            auto next_id = mInstanceIdAllocator++;
+            if (next_id > FDB_AUTO_INSTANCE_END)
             {
                 mInstanceIdAllocator = FDB_AUTO_INSTANCE_BEGIN;
                 if (wrap)
@@ -510,18 +510,18 @@ void CNameServer::onAllocServiceAddressReq(CBaseJob::Ptr &msg_ref)
                     return;
                 }
                 wrap = true;
+                continue;
             }
-            else if (!findService(svc_name, instance_id))
+            else
+            {
+                instance_id = fdbMergeEventCode(instance_id, next_id);
+            }
+
+            if (!findService(svc_name, instance_id))
             {
                 break;
             }
         }
-    }
-    else if (fdbIsGroup(instance_id))
-    {
-        LOG_E("CNameServer: service %s: group id is not allowed as instance id!\n", svc_name);
-        msg->status(msg_ref, FDB_ST_BAD_PARAMETER);
-        return;
     }
     else if (findService(svc_name, instance_id))
     {

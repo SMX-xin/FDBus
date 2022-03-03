@@ -58,7 +58,7 @@ public:
     }
     void addNotifyGroup(FdbEventGroup_t event_group, const char *filter = 0)
     {
-        addNotifyItem(fdbMakeEventGroup(event_group), filter);
+        addNotifyItem(fdbMakeGroupEvent(event_group), filter);
     }
 };
 
@@ -76,7 +76,7 @@ public:
     }
     void addTriggerGroup(FdbEventGroup_t event_group, const char *filter = 0)
     {
-        addTriggerItem(fdbMakeEventGroup(event_group), filter);
+        addTriggerItem(fdbMakeGroupEvent(event_group), filter);
     }
 };
 

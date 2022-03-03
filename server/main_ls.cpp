@@ -32,7 +32,7 @@ static int32_t ls_follow = 0;
 static int32_t ls_exportable_service = 0;
 static std::string ls_host_of_ns;
 static std::string ls_service_name;
-static FdbInstanceId_t ls_instance_id = fdbMakeEventGroup(FDB_EVENT_ALL_GROUPS);
+static FdbInstanceId_t ls_instance_id = fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS);
 
 class CNameServerProxy : public CBaseClient
 {
@@ -96,7 +96,7 @@ protected:
                         prev_host = host_addr.host_name().c_str();
                     }
                     std::cout << "    [" << service_addr.service_name()
-                              << ":" << std::hex << (uint32_t)service_addr.instance_id() << std::dec
+                              << ":0x" << std::hex << (uint32_t)service_addr.instance_id() << std::dec
                               << " (" << service_addr.endpoint_name() << "), pid: "
                               << service_addr.pid() << "]" << std::endl;
                     auto &addr_list = service_addr.address_list();
@@ -204,7 +204,7 @@ private:
             if (msg_addr_list.address_list().empty())
             {
                 std::cout << "[" << msg_addr_list.service_name()
-                          << ":" << std::hex << (uint32_t)msg_addr_list.instance_id() << std::dec
+                          << ":0x" << std::hex << (uint32_t)msg_addr_list.instance_id() << std::dec
                           << " (" << msg_addr_list.endpoint_name()
                           << ")]@" << msg_addr_list.host_name() << location
                           << " - Dropped" << std::endl;
@@ -212,7 +212,7 @@ private:
             else
             {
                 std::cout << "[" << msg_addr_list.service_name()
-                          << ":" << std::hex << (uint32_t)msg_addr_list.instance_id() << std::dec
+                          << ":0x" << std::hex << (uint32_t)msg_addr_list.instance_id() << std::dec
                           << " (" << msg_addr_list.endpoint_name()
                           << ")]@" << msg_addr_list.host_name() << location
                           << " - Online" << std::endl;
@@ -263,7 +263,7 @@ private:
                 prev_host_name = service_addr.host_name();
             }
             std::cout << prefix << "    [" << service_addr.service_name()
-                      << ":" << std::hex << (uint32_t)service_addr.instance_id() << std::dec
+                      << ":0x" << std::hex << (uint32_t)service_addr.instance_id() << std::dec
                       << " (" << service_addr.endpoint_name() << ")]" << std::endl;
             auto &addr_list = service_addr.address_list();
             for (auto addr_it = addr_list.vpool().begin();
@@ -329,25 +329,41 @@ int main(int argc, char **argv)
         std::cout << "    -p: show public service" << std::endl;
         std::cout << "    -s host name: specify the host whose information will be retrieved" << std::endl;
         std::cout << "    -n service name: specify the name of service to monitor (only valid with -f option)" << std::endl;
-        std::cout << "    -i instance id: specify the instance id to monitor; \"x\" means all instance (only valid with -f option)" << std::endl;
+        std::cout << "    -i instance id: specify the instance id to monitor; \"x\" suffixed means instance group (only valid with -f option)" << std::endl;
         return 0;
     }
     if (host)
     {
         ls_host_of_ns = host;
     }
+
     if (instance_id)
     {
-        std::string any_instance = FDB_ANY_INSTANCE;
-        if (any_instance == instance_id)
+        std::string inst_id = instance_id;
+        if (inst_id.back() == FDB_ANY_INSTANCE_CHAR)
         {
-            ls_instance_id = fdbMakeEventGroup(FDB_EVENT_ALL_GROUPS);
+            inst_id.pop_back();
+            uint32_t group_id = FDB_EVENT_ALL_GROUPS;
+            if (!inst_id.empty())
+            {
+                try
+                {
+                    group_id = std::stoi(inst_id);
+                }
+                catch (...)
+                {
+                    return -1;
+                }
+            }
+            ls_instance_id = fdbMakeGroupEvent(group_id);
+            std::cout << "Instance group ID: " << group_id << std::endl;
         }
         else
         {
             try
             {
                 ls_instance_id = std::stoi(instance_id);
+                std::cout << "Instance ID: " << ls_instance_id << std::endl;
             }
             catch (...)
             {

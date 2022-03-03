@@ -1010,7 +1010,7 @@ void CFdbBaseObject::broadcast(CFdbMessage *msg)
         mGroupSubscribeHandle.broadcast(msg, fdbMakeGroup(code));
         if (!fdbEventInGroup(code, FDB_EVENT_ALL_GROUPS))
         {
-            mGroupSubscribeHandle.broadcast(msg, fdbMakeEventGroup(FDB_EVENT_ALL_GROUPS));
+            mGroupSubscribeHandle.broadcast(msg, fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS));
         }
     }
 }
@@ -1034,7 +1034,7 @@ bool CFdbBaseObject::broadcast(CFdbMessage *msg, CFdbSession *session)
         }
         else
         {
-            return mGroupSubscribeHandle.broadcast(msg, session, fdbMakeEventGroup(FDB_EVENT_ALL_GROUPS));
+            return mGroupSubscribeHandle.broadcast(msg, session, fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS));
         }
     }
     else
@@ -1055,7 +1055,7 @@ void CFdbBaseObject::getSubscribeTable(FdbMsgCode_t code, tFdbFilterSets &filter
     mGroupSubscribeHandle.getSubscribeTable(fdbMakeGroup(code), filters);
     if (!fdbEventInGroup(code, FDB_EVENT_ALL_GROUPS))
     {
-        mGroupSubscribeHandle.getSubscribeTable(fdbMakeEventGroup(FDB_EVENT_ALL_GROUPS), filters);
+        mGroupSubscribeHandle.getSubscribeTable(fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS), filters);
     }
 }
 
@@ -1066,7 +1066,7 @@ void CFdbBaseObject::getSubscribeTable(FdbMsgCode_t code, CFdbSession *session,
     mGroupSubscribeHandle.getSubscribeTable(fdbMakeGroup(code), session, filter_tbl);
     if (!fdbEventInGroup(code, FDB_EVENT_ALL_GROUPS))
     {
-        mGroupSubscribeHandle.getSubscribeTable(fdbMakeEventGroup(FDB_EVENT_ALL_GROUPS), session, filter_tbl);
+        mGroupSubscribeHandle.getSubscribeTable(fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS), session, filter_tbl);
     }
 }
 
@@ -1077,7 +1077,7 @@ void CFdbBaseObject::getSubscribeTable(FdbMsgCode_t code, const char *filter,
     mGroupSubscribeHandle.getSubscribeTable(fdbMakeGroup(code), filter, session_tbl);
     if (!fdbEventInGroup(code, FDB_EVENT_ALL_GROUPS))
     {
-        mGroupSubscribeHandle.getSubscribeTable(fdbMakeEventGroup(FDB_EVENT_ALL_GROUPS), filter, session_tbl);
+        mGroupSubscribeHandle.getSubscribeTable(fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS), filter, session_tbl);
     }
 }
 
