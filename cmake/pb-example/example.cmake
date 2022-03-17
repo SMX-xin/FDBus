@@ -41,6 +41,10 @@ add_executable(generic-socket-udp
     ${PACKAGE_SOURCE_ROOT}/example/generic-socket/generic-socket-udp.cpp
 )
 
+add_executable(fdbdptest
+    ${PACKAGE_SOURCE_ROOT}/example/datapool/main-dp-test.cpp
+)
+
 install(TARGETS fdbobjtest
                 fdbjobtest
                 fdbclienttest
@@ -50,4 +54,5 @@ install(TARGETS fdbobjtest
                 generic-socket-server
                 generic-socket-client
                 generic-socket-udp
+                fdbdptest
                 RUNTIME DESTINATION usr/bin)

@@ -238,6 +238,11 @@ bool CLogProducer::checkLogEnabled(EFdbMessageType type,
         return false;
     }
 
+    if (!endpoint)
+    {
+        return true;
+    }
+
     const char *sender_name = endpoint->name().c_str();
     const char *bus_name = endpoint->nsName().c_str();
     if (!mLogEndpointWhiteList.empty() || !mLogBusnameWhiteList.empty())

@@ -169,6 +169,7 @@ private:
     friend class CBaseHostProxy;
     friend class CIntraHostProxy;
     friend class CNameServer;
+    friend class CDataPool;
 };
 
 }

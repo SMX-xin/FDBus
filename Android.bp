@@ -58,6 +58,9 @@ SRC_FILES = [
     "log/CFdbLogCache.cpp",
     "utils/cJSON/cJSON.c",
     "fdbus/CFdbAFComponent.cpp",
+    "datapool/CDataPool.cpp",
+    "datapool/CDpClient.cpp",
+    "datapool/CDpServer.cpp",
 ]
 
 FDB_PROTO_DIR = "example/idl"

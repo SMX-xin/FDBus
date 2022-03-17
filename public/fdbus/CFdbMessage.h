@@ -753,6 +753,7 @@ private:
         mStringData = sender_name ? "" : sender_name;
     }
     void callbackWithAutoReply(CBaseJob::Ptr &msg_ref, tCallableFn &func);
+    bool subscribeNoQueue(int32_t timeout);
 
     EFdbMessageType mType;
     FdbMsgCode_t mCode;
@@ -790,6 +791,8 @@ private:
     friend class CEventSubscribeHandle;
     friend class CFdbLogCache;
     friend class CFdbMsgDispatcher;
+    friend class CFdbSetEvtDispatcher;
+    friend class CDataPool;
 };
 
 typedef CFdbMessage CBaseMessage;

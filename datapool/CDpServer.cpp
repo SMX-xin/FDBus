@@ -1,0 +1,167 @@
+/*
+ * Copyright (C) 2015   Jeremy Chen jeremy_cz@yahoo.com
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+#include <fdbus/CDataPool.h>
+//#include <fdbus/CFdbMessage.h>
+#include "CDpServer.h"
+
+namespace ipc {
+namespace fdbus {
+
+CDpServer::CCtrlChannel::CCtrlChannel(CDpServer *dp_server)
+    : CFdbBaseObject("DP_Publisher")
+    , mDpServer(dp_server)
+{
+}
+
+void CDpServer::CCtrlChannel::bindToDpServer()
+{
+    bind(mDpServer, CTRL_OBJ);
+}
+
+void CDpServer::CCtrlChannel::onInvoke(CBaseJob::Ptr &msg_ref)
+{
+    auto msg = castToMessage<CBaseMessage *>(msg_ref);
+
+    switch (msg->code())
+    {
+        case REQ_QUERY_TOPICS:
+        {
+            FdbMsgTopicsQuery query;
+            mDpServer->mPool->getTopicList(&query.mOwnedTopics, &query.mAvailableTopics);
+            CFdbParcelableBuilder builder(query);
+            msg->reply(msg_ref, builder);
+        }
+        break;
+        default:
+        break;
+    }
+}
+
+void CDpServer::CCtrlChannel::onSubscribe(CBaseJob::Ptr &msg_ref)
+{
+    auto msg = castToMessage<CFdbMessage *>(msg_ref);
+    const CFdbMsgSubscribeItem *sub_item;
+    /* iterate all message id subscribed */
+    FDB_BEGIN_FOREACH_SIGNAL(msg, sub_item)
+    {
+        switch (sub_item->msg_code())
+        {
+            case NTF_TOPIC_CREATED:
+            {
+                FdbMsgTopics topic_list;
+                mDpServer->populateTopicList(topic_list);
+                CFdbParcelableBuilder builder(topic_list);
+                msg->broadcast(NTF_TOPIC_CREATED, builder);
+            }
+            break;
+            default:
+            break;
+        }
+    }
+    FDB_END_FOREACH_SIGNAL()
+}
+
+CDpServer::CDpServer(CDataPool *pool, const char *ep_name, CBaseWorker *handle_worker,
+                     CFdbBaseContext *context)
+    : CBaseServer(ep_name, handle_worker, context)
+    , mCtrlChannel(this)
+    , mPool(pool)
+{
+    enableEventCache(true);
+    mCtrlChannel.bindToDpServer();
+}
+
+void CDpServer::populateTopicList(FdbMsgTopics &topic_list)
+{
+    topic_list.fromTopicInfo(mTopicTbl);
+}
+
+bool CDpServer::topicCreated(FdbMsgCode_t id, const char *topic)
+{
+    auto it_id = mTopicTbl.find(topic);
+    if (it_id != mTopicTbl.end())
+    {
+        auto it_subscribed = it_id->second.find(id);
+        if (it_subscribed != it_id->second.end())
+        {
+            return true;
+        }
+    }
+    return false;
+}
+
+bool CDpServer::publishData(CFdbMessage *msg)
+{
+    if (!topicCreated(msg->code(), msg->topic().c_str()))
+    {
+        return false;
+    }
+
+    publishNoQueue(msg);
+    return true;
+}
+
+bool CDpServer::createData(FdbMsgCode_t id, const char *topic, tDispatcherCallbackFn modify_listener)
+{
+    if (!topic)
+    {
+        topic = "";
+    }
+
+    if (topicCreated(id, topic))
+    {
+        return true;
+    }
+
+    auto &topic_info = mTopicTbl[topic][id];
+    topic_info.mTopic = topic;
+    topic_info.mCode = id;
+    topic_info.mPoolName = name();
+    topic_info.mDomainId = mPool->domainId();
+
+    CFdbSetEvtDispatcher::CSetEvtHandleTbl setevt_tbl;
+    setevt_tbl.add(id, modify_listener, worker(), topic);
+    doRegisterSetEvtHandle(setevt_tbl);
+
+    // broadcast updated topic table
+    FdbMsgTopics topic_list;
+    populateTopicList(topic_list);
+    CFdbParcelableBuilder builder(topic_list);
+    mCtrlChannel.broadcast(NTF_TOPIC_CREATED, builder);
+    return true;
+}
+
+void CDpServer::destroyData(FdbMsgCode_t id, const char *topic)
+{
+    auto it_id = mTopicTbl.find(topic);
+    if (it_id != mTopicTbl.end())
+    {
+        auto it_subscribed = it_id->second.find(id);
+        if (it_subscribed != it_id->second.end())
+        {
+            it_id->second.erase(it_subscribed);
+        }
+        if (it_id->second.empty())
+        {
+            mTopicTbl.erase(it_id);
+        }
+    }
+}
+
+}
+}
+

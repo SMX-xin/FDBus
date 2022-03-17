@@ -107,6 +107,7 @@ endif()
 file(GLOB_RECURSE SOCKET_SOURCES "${PACKAGE_SOURCE_ROOT}/platform/socket/*.cpp")
 file(GLOB UTILS_SOURCES "${PACKAGE_SOURCE_ROOT}/utils/*.cpp")
 file(GLOB WORKER_SOURCES "${PACKAGE_SOURCE_ROOT}/worker/*.cpp")
+file(GLOB DATAPOOL_SOURCES "${PACKAGE_SOURCE_ROOT}/datapool/*.cpp")
 
 file(GLOB PUBLIC_HEADERS "${PACKAGE_SOURCE_ROOT}/fdbus/*.h")
 
@@ -160,6 +161,7 @@ add_library(fdbus ${LIB_BUILD_TYPE}
                   ${WORKER_SOURCES}
                   ${OTHER_SOURCES}
                   ${SECURITY_SOURCES}
+                  ${DATAPOOL_SOURCES}
 )
 if (fdbus_SEC_USING_SSL)
 if (MSVC)

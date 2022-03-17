@@ -867,7 +867,7 @@ public:
                              CFdbEventDispatcher::tRegistryHandleTbl *reg_handle = 0);
 
     bool registerMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
-    bool registerSetEvtHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
+    bool registerSetEvtHandle(const CFdbSetEvtDispatcher::CSetEvtHandleTbl &setevt_tbl);
 protected:
     std::string mName;
     CBaseEndpoint *mEndpoint; // Which endpoint the object belongs to
@@ -997,6 +997,8 @@ protected:
                         const char *log_data, bool force_update, EFdbQOS qos);
     bool publishNoQueue(FdbMsgCode_t code, const char *topic, const void *buffer,
                         int32_t size, CFdbSession *session);
+    bool publishNoQueue(CFdbMessage *msg);
+    bool setNoQueue(CFdbMessage *msg);
     void publishCachedEvents(CFdbSession *session);
     void getDroppedProcesses(CFdbMsgProcessList &process_list);
 private:
@@ -1022,9 +1024,9 @@ private:
     FdbSessionId_t mFixedSid;
     EventCacheTable_t mEventCache;
 
-    CFdbEventDispatcher mEvtDispather;
+    CFdbEventDispatcher mEventDispather;
     CFdbMsgDispatcher mMsgDispather;
-    CFdbMsgDispatcher mSetEvtDispather;
+    CFdbSetEvtDispatcher mSetEvtDispather;
 
     tConnCallbackTbl mConnCallbackTbl;
     tRegEntryId mRegIdAllocator;
@@ -1113,11 +1115,16 @@ private:
                          CFdbEventDispatcher::tRegistryHandleTbl *reg_handle);
 
     bool doRegisterMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
-    bool doRegisterEvtHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
+    bool doRegisterSetEvtHandle(const CFdbSetEvtDispatcher::CSetEvtHandleTbl &setevt_tbl);
 
     void callRegisterConnNotification(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
     void callRegisterMsgHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
     void callRegisterEventHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
+    void callRegisterSetEvtHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
+
+    bool subscribeNoQueue(CFdbMsgSubscribeList &msg_list
+                        , CFdbMessage *msg
+                        , int32_t timeout = 0);
 
     friend class COnOnlineJob;
     friend class CBindObjectJob;
@@ -1144,7 +1151,10 @@ private:
     friend class CFdbAFComponent;
     friend class CRegisterEventHandleJob;
     friend class CRegisterMsgHandleJob;
+    friend class CRegisterSetEvtHandleJob;
     friend class CRegisterConnNotificationJob;
+    friend class CDpClient;
+    friend class CDpServer;
 };
 
 }

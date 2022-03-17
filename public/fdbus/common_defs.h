@@ -34,12 +34,14 @@ typedef uint32_t FdbObjectId_t;
 typedef uint8_t FdbEventGroup_t;
 typedef uint16_t FdbContextId_t;
 typedef int32_t FdbInstanceId_t;
+typedef uint8_t FdbDomainId_t;
 
 #define FDB_NAME_SERVER_NAME            "org.fdbus.name-server"
 #define FDB_HOST_SERVER_NAME            "org.fdbus.host-server"
 #define FDB_LOG_SERVER_NAME             "org.fdbus.log-server"
 #define FDB_NOTIFICATION_CENTER_NAME    "org.fdbus.notification-center"
 #define FDB_XTEST_NAME                  "org.fdbus.xtest-server"
+#define FDB_DATAPOOL_SERVER_NAME        "org.fdbus.datapool"
 
 #define FDB_URL_TCP_IND "tcp"
 #define FDB_URL_IPC_IND "ipc"
@@ -230,6 +232,8 @@ typedef uint8_t fdb_bool_t;
 #define FDB_EXPORTABLE_SITE             9 // visible insied a site
 #define FDB_EXPORTABLE_CUSTOM_BEGIN     10 // from here exportable level can be customized
 #define FDB_EXPORTABLE_ANY              INT32_MAX
+
+#define FDB_DEFAULT_DOMAIN              0
 
 enum EFdbSecureType
 {

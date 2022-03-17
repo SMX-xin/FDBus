@@ -60,4 +60,8 @@ add_executable(lsevt
     ${PACKAGE_SOURCE_ROOT}/server/main_le.cpp
 )
 
-install(TARGETS name_server host_server lssvc lshost lsclt logsvc logviewer fdbxclient fdbxserver ntfcenter lsevt RUNTIME DESTINATION usr/bin)
+add_executable(lsdp
+    ${PACKAGE_SOURCE_ROOT}/server/main_ld.cpp
+)
+
+install(TARGETS name_server host_server lssvc lshost lsclt logsvc logviewer fdbxclient fdbxserver ntfcenter lsevt lsdp RUNTIME DESTINATION usr/bin)

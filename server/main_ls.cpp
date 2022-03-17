@@ -96,7 +96,8 @@ protected:
                         prev_host = host_addr.host_name().c_str();
                     }
                     std::cout << "    [" << service_addr.service_name()
-                              << ":0x" << std::hex << (uint32_t)service_addr.instance_id() << std::dec
+                              << ":" << (uint32_t)service_addr.instance_id()
+                              << "(0x" << std::hex << (uint32_t)service_addr.instance_id() << ")" << std::dec
                               << " (" << service_addr.endpoint_name() << "), pid: "
                               << service_addr.pid() << "]" << std::endl;
                     auto &addr_list = service_addr.address_list();

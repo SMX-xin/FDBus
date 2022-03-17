@@ -338,8 +338,17 @@ void CBaseSocketFactory::buildUrl(std::string &url, uint32_t uds_id, const char 
 void CBaseSocketFactory::buildUrl(std::string &url, const char *svc_name, FdbInstanceId_t instance_id)
 {
     url = FDB_URL_SVC;
-    url = url + ":" + svc_name;
-    if (instance_id != FDB_DEFAULT_INSTANCE)
+    url = url + svc_name;
+    if (instance_id == FDB_DEFAULT_INSTANCE)
+    {
+        return;
+    }
+    if (fdbIsGroup(instance_id))
+    {
+        url = url + ":" + std::to_string((uint32_t)fdbEventGroup(instance_id));
+        url = url + FDB_ANY_INSTANCE;
+    }
+    else
     {
         url = url + ":" + std::to_string((uint32_t)instance_id);
     }

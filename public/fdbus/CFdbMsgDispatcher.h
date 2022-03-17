@@ -123,6 +123,43 @@ private:
     tRegistryTbl mRegistryTbl;
 };
 
+class CFdbSetEvtDispatcher
+{
+private:
+    struct CSetEvtHandleItem
+    {
+        FdbMsgCode_t mCode;
+        tDispatcherCallbackFn mCallback;
+        std::string mTopic;
+        CBaseWorker *mWorker;
+    };
+    typedef std::vector<CSetEvtHandleItem> tSetEvtHandleTbl;
+public:
+    typedef std::map<std::string, CSetEvtHandleItem> tTopicList;
+    typedef std::map<FdbMsgCode_t, tTopicList> tRegistryTbl;
+
+    class CSetEvtHandleTbl
+    {
+    public:
+        bool add(FdbMsgCode_t code, tDispatcherCallbackFn callback,
+                 CBaseWorker *worker = 0, const char *topic = "");
+        const tSetEvtHandleTbl &getSetEvtHandleTbl() const
+        {
+            return mTable;
+        }
+    private:
+        tSetEvtHandleTbl mTable;
+    friend class CFdbSetEvtDispatcher;
+    };
+    bool registerCallback(const CSetEvtHandleTbl &handle_tbl);
+    bool unregisterCallback(FdbMsgCode_t code, const char *topic)
+    {return true;}
+    bool processMessage(CBaseJob::Ptr &msg_ref, CFdbBaseObject *obj);
+private:
+    CSetEvtHandleItem *findHandle(FdbMsgCode_t msg_code, const char *topic);
+    tRegistryTbl mRegistryTbl;
+};
+
 class CFdbEventDispatcher
 {
 private:
@@ -146,6 +183,8 @@ public:
     public:
         bool add(FdbMsgCode_t code, tDispatcherCallbackFn callback,
                  CBaseWorker *worker = 0, const char *topic = "");
+        bool addGroup(FdbMsgCode_t group, tDispatcherCallbackFn callback,
+                 CBaseWorker *worker = 0, const char *topic = "");
         const tEvtHandleTbl &getEvtHandleTbl() const
         {
             return mTable;
@@ -161,7 +200,7 @@ public:
     void registerCallback(const CEvtHandleTbl &evt_tbl, tRegistryHandleTbl *registered_evt_tbl);
     bool unregisterCallback(tRegEntryId id)
     {return true;}
-    bool processMessage(CBaseJob::Ptr &msg_ref, CFdbBaseObject *obj, 
+    bool processMessage(CBaseJob::Ptr &msg_ref, FdbMsgCode_t code, CFdbBaseObject *obj, 
                         const tRegistryHandleTbl *registered_evt_tbl = 0);
     void dumpEvents(tEvtHandleTbl &event_table);
 

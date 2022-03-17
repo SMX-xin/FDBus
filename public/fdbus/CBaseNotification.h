@@ -68,7 +68,7 @@ protected:
     /*
      * run() will be executed once the specified event happens.
      */
-    virtual void run(T &data) {}
+    virtual void run(T &data) = 0;
     
 private:
     FdbEventCode_t mEvent;

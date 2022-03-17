@@ -33,7 +33,18 @@ using namespace ipc::fdbus;
 
 #if 1
 CBaseNotificationCenter<void *> nc;
-CBaseNotification<void *> nf;
+class myNotification : public CBaseNotification<void*>
+{
+protected:
+    /*
+     * run() will be executed once the specified event happens.
+     */
+    void run(void *& data)
+    {
+    }
+
+};
+myNotification nf;
 
 class ntf_test
 {
@@ -645,12 +656,12 @@ int main(int argc, char **argv)
         { FDB_OPTION_STRING, "root_ca", 'r', &root_ca },
         { FDB_OPTION_BOOLEAN, "help", 'h', &help }
     };
+    fdb_parse_options(core_options, ARRAY_LENGTH(core_options), &argc, argv);
     if (help)
     {
         printf("Usage: cmd [-s server1,server2,...][ -c client1,client2,...]\n");
         return 0;
     }
-    fdb_parse_options(core_options, ARRAY_LENGTH(core_options), &argc, argv);
     uint32_t nr_servers = 0;
     char **server_list = servers ? strsplit(servers, ",", &nr_servers) : 0;
     uint32_t nr_clients = 0;

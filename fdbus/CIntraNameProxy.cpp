@@ -77,7 +77,14 @@ CIntraNameProxy::ConnectAddrSubscriber::ConnectAddrSubscriber(CIntraNameProxy *n
 
 void CIntraNameProxy::ConnectAddrSubscriber::onBroadcast(CBaseJob::Ptr &msg_ref)
 {
-    mNsProxy->onServiceBroadcast(msg_ref, mType);
+    if (mType == INTRA_NORMAL)
+    {
+        mNsProxy->onServiceBroadcast(msg_ref);
+    }
+    else if (mType == INTRA_MONITOR)
+    {
+        CFdbBaseObject::onBroadcast(msg_ref);
+    }
 }
 
 void CIntraNameProxy::ConnectAddrSubscriber::connectWithProxy()
@@ -109,9 +116,7 @@ CIntraNameProxy::CIntraNameProxy()
     : mHostNameNtfCenter(this)
     , mNsWatchdogListener(0)
     , mIntraNormalSubscriber(this, INTRA_NORMAL, "SVC subscriber")
-#if CONFIG_SERVICE_MONITOR
     , mIntraMonitorSubscriber(this, INTRA_MONITOR, "SVC monitor")
-#endif
     , mBindAddrSubscriber(this, "Bind address Subscriber")
 {
     mName  = std::to_string(CBaseThread::getPid());
@@ -124,10 +129,8 @@ CIntraNameProxy::CIntraNameProxy()
     worker(mContext);
 
     mIntraNormalSubscriber.connectWithProxy();
-#if CONFIG_SERVICE_MONITOR
-    mIntraMonitorSubscriber.connectWithProxy();
-#endif
     mBindAddrSubscriber.connectWithProxy();
+    mIntraMonitorSubscriber.connectWithProxy();
 }
 
 void CIntraNameProxy::listenOnService(FdbInstanceId_t instance_id, const char *svc_name,
@@ -380,21 +383,18 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
     }
 }
 
-void CIntraNameProxy::onServiceBroadcast(CBaseJob::Ptr &msg_ref, SubscribeType subscribe_type)
+void CIntraNameProxy::onServiceBroadcast(CBaseJob::Ptr &msg_ref)
 {
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
-    if (subscribe_type == INTRA_NORMAL)
+    FdbContextId_t ctx_id = FDB_INVALID_ID;
+    FdbEndpointId_t ep_id = FDB_INVALID_ID;
+    if (msg->isInitialResponse() && (msg->getTypeId() == FDB_MSG_TYPE_NSP_SUBSCRIBE))
     {
-        FdbContextId_t ctx_id = FDB_INVALID_ID;
-        FdbEndpointId_t ep_id = FDB_INVALID_ID;
-        if (msg->isInitialResponse() && (msg->getTypeId() == FDB_MSG_TYPE_NSP_SUBSCRIBE))
-        {
-            auto nsp_msg = castToMessage<CNSProxyMsg *>(msg_ref);
-            ctx_id = nsp_msg->mReqCtxId;
-            ep_id = nsp_msg->mReqEpId;
-        }
-        connectToServer(msg, ctx_id, ep_id);
+        auto nsp_msg = fdb_dynamic_cast_if_available<CNSProxyMsg *>(msg);
+        ctx_id = nsp_msg->mReqCtxId;
+        ep_id = nsp_msg->mReqEpId;
     }
+    connectToServer(msg, ctx_id, ep_id);
 }
 
 void CIntraNameProxy::onBroadcast(CBaseJob::Ptr &msg_ref)
@@ -631,37 +631,35 @@ void CIntraNameProxy::registerHostNameReadyNotify(CBaseNotification<CHostNameRea
     mHostNameNtfCenter.subscribe(ntf);
 }
 
-void CIntraNameProxy::registerServiceNotify(CBaseNotification<FdbMsgAddressList> *notification,
-                                            FdbInstanceId_t instance_id, const char *svc_name)
+void CIntraNameProxy::monitorService(CBaseNotification<FdbMsgAddressList> *notification,
+                                     const char *svc_name, FdbInstanceId_t instance_id)
 {
-#if CONFIG_SERVICE_MONITOR
-    CBaseNotification<FdbMsgAddressList>::Ptr ntf(notification);
-    mSvcListNtfCenter.subscribe(ntf);
+    mSvcListNtfCenter.subscribe(notification);
 
-    CFdbMsgSubscribeList subscribe_list;
-    subscribe_list.addNotifyItem(instance_id, svc_name);
-    mIntraMonitorSubscriber.subscribe(subscribe_list);
-#endif
+    CFdbEventDispatcher::CEvtHandleTbl evt_tbl;
+    evt_tbl.add(instance_id, [this](CBaseJob::Ptr &msg_ref, CFdbBaseObject *obj)
+        {
+            auto msg = castToMessage<CFdbMessage *>(msg_ref);
+            this->notifySvcOnlineMonitor(msg);
+        }, 0, svc_name);
+
+    mIntraMonitorSubscriber.registerEventHandle(evt_tbl);
 }
 
-void CIntraNameProxy::unregisterServiceNotify(CBaseNotification<FdbMsgAddressList> *notification,
-                                              FdbInstanceId_t instance_id, const char *svc_name)
+void CIntraNameProxy::removeServiceMonitor(CBaseNotification<FdbMsgAddressList> *notification,
+                                           const char *svc_name, FdbInstanceId_t instance_id)
 {
-#if CONFIG_SERVICE_MONITOR
     CBaseNotification<FdbMsgAddressList>::Ptr ntf(notification);
     mSvcListNtfCenter.unsubscribe(ntf);
-
-    CFdbMsgSubscribeList subscribe_list;
-    subscribe_list.addNotifyItem(instance_id, svc_name);
-    mIntraMonitorSubscriber.unsubscribe(subscribe_list);
-#endif
+    // TODO remove from event handle table
 }
 
 class CRegisterWatchdogJob : public CBaseJob
 {
 public:
-    CRegisterWatchdogJob(tNsWatchdogListenerFn &watchdog_listener)
+    CRegisterWatchdogJob(CIntraNameProxy *ns_proxy, tNsWatchdogListenerFn &watchdog_listener)
         : CBaseJob(JOB_FORCE_RUN)
+        , mNsProxy(ns_proxy)
         , mWatchdogListener(watchdog_listener)
     {
 
@@ -669,13 +667,10 @@ public:
 protected:
     void run(CBaseWorker *worker, Ptr &ref)
     {
-        auto proxy = FDB_CONTEXT->getNameProxy();
-        if (proxy)
-        {
-            proxy->doRegisterNsWatchdogListener(mWatchdogListener);
-        }
+        mNsProxy->doRegisterNsWatchdogListener(mWatchdogListener);
     }
 private:
+    CIntraNameProxy *mNsProxy;
     tNsWatchdogListenerFn mWatchdogListener;
 };
 
@@ -694,7 +689,7 @@ void CIntraNameProxy::registerNsWatchdogListener(tNsWatchdogListenerFn &watchdog
 {
     if (watchdog_listener)
     {
-        mContext->sendAsync(new CRegisterWatchdogJob(watchdog_listener));
+        mContext->sendAsync(new CRegisterWatchdogJob(this, watchdog_listener));
     }
 }
 
@@ -805,6 +800,7 @@ void CIntraNameProxy::connectToServer(CFdbMessage *msg, FdbContextId_t ctx_id, F
         CFdbParcelableParser parser(job->mAddressList);
         if (!msg->deserialize(parser))
         {
+            delete job;
             return;
         }
 
@@ -888,5 +884,17 @@ void CIntraNameProxy::queryServiceAddress()
         it->second->sendAsyncEndeavor(new CQueryServiceAddressJob(this));
     }
 }
+
+void CIntraNameProxy::notifySvcOnlineMonitor(CFdbMessage *msg)
+{
+    FdbMsgAddressList svc_addr_list;
+    CFdbParcelableParser parser(svc_addr_list);
+    if (!msg->deserialize(parser))
+    {
+        return;
+    }
+    mSvcListNtfCenter.notify(svc_addr_list);
+}
+
 }
 }

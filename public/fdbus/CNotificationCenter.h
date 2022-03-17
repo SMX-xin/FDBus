@@ -60,7 +60,13 @@ public:
         
         return ret.second;
     }
-    
+
+    bool subscribe(CBaseNotification<T> *notification)
+    {
+        typename CBaseNotification<T>::Ptr ntf(notification);
+        return subscribe(ntf);
+    }
+
     /*
      * Unsubscribe an event: CBaseNotification::run() will no long run and 'notification'
      * is released by CBaseNotificationCenter.
@@ -69,10 +75,18 @@ public:
     {
         FdbEventCode_t event = notification->event();
         std::lock_guard<std::mutex> _l(mMutex);
-    	mNtfTbl[event].erase(notification);
-        if (mNtfTbl[event].empty())
+        auto it1 = mNtfTbl.find(event);
+        if (it1 != mNtfTbl.end())
         {
-            mNtfTbl.erase(event);
+            auto it2 = it1->second.find(notification);
+            if (it2 != it1->second.end())
+            {
+                it1->second.erase(it2);
+            }
+            if (it1->second.empty())
+            {
+                mNtfTbl.erase(it1);
+            }
         }
     }
     

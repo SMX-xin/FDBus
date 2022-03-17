@@ -23,6 +23,7 @@
 #include <fdbus/CFdbIfMsgTokens.h>
 #include <fdbus/CBaseSysDep.h>
 #include <fdbus/CFdbToken.h>
+#include <fdbus/CSocketImp.h>
 
 namespace ipc {
 namespace fdbus {

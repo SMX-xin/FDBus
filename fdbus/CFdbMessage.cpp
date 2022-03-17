@@ -32,6 +32,7 @@ namespace ipc {
 namespace fdbus {
 #define FDB_MSG_TX_SYNC         (1 << 0)
 #define FDB_MSG_TX_NO_REPLY     (1 << 1)
+#define FDB_MSG_TX_NO_QUEUE     (1 << 2)
 #define FDB_MAX_STATUS_SIZE     1024
 
 class CMessageTimer : public CBaseLoopTimer
@@ -418,7 +419,7 @@ bool CFdbMessage::submit(CBaseJob::Ptr &msg_ref
     bool sync = !!(tx_flag & FDB_MSG_TX_SYNC);
     if (sync && mContext->isSelf())
     {
-        LOG_E("CFdbMessage: Cannot send sychronously from context!\n");
+        setStatusMsg(FDB_ST_UNABLE_TO_SEND, "Cannot send sychronously from context");
         return false;
     }
 
@@ -439,17 +440,24 @@ bool CFdbMessage::submit(CBaseJob::Ptr &msg_ref
         }
     }
 
-    setCallable(std::bind(&CFdbMessage::dispatchMsg, this, _1));
-
-    bool ret;
-    if (sync)
+    bool ret = true;
+    if (tx_flag & FDB_MSG_TX_NO_QUEUE)
     {
-        ret = mContext->sendSync(msg_ref);
+        dispatchMsg(msg_ref);
     }
     else
     {
-        ret = mContext->sendAsync(msg_ref);
+        setCallable(std::bind(&CFdbMessage::dispatchMsg, this, _1));
+        if (sync)
+        {
+            ret = mContext->sendSync(msg_ref);
+        }
+        else
+        {
+            ret = mContext->sendAsync(msg_ref);
+        }
     }
+
     if (!ret)
     {
         setStatusMsg(FDB_ST_UNABLE_TO_SEND, "Fail to send job to context");
@@ -580,6 +588,12 @@ bool CFdbMessage::subscribe(int32_t timeout)
     return subscribe(msg_ref, 0, FDB_CODE_SUBSCRIBE, timeout);
 }
 
+bool CFdbMessage::subscribeNoQueue(int32_t timeout)
+{
+    CBaseJob::Ptr msg_ref(this);
+    return subscribe(msg_ref, FDB_MSG_TX_NO_QUEUE, FDB_CODE_SUBSCRIBE, timeout);
+}
+
 bool CFdbMessage::subscribe(CBaseJob::Ptr &msg_ref, int32_t timeout)
 {
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
@@ -672,10 +686,7 @@ bool CFdbMessage::serialize(IFdbMsgBuilder &data, const CFdbBaseObject *object)
     mOffset = 0;
     mHeadSize = mMaxHeadSize;
 
-    if (object)
-    {
-        checkLogEnabled(object);
-    }
+    checkLogEnabled(object);
     
     mFlag |= MSG_FLAG_EXTERNAL_BUFFER;
     int32_t size = data.build();
@@ -693,10 +704,7 @@ bool CFdbMessage::serialize(IFdbMsgBuilder &data, const CFdbBaseObject *object)
         }
     }
 
-    if (object)
-    {
-        checkLogEnabled(object);
-    }
+    checkLogEnabled(object);
 
     if (mFlag & MSG_FLAG_ENABLE_LOG)
     {
@@ -714,10 +722,7 @@ bool CFdbMessage::serialize(const void *buffer, int32_t size, const CFdbBaseObje
     mOffset = 0;
     mHeadSize = mMaxHeadSize;
 
-    if (object)
-    {
-        checkLogEnabled(object);
-    }
+    checkLogEnabled(object);
     
     mFlag |= MSG_FLAG_EXTERNAL_BUFFER;
     mPayloadSize = size;
@@ -1076,6 +1081,19 @@ void CFdbMessage::clearLogData()
 
 void CFdbMessage::checkLogEnabled(const CFdbBaseObject *object)
 {
+    if (!object)
+    {
+        if (!(mFlag & MSG_FLAG_ENABLE_LOG))
+        {
+            CLogProducer *logger = FDB_CONTEXT->getLogger();
+            if (logger && logger->checkLogEnabled(mType, mStringData.c_str(), 0))
+            {
+                mFlag |= MSG_FLAG_ENABLE_LOG;
+            }
+        }
+        return;
+    }
+
     if (!object->logEnabled())
     {
         return;

@@ -111,7 +111,7 @@ bool CFdbContext::destroy()
 
 CIntraNameProxy *CFdbContext::getNameProxy()
 {
-    return (mNameProxy && mNameProxy->connected()) ? mNameProxy : 0;
+    return mNameProxy;
 }
 
 CLogProducer *CFdbContext::getLogger()

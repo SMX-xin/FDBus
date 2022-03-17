@@ -199,6 +199,7 @@ void CBaseEndpoint::checkAutoRemove()
 {
     if (autoRemove() && !getSessionCount())
     {
+        prepareDestroy();
         delete this;
     }
 }

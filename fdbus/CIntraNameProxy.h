@@ -24,8 +24,6 @@
 #include <fdbus/CMethodJob.h>
 #include <fdbus/CBaseNameProxy.h>
 
-#define CONFIG_SERVICE_MONITOR  0
-
 namespace ipc {
 namespace fdbus {
 class CFdbBaseContext;
@@ -56,11 +54,12 @@ public:
     }
     void registerHostNameReadyNotify(CBaseNotification<CHostNameReady> *notification);
     void registerNsWatchdogListener(tNsWatchdogListenerFn &watchdog_listener);
-    void registerServiceNotify(CBaseNotification<FdbMsgAddressList> *notification,
-                               FdbInstanceId_t instance_id, const char *svc_name);
-    void unregisterServiceNotify(CBaseNotification<FdbMsgAddressList> *notification,
-                               FdbInstanceId_t instance_id, const char *svc_name);
-    
+    void monitorService(CBaseNotification<FdbMsgAddressList> *notification,
+                        const char *svc_name,
+                        FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE);
+    void removeServiceMonitor(CBaseNotification<FdbMsgAddressList> *notification,
+                              const char *svc_name,
+                              FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE);
 protected:
     void onReply(CBaseJob::Ptr &msg_ref);
     void onBroadcast(CBaseJob::Ptr &msg_ref);
@@ -119,10 +118,8 @@ private:
     tNsWatchdogListenerFn mNsWatchdogListener;
 
     ConnectAddrSubscriber mIntraNormalSubscriber;
-#if CONFIG_SERVICE_MONITOR
     ConnectAddrSubscriber mIntraMonitorSubscriber;
     CBaseNotificationCenter<FdbMsgAddressList> mSvcListNtfCenter;
-#endif
     BindAddrSubscriber mBindAddrSubscriber;
 
     void doConnectToServer(CFdbBaseContext *context, FdbEndpointId_t ep_id,
@@ -136,7 +133,8 @@ private:
     void callConnectToServer(CBaseWorker *worker, CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref);
     void callBindAddress(CBaseWorker *worker, CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref);
     void callQueryServiceAddress(CBaseWorker *worker, CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref);
-    void onServiceBroadcast(CBaseJob::Ptr &msg_ref, SubscribeType subscribe_type);
+    void onServiceBroadcast(CBaseJob::Ptr &msg_ref);
+    void notifySvcOnlineMonitor(CFdbMessage *msg);
 
     friend class CRegisterWatchdogJob;
     friend class CConnectToServerJob;
