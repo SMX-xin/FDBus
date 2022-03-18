@@ -213,6 +213,71 @@ void CIntraNameProxy::unregisterService(CBaseEndpoint *endpoint)
     send(REQ_UNREGISTER_SERVICE, builder);
 }
 
+void CIntraNameProxy::doConnectToAddress(CBaseClient *client,
+                                         FdbMsgAddressList &msg_addr_list,
+                                         bool &udp_failure,
+                                         bool &udp_success,
+                                         bool &tcp_failure)
+{
+    // for client, size of addr_list is always 1, which is ensured by name server
+    auto &addr_list = msg_addr_list.address_list();
+    const char *svc_name = msg_addr_list.service_name().c_str();
+    const char *host_name = msg_addr_list.host_name().c_str();
+    auto instance_id = msg_addr_list.instance_id();
+
+    if (fdbIsGroup(client->instanceId()))
+    {
+        client->setInstanceId(instance_id);
+    }
+    if (msg_addr_list.has_token_list())
+    {
+        client->importTokens(msg_addr_list.token_list().tokens());
+    }
+
+    client->local(msg_addr_list.is_local());
+
+    //TODO: put secure address before normal address 
+    for (auto it = addr_list.vpool().begin(); it != addr_list.vpool().end(); ++it)
+    {
+        int32_t udp_port = FDB_INET_PORT_INVALID;
+        if (it->has_udp_port())
+        {
+            udp_port = it->udp_port();
+        }
+
+        auto session_container = client->doConnect(it->tcp_ipc_url().c_str(),
+                                                   host_name, udp_port);
+        if (session_container)
+        {
+            session_container->setInterfaceId(it->interface_id());
+            if (client->UDPEnabled() && (it->address_type() != FDB_SOCKET_IPC)
+                && (udp_port > FDB_INET_PORT_NOBIND))
+            {
+                CFdbSocketInfo socket_info;
+                if (!session_container->getUDPSocketInfo(socket_info) ||
+                    (!FDB_VALID_PORT(socket_info.mAddress->mPort)))
+                {
+                    udp_failure = true;
+                    LOG_I("CIntraNameProxy: Server: %s:%d, address %s UDP %d is connected but UDP fail.\n",
+                          svc_name, instance_id, it->tcp_ipc_url().c_str(), udp_port);
+                }
+                else
+                {
+                    udp_success = true;
+                    LOG_I("CIntraNameProxy: Server: %s:%d, address %s UDP %d is connected.\n",
+                          svc_name, instance_id, it->tcp_ipc_url().c_str(), socket_info.mAddress->mPort);
+                }
+            }
+        }
+        else
+        {
+            tcp_failure = true;
+            LOG_I("CIntraNameProxy: Server: %s:%d, address %s fail to connect TCP.\n",
+                  svc_name, instance_id, it->tcp_ipc_url().c_str());
+        }
+    }
+}
+
 void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_t ep_id,
                                         FdbMsgAddressList &msg_addr_list, bool is_init_response)
 {
@@ -275,62 +340,10 @@ void CIntraNameProxy::doConnectToServer(CFdbBaseContext *context, FdbEndpointId_
                                          msg_addr_list.is_local()};
             if (client->connectionEnabled(conn_info))
             {
-                if (fdbIsGroup(client->instanceId()))
-                {
-                    client->setInstanceId(instance_id);
-                }
-                if (msg_addr_list.has_token_list())
-                {
-                    client->importTokens(msg_addr_list.token_list().tokens());
-                }
-
-                client->local(msg_addr_list.is_local());
-
-                // for client, size of addr_list is always 1, which is ensured by name server
-                auto &addr_list = msg_addr_list.address_list();
                 bool udp_failure = false;
                 bool udp_success = false;
                 bool tcp_failure = false;
-                //TODO: put secure address before normal address 
-                for (auto it = addr_list.vpool().begin(); it != addr_list.vpool().end(); ++it)
-                {
-                    int32_t udp_port = FDB_INET_PORT_INVALID;
-                    if (it->has_udp_port())
-                    {
-                        udp_port = it->udp_port();
-                    }
-
-                    auto session_container = client->doConnect(it->tcp_ipc_url().c_str(),
-                                                               host_name.c_str(), udp_port);
-                    if (session_container)
-                    {
-                        session_container->setInterfaceId(it->interface_id());
-                        if (client->UDPEnabled() && (it->address_type() != FDB_SOCKET_IPC)
-                            && (udp_port > FDB_INET_PORT_NOBIND))
-                        {
-                            CFdbSocketInfo socket_info;
-                            if (!session_container->getUDPSocketInfo(socket_info) ||
-                                (!FDB_VALID_PORT(socket_info.mAddress->mPort)))
-                            {
-                                udp_failure = true;
-                                LOG_I("CIntraNameProxy: Server: %s:%d, address %s UDP %d is connected but UDP fail.\n",
-                                      svc_name, instance_id, it->tcp_ipc_url().c_str(), socket_info.mAddress->mPort);
-                            }
-                            else
-                            {
-                                udp_success = true;
-                                LOG_I("CIntraNameProxy: Server: %s:%d, address %s UDP %d is connected.\n",
-                                      svc_name, instance_id, it->tcp_ipc_url().c_str(), socket_info.mAddress->mPort);
-                            }
-                        }
-                    }
-                    else
-                    {
-                        tcp_failure = true;
-                        LOG_I("CIntraNameProxy: Server: %s:%d, address %s fail to connect TCP.\n",
-                              svc_name, instance_id, it->tcp_ipc_url().c_str());
-                    }
-                }
+                doConnectToAddress(client, msg_addr_list, udp_failure, udp_success, tcp_failure);
                 if (udp_failure)
                 {
                     udp_failure_count++;
@@ -893,6 +906,7 @@ void CIntraNameProxy::notifySvcOnlineMonitor(CFdbMessage *msg)
     {
         return;
     }
+    validateUrl(svc_addr_list, msg->getSession());
     mSvcListNtfCenter.notify(svc_addr_list);
 }
 

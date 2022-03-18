@@ -30,9 +30,7 @@ namespace fdbus {
 
 void CDataPool::CServiceMonitor::run(FdbMsgAddressList &msg_addr_list)
 {
-    mPool->connect(msg_addr_list.service_name().c_str(),
-                   msg_addr_list.instance_id(),
-                   msg_addr_list.address_list().empty());
+    mPool->connect(msg_addr_list);
 }
 
 CDataPool::CDataPool(const char *name, CBaseWorker *handle_worker, CFdbBaseContext *context)
@@ -48,18 +46,28 @@ CDataPool::CDataPool(const char *name, CBaseWorker *handle_worker, CFdbBaseConte
     }
 }
 
-void CDataPool::connect(const char *svc_name, FdbInstanceId_t instance_id, bool disconnect)
+void CDataPool::connect(FdbMsgAddressList &msg_addr_list)
 {
+    const char *host_name = msg_addr_list.host_name().c_str();
+    const char *svc_name = msg_addr_list.service_name().c_str();
+    FdbInstanceId_t instance_id = msg_addr_list.instance_id();
+    bool is_local = msg_addr_list.is_local();
+    bool disconnect = msg_addr_list.address_list().empty();
+
     if (fdbEventGroup(instance_id) != mDomainId)
     {
         return;
     }
-    if (mDpServer && (mDpServer->instanceId() == instance_id))
-    {
-        // do not connect to self.
+
+    if (is_local && mDpServer && (mDpServer->instanceId() == instance_id))
+     {  // do not connect to self. instance id is unique inside a host; however, for different
+        // host, instance id might be the same. In this case, we shall still connect to it. If
+        // 'is_local' is true, the service is located at the same host; thereby we shall not
+        // connect with it because it is the service belong to the same data pool.
         return;
     }
-    auto dp_client = findClient(svc_name, instance_id);
+
+    auto dp_client = findClient(host_name, svc_name, instance_id);
     if (disconnect)
     {
         if (dp_client)
@@ -69,20 +77,24 @@ void CDataPool::connect(const char *svc_name, FdbInstanceId_t instance_id, bool 
     }
     else if (!dp_client)
     {
-        auto dp_client = new CDpClient(this, mName.c_str(), mHandleWorker, mContext);
+        auto dp_client = new CDpClient(this, host_name, mName.c_str(), mHandleWorker, mContext);
         mDpClientTbl.push_back(dp_client);
-        std::string url;
-        CBaseSocketFactory::buildUrl(url, svc_name, instance_id);
-        dp_client->doConnect(url.c_str());
+
+        bool udp_failure = false;
+        bool udp_success = false;
+        bool tcp_failure = false;
+        CIntraNameProxy::doConnectToAddress(dp_client, msg_addr_list, udp_failure, udp_success, tcp_failure);
     }
 }
 
-CDpClient *CDataPool::findClient(const char *svc_name, FdbInstanceId_t instance_id)
+CDpClient *CDataPool::findClient(const char *host_name, const char *svc_name, FdbInstanceId_t instance_id)
 {
     for (auto it = mDpClientTbl.begin(); it != mDpClientTbl.end(); ++it)
     {
         auto client = *it;
-        if ((client->nsName() == svc_name) && (client->instanceId() == instance_id))
+        if ((client->instanceId() == instance_id) &&
+            (client->nsName() == svc_name) &&
+            (client->hostName() == host_name))
         {
             return client;
         }

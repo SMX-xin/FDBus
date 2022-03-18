@@ -60,11 +60,12 @@ void CDpClient::CCtrlChannel::onBroadcast(CBaseJob::Ptr &msg_ref)
     }
 }
 
-CDpClient::CDpClient(CDataPool *pool, const char *ep_name, CBaseWorker *handle_worker,
-                     CFdbBaseContext *context)
+CDpClient::CDpClient(CDataPool *pool, const char *host_name, const char *ep_name,
+                     CBaseWorker *handle_worker, CFdbBaseContext *context)
     : CBaseClient(ep_name, handle_worker, context)
     , mCtrlChannel(this)
     , mPool(pool)
+    , mHostName(host_name)
 {
     autoRemove(true);
     mCtrlChannel.connectWithDpClient();

@@ -60,6 +60,11 @@ public:
     void removeServiceMonitor(CBaseNotification<FdbMsgAddressList> *notification,
                               const char *svc_name,
                               FdbInstanceId_t instance_id = FDB_DEFAULT_INSTANCE);
+    static void doConnectToAddress(CBaseClient *client,
+                                   FdbMsgAddressList &msg_addr_list,
+                                   bool &udp_failure,
+                                   bool &udp_success,
+                                   bool &tcp_failure);
 protected:
     void onReply(CBaseJob::Ptr &msg_ref);
     void onBroadcast(CBaseJob::Ptr &msg_ref);

@@ -476,6 +476,7 @@ void CLogProducer::callSendLog(CBaseJob::Ptr &msg_ref)
         auto session = mEndpoint->preferredPeer(msg->qos());
         if (session)
         {
+            msg->enableLog(false);
             session->sendMessage(msg);
         }
     }
@@ -522,6 +523,7 @@ bool CLogProducer::sendLog(FdbMsgCode_t code, const uint8_t *buffer, int32_t siz
             auto session = mEndpoint->preferredPeer(FDB_LOG_QOS);
             if (session)
             {
+                msg.enableLog(false);
                 return session->sendMessage(&msg);
             }
         }

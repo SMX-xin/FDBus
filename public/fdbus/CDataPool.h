@@ -128,8 +128,8 @@ private:
     CBaseWorker *mHandleWorker;
     CFdbBaseContext *mContext;
 
-    void connect(const char *svc_name, FdbInstanceId_t instance_id, bool disconnect);
-    CDpClient *findClient(const char *svc_name, FdbInstanceId_t instance_id);
+    void connect(FdbMsgAddressList &msg_addr_list);
+    CDpClient *findClient(const char *host_name, const char *svc_name, FdbInstanceId_t instance_id);
     void unregister(CDpClient *client);
     void callCreateData(CBaseWorker *worker, CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref);
     void callDestroyData(CBaseWorker *worker, CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref);
