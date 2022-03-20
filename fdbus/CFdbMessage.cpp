@@ -246,20 +246,6 @@ void CFdbMessage::setDestination(CFdbBaseObject *obj, FdbSessionId_t dest_sid)
     mContext = obj->endpoint()->context();
 }
 
-void CFdbMessage::run(CBaseWorker *worker, Ptr &ref)
-{
-    if (mCallable.mFunc)
-    {
-        try // catch exception to avoid missing post processing
-        {
-            mCallable.mFunc(ref);
-        }
-        catch (...)
-        {
-        }
-    }
-}
-
 void CFdbMessage::dispatchMsg(Ptr &ref)
 {
     typedef void (CFdbMessage::*tHandleFn)(Ptr &ref);
@@ -1278,7 +1264,7 @@ bool CFdbMessage::feedDog(CBaseJob::Ptr &msg_ref)
     return msg->mContext->sendAsync(msg_ref, true);
 }
 
-bool CFdbMessage::kickDog(CBaseJob::Ptr &msg_ref, CBaseWorker *worker, tCallableFn fn)
+bool CFdbMessage::kickDog(CBaseJob::Ptr &msg_ref, CBaseWorker *worker, tJobCallable fn)
 {
     if (!worker || !fn)
     {
@@ -1290,7 +1276,7 @@ bool CFdbMessage::kickDog(CBaseJob::Ptr &msg_ref, CBaseWorker *worker, tCallable
     return worker->sendAsync(msg_ref, true);
 }
 
-void CFdbMessage::callbackWithAutoReply(CBaseJob::Ptr &msg_ref, tCallableFn &func)
+void CFdbMessage::callbackWithAutoReply(CBaseJob::Ptr &msg_ref, tJobCallable &func)
 {
     if (func)
     {

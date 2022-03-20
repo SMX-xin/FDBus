@@ -195,7 +195,7 @@ class CFdbMessageHeader;
 class IFdbMsgBuilder;
 class IFdbMsgParser;
 
-class CFdbMessage : public CBaseJob
+class CFdbMessage : public CFunctionJob
 {
 private:
 #define FDB_CODE_SUBSCRIBE          0
@@ -220,16 +220,6 @@ private:
     static const int32_t mMaxHeadSize = 256;
 
 public:
-    typedef std::function<void(CBaseJob::Ptr &)> tCallableFn;
-    struct Callable
-    {
-        tCallableFn mFunc;
-    };
-    void setCallable(tCallableFn fn)
-    {
-        mCallable.mFunc = fn;
-    }
-
     CFdbMessage(FdbMsgCode_t code = FDB_INVALID_ID, EFdbQOS qos = FDB_QOS_DEFAULT);
     CFdbMessage(CFdbMessageHeader &head
                 , CBaseSession *session);
@@ -529,13 +519,8 @@ public:
 
     void enableTimeStamp(bool active);
 
-    Callable &getCallable()
-    {
-        return mCallable;
-    }
-
     static bool feedDog(CBaseJob::Ptr &msg_ref);
-    static bool kickDog(CBaseJob::Ptr &msg_ref, CBaseWorker *worker, tCallableFn fn);
+    static bool kickDog(CBaseJob::Ptr &msg_ref, CBaseWorker *worker, tJobCallable fn);
 
     bool needReply()
     {
@@ -662,7 +647,6 @@ private:
     static bool subscribe(CBaseJob::Ptr &msg_ref, int32_t timeout = 0);
     bool unsubscribe();
 
-    void run(CBaseWorker *worker, Ptr &ref);
     bool buildHeader(CBaseSession *session);
     bool serialize(IFdbMsgBuilder &data, const CFdbBaseObject *object = 0);
     bool serialize(const void *buffer, int32_t size, const CFdbBaseObject *object = 0);
@@ -752,7 +736,7 @@ private:
     {
         mStringData = sender_name ? "" : sender_name;
     }
-    void callbackWithAutoReply(CBaseJob::Ptr &msg_ref, tCallableFn &func);
+    void callbackWithAutoReply(CBaseJob::Ptr &msg_ref, tJobCallable &func);
     bool subscribeNoQueue(int32_t timeout);
 
     EFdbMessageType mType;
@@ -772,7 +756,6 @@ private:
 
     CFdbMsgMetadata *mTimeStamp;
 
-    Callable mCallable;
     EFdbQOS mQOS;
     CFdbBaseContext *mContext;
     int32_t mLifeTime;

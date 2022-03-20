@@ -89,6 +89,7 @@ public:
         , mInterval(interval)
         , mInitValue(init_value)
     {}
+protected:
     void run(CBaseWorker *worker, Ptr &ref)
     {
         mTimer->config(mEnable, mRepeat, mInterval, mInitValue);
@@ -206,6 +207,7 @@ public:
         , mEnable(enb)
     {
     };
+protected:
     void run(CBaseWorker *worker, Ptr &ref)
     {
         if (mAttach)
@@ -300,6 +302,7 @@ public:
         , mWatch(watch)
         , mEnable(enable)
     {}
+protected:
     void run(CBaseWorker *worker, Ptr &ref)
     {
         mWatch->enable(mEnable);
@@ -361,6 +364,7 @@ public:
         , mLoop(loop)
     {
     };
+protected:
     void run(CBaseWorker *worker, Ptr &ref)
     {
         if (mAttach)
@@ -469,6 +473,7 @@ public:
         , mFlags(flgs)
     {
     }
+protected:
     void run(CBaseWorker *worker, Ptr &ref)
     {
         mWatch->flags(mFlags);
@@ -604,6 +609,19 @@ CBaseWorker::~CBaseWorker()
     {
         delete mEventLoop;
     }
+}
+
+CBaseWorker *CBaseWorker::cteate(const char* thread_name,
+                                 uint32_t flag,
+                                 uint32_t normal_queue_size,
+                                 uint32_t urgent_queue_size)
+{
+    auto worker = new CBaseWorker(thread_name,
+                                  flag,
+                                  normal_queue_size,
+                                  urgent_queue_size);
+    worker->start(flag);
+    return worker;
 }
 
 bool CBaseWorker::init(uint32_t flag)
@@ -790,7 +808,13 @@ bool CBaseWorker::runBeforeStarted(CBaseJob::Ptr &job)
         std::lock_guard<std::mutex> _l(mMutex);
         if (!started())
         {
-            job->run(0, job);
+            try // catch exception to avoid missing post processing
+            {
+                job->run(this, job);
+            }
+            catch (...)
+            {
+            }
             return true;
         }
     }
@@ -808,7 +832,13 @@ bool CBaseWorker::sendAsyncEndeavor(CBaseJob::Ptr &job, bool urgent)
     {
         // This is a shortcut and break the queue order. DO NOT invoke synchronously
         // in the same worker the job is intended to run!!!
-        job->run(this, job);
+        try // catch exception to avoid missing post processing
+        {
+            job->run(this, job);
+        }
+        catch (...)
+        {
+        }
         return true;
     }
     return sendAsync(job, urgent);
@@ -825,7 +855,13 @@ bool CBaseWorker::sendAsyncSwapEndeavor(CBaseJob::Ptr &job, bool urgent)
     {
         // This is a shortcut and break the queue order. DO NOT invoke synchronously
         // in the same worker the job is intended to run!!!
-        job->run(this, job);
+        try // catch exception to avoid missing post processing
+        {
+            job->run(this, job);
+        }
+        catch (...)
+        {
+        }
         return true;
     }
     return send(job, urgent, true);
@@ -834,13 +870,13 @@ bool CBaseWorker::sendAsyncSwapEndeavor(CBaseJob::Ptr &job, bool urgent)
 bool CBaseWorker::sendAsync(CBaseJob *job, bool urgent)
 {
     CBaseJob::Ptr j(job);
-    return sendAsync(j, urgent);
+    return sendAsyncSwap(j, urgent);
 }
 
 bool CBaseWorker::sendAsyncEndeavor(CBaseJob *job, bool urgent)
 {
     CBaseJob::Ptr j(job);
-    return sendAsyncEndeavor(j, urgent);
+    return sendAsyncSwapEndeavor(j, urgent);
 }
 
 bool CBaseWorker::send(CBaseJob::Ptr &job, int32_t milliseconds, bool urgent)
@@ -895,7 +931,13 @@ bool CBaseWorker::sendSyncEndeavor(CBaseJob::Ptr &job, int32_t milliseconds, boo
     {
         // This is a shortcut and break the queue order. DO NOT invoke synchronously
         // in the same worker the job is intended to run!!!
-        job->run(this, job);
+        try // catch exception to avoid missing post processing
+        {
+            job->run(this, job);
+        }
+        catch (...)
+        {
+        }
         return true;
     }
     return send(job, milliseconds, urgent);
@@ -912,6 +954,84 @@ bool CBaseWorker::sendSyncEndeavor(CBaseJob *job, int32_t milliseconds, bool urg
 {
     CBaseJob::Ptr j(job);
     return sendSyncEndeavor(j, milliseconds, urgent);
+}
+
+class CThreadCallableJob : public CBaseJob
+{
+public:
+    CThreadCallableJob(tThreadCallable job_func)
+        : CBaseJob()
+        , mCallable(job_func)
+    {
+    }
+    CThreadCallableJob()
+        : CBaseJob()
+    {
+    }
+    void setCallable(tThreadCallable callable)
+    {
+        mCallable = callable;
+    }
+protected:
+    void run(CBaseWorker *worker, Ptr &ref)
+    {
+        if (mCallable)
+        {
+            try // catch exception to avoid missing post processing
+            {
+                mCallable();
+            }
+            catch (...)
+            {
+            }
+        }
+    }
+private:
+    tThreadCallable mCallable;
+};
+
+bool CBaseWorker::sendAsync(tThreadCallable job_func, bool urgent)
+{
+    return sendAsync(new CThreadCallableJob(job_func), urgent);
+}
+bool CBaseWorker::sendAsyncEndeavor(tThreadCallable job_func, bool urgent)
+{
+    if (isSelf())
+    {
+        // This is a shortcut and break the queue order. DO NOT invoke synchronously
+        // in the same worker the job is intended to run!!!
+        try // catch exception to avoid missing post processing
+        {
+            job_func();
+        }
+        catch (...)
+        {
+        }
+        return true;
+    }
+    return sendAsync(job_func, urgent);
+}
+
+bool CBaseWorker::sendSync(tThreadCallable job_func, int32_t milliseconds, bool urgent)
+{
+    return sendSync(new CThreadCallableJob(job_func), milliseconds, urgent);
+}
+bool CBaseWorker::sendSyncEndeavor(tThreadCallable job_func, int32_t milliseconds, bool urgent)
+{
+    if (isSelf())
+    {
+        // This is a shortcut and break the queue order. DO NOT invoke synchronously
+        // in the same worker the job is intended to run!!!
+        try // catch exception to avoid missing post processing
+        {
+            job_func();
+        }
+        catch (...)
+        {
+        }
+        return true;
+    }
+    return sendSync(job_func, milliseconds, urgent);
 }
 
 class CExitRequestJob : public CBaseJob

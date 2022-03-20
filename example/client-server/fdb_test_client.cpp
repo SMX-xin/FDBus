@@ -72,8 +72,8 @@ void printMetadata(FdbObjectId_t obj_id, const CFdbMsgMetadata *metadata)
     FDB_LOG_I("OBJ %d , client->server: %llu, arrive->reply: %llu, reply->receive: %llu, total: %llu\n",
                 obj_id, time_c2s, time_s2r, time_r2c, time_total);
 #else
-    FDB_LOG_I("OBJ %d , client->server: %lu, arrive->reply: %lu, reply->receive: %lu, total: %lu\n",
-                obj_id, time_c2s, time_s2r, time_r2c, time_total);
+    FDB_LOG_I("OBJ %d , client->server: %u, arrive->reply: %u, reply->receive: %u, total: %u\n",
+                obj_id, (uint32_t)time_c2s, (uint32_t)time_s2r, (uint32_t)time_r2c, (uint32_t)time_total);
 #endif
 }
 

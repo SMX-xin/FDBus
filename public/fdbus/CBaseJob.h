@@ -18,6 +18,7 @@
 #define _CBASEJOB_H_
 
 #include <memory>
+#include <functional>
 #include <condition_variable>
 #include <mutex>
 #include "common_defs.h"
@@ -25,6 +26,7 @@
 namespace ipc {
 namespace fdbus {
 class CBaseWorker;
+
 class CBaseJob
 {
 #define JOB_FORCE_RUN           (1 << 0)
@@ -108,6 +110,44 @@ T castToMessage(CBaseJob::Ptr &job_ref)
 {
     return fdb_dynamic_cast_if_available<T>(job_ref.get());
 }
+
+typedef std::function<void(CBaseJob::Ptr &)> tJobCallable;
+class CFunctionJob : public CBaseJob
+{
+public:
+    CFunctionJob(tJobCallable job_func)
+        : CBaseJob()
+        , mJobFunc(job_func)
+    {
+    }
+    CFunctionJob()
+    {
+    }
+    tJobCallable &getCallable()
+    {
+        return mJobFunc;
+    }
+    void setCallable(tJobCallable fn)
+    {
+        mJobFunc = fn;
+    }
+protected:
+    void run(CBaseWorker *worker, Ptr &ref)
+    {
+        if (mJobFunc)
+        {
+            try // catch exception to avoid missing post processing
+            {
+                mJobFunc(ref);
+            }
+            catch (...)
+            {
+            }
+        }
+    }
+private:
+    tJobCallable mJobFunc;
+};
 
 }
 }

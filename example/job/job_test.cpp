@@ -61,10 +61,20 @@ protected:
         if (mSync)
         {
             mReceiver.sendSync(new CGreetingJob("sync hello, world!"), 0, mUrgent);
+            const char *data = "lambda sync hello, world!";
+            mReceiver.sendSync([data]()
+                    {
+                        printf("%s\n", data);
+                    }, 0, mUrgent);
         }
         else
         {
             mReceiver.sendAsync(new CGreetingJob("async hello, world!"), mUrgent);
+            const char *data = "lambda async hello, world!";
+            mReceiver.sendAsync([data]()
+                    {
+                        printf("%s\n", data);
+                    }, mUrgent);
         }
         FDB_LOG_I("Job is sent.\n");
     }
@@ -119,7 +129,7 @@ int main(int argc, char **argv)
     {
         auto transient_timer = new CTransientTimer();
         transient_timer->attach(&worker_for_transient_timer, true);
-        sysdep_sleep(7);
+        sysdep_sleep(5);
         delete transient_timer;
         std::cout << "timer is destroyed." << std::endl;
     }

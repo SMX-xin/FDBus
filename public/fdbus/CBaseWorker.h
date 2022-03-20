@@ -30,6 +30,7 @@ namespace fdbus {
  */
 #define FDB_WORKER_ENABLE_FD_LOOP   (1 << (FDB_BASE_WORKER_FLAG_SHIFT + 0))
 #define FDB_WORKER_FLAG_SHIFT       (FDB_BASE_WORKER_FLAG_SHIFT + 1)
+typedef std::function<void()> tThreadCallable;
 
 class CBaseEventLoop;
 class CBaseWorker : public CBaseThread
@@ -45,11 +46,23 @@ public:
     /*
      * start work thread of the worker
      *
-     * @iparam flag - can be none or or-ed by FDB_WORKER_EXE_IN_PLACE and
-     *      FDB_WORKER_ENABLE_FD_LOOP
+     * @iparam flag - can be none or FDB_WORKER_EXE_IN_PLACE
      * @return true - success; false - fail
      */
     bool start(uint32_t flag = FDB_WORKER_DEFAULT);
+
+    /*
+     * factory creating a work thread and start it
+     *
+     * @iparam flag - can be none or or-ed by FDB_WORKER_EXE_IN_PLACE
+     *  and FDB_WORKER_ENABLE_FD_LOOP
+     * @others are the same as CBaseWorker() 
+     * @return the worker handle
+     */
+    CBaseWorker *cteate(const char* thread_name = "",
+                        uint32_t flag = FDB_WORKER_DEFAULT,
+                        uint32_t normal_queue_size = 0,
+                        uint32_t urgent_queue_size = 0);
 
     /*
      * exit main loop of the work thread
@@ -133,6 +146,23 @@ public:
      */
     bool sendSync(CBaseJob::Ptr &job, int32_t milliseconds = 0, bool urgent = false);
     bool sendSyncEndeavor(CBaseJob::Ptr &job, int32_t milliseconds = 0, bool urgent = false);
+
+    /*
+     * send job to worker asynchronously; the job will be destroyed
+     * by the worker automatically. To prevent this, call sendAsync(CBaseJob::Ptr &job)
+     * version. The function is asynchronous, i.e., it returns immediately
+     *
+     * @iparam job: the job to sent
+     * @iparam urgent: true - job is inserted at the tail of urgent queue;
+     *                 false - job is inserted at tail of normal queue
+     *         note that urgent queue has higher priority over normal queue
+     * @return true - success; false - fail
+     */
+    bool sendAsync(tThreadCallable job_func, bool urgent = false);
+    bool sendAsyncEndeavor(tThreadCallable job_func, bool urgent = false);
+
+    bool sendSync(tThreadCallable job_func, int32_t milliseconds = 0, bool urgent = false);
+    bool sendSyncEndeavor(tThreadCallable job_func, int32_t milliseconds = 0, bool urgent = false);
 
     /*
      * Return event loop of the worker. Don't call it for most of time.

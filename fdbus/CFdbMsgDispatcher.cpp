@@ -59,8 +59,8 @@ bool CFdbMsgDispatcher::processMessage(CBaseJob::Ptr &msg_ref, CFdbBaseObject *o
     }
     else
     {
-        CFdbMessage::tCallableFn inner = std::bind(it->second.mCallback, std::placeholders::_1, obj);
-        CFdbMessage::tCallableFn outer = std::bind(&CFdbMessage::callbackWithAutoReply, msg,
+        tJobCallable inner = std::bind(it->second.mCallback, std::placeholders::_1, obj);
+        tJobCallable outer = std::bind(&CFdbMessage::callbackWithAutoReply, msg,
                                                    std::placeholders::_1, inner);
         msg->setCallable(outer);
         worker->sendAsync(msg_ref);
@@ -137,8 +137,8 @@ bool CFdbSetEvtDispatcher::processMessage(CBaseJob::Ptr &msg_ref, CFdbBaseObject
     }
     else
     {
-        CFdbMessage::tCallableFn inner = std::bind(item->mCallback, std::placeholders::_1, obj);
-        CFdbMessage::tCallableFn outer = std::bind(&CFdbMessage::callbackWithAutoReply, msg,
+        tJobCallable inner = std::bind(item->mCallback, std::placeholders::_1, obj);
+        tJobCallable outer = std::bind(&CFdbMessage::callbackWithAutoReply, msg,
                                                    std::placeholders::_1, inner);
         msg->setCallable(outer);
         worker->sendAsync(msg_ref);
