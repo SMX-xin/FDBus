@@ -1126,6 +1126,12 @@ private:
                         , CFdbMessage *msg
                         , int32_t timeout = 0);
 
+    void replaceEventCache(FdbMsgCode_t id,
+                           const char *topic,
+                           const uint8_t *buffer,
+                           int32_t size,
+                           bool always_update);
+
     friend class COnOnlineJob;
     friend class CBindObjectJob;
     friend class CConnectObjectJob;

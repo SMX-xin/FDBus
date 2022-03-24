@@ -38,12 +38,12 @@ enum FdbDpMsgCode
 struct CTopicInfo
 {
     std::string mTopic;
-    FdbMsgCode_t mCode;
+    FdbMsgCode_t mTopicId;
     std::string mPoolName;
     FdbDomainId_t mDomainId;
 };
 
-typedef std::map<std::string, std::map<FdbInstanceId_t, CTopicInfo> > tTopicTbl;
+typedef std::map<std::string, std::map<FdbMsgCode_t, CTopicInfo> > tTopicTbl;
 
 class FdbMsgTopicItem : public IFdbParcelable
 {
@@ -55,9 +55,9 @@ public:
         return mTopicInfo.mTopic;
     }
 
-    FdbMsgCode_t code()
+    FdbMsgCode_t topic_id()
     {
-        return mTopicInfo.mCode;
+        return mTopicInfo.mTopicId;
     }
 
     CTopicInfo &topic_info()
@@ -78,14 +78,14 @@ public:
     void serialize(CFdbSimpleSerializer &serializer) const
     {
         serializer << mTopicInfo.mTopic
-                   << mTopicInfo.mCode
+                   << mTopicInfo.mTopicId
                    << mTopicInfo.mPoolName
                    << mTopicInfo.mDomainId;
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
         deserializer >> mTopicInfo.mTopic
-                     >> mTopicInfo.mCode
+                     >> mTopicInfo.mTopicId
                      >> mTopicInfo.mPoolName
                      >> mTopicInfo.mDomainId;
     }
@@ -113,7 +113,7 @@ public:
     {
         for (auto it = mTopicList.vpool().begin(); it != mTopicList.vpool().end(); ++it)
         {
-            info_list[it->topic()][it->code()] = it->topic_info();
+            info_list[it->topic()][it->topic_id()] = it->topic_info();
         }
     }
     void serialize(CFdbSimpleSerializer &serializer) const

@@ -49,11 +49,6 @@ public:
      */
     bool subscribe(typename CBaseNotification<T>::Ptr &notification)
     {
-        if (!onSubscribe(notification))
-        {
-            return false;
-        }
-        
         std::pair<typename tNotifications::iterator, bool> ret;
         std::lock_guard<std::mutex> _l(mMutex);
         ret = mNtfTbl[notification->event()].insert(notification);
@@ -92,8 +87,7 @@ public:
     
     /*
      * Notify specified event happen upon specifc notification.  CBaseNotification::run()
-     *  of the notifications will be called with data as paremeter. Typically the function
-     *  is triggerred by onSubscribe().
+     *  of the notifications will be called with data as paremeter.
      */
     void notify(T &data, typename CBaseNotification<T>::Ptr &notification)
     {
@@ -151,18 +145,6 @@ public:
         notify(FDB_INVALID_ID, data);
     }
 
-protected:
-    /*
-     * Called when subscribe() is called. Typically subclass can verify event and
-     * notify initial value here.
-     *  Note that it is called inside subscribe(). You should be aware of thread
-     *  context of this function and notify() (if called).
-     */
-    virtual bool onSubscribe(typename CBaseNotification<T>::Ptr &notification)
-    {
-        return true;
-    }
-    
 private:
     void callNotify(CBaseWorker *worker,
                     CMethodJob< CBaseNotificationCenter<T> > *job,

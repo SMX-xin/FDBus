@@ -37,13 +37,14 @@ public:
                      CBaseWorker *handle_worker = 0, CFdbBaseContext *context = 0);
     ~CDpClient();
     bool publishData(CFdbMessage *msg);
-    bool subscribeData(FdbMsgCode_t id, const char *topic, tDispatcherCallbackFn publish_listener);
+    bool subscribeData(FdbMsgCode_t topic_id, const char *topic, tDispatcherCallbackFn publish_listener);
     bool modifyData(CFdbMessage *msg);
     void populateTopicList(FdbMsgTopics &topic_list);
     const std::string &hostName() const
     {
         return mHostName;
     }
+    bool topicCreated(const char *topic, FdbMsgCode_t topic_id);
 private:
     class CCtrlChannel : public CFdbBaseObject
     {
@@ -61,7 +62,6 @@ private:
     tTopicTbl mTopicTbl;
     std::string mHostName;
 
-    bool topicCreated(const char *topic, FdbMsgCode_t id);
     void updateTopicList(FdbMsgTopics &topic_list);
 
     friend class CCtrlChannel;

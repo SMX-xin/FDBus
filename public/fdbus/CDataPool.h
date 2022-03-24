@@ -19,6 +19,8 @@
 
 #include <list>
 #include <map>
+#include <functional>
+#include <string>
 #include <fdbus/CNotificationCenter.h>
 #include <fdbus/CFdbIfNameServer.h>
 #include <fdbus/CFdbMsgDispatcher.h>
@@ -31,6 +33,18 @@ class CDpClient;
 class CDpServer;
 class CBaseWorker;
 class CFdbBaseContext;
+class CDataPool;
+
+struct CTopicAvailableInfo
+{
+    std::string mTopic;
+    FdbMsgCode_t mTopicId;
+    CDataPool *mPool;
+    bool mAvailable;
+};
+
+typedef std::function<void(CTopicAvailableInfo &)> tTopicAvailableFn;
+typedef void *tTopicAvailableHandler;
 
 class CDataPool
 {
@@ -39,7 +53,15 @@ public:
     bool joinDomain(FdbDomainId_t domain_id = FDB_DEFAULT_DOMAIN,
                     bool data_creater = true, bool data_listener = true);
 
-    bool createData(const char *topic, tDispatcherCallbackFn modify_listener);
+    bool createData(const char *topic,
+                    IFdbMsgBuilder &data,
+                    bool always_update = false,
+                    tDispatcherCallbackFn modify_listener = 0);
+    bool createData(const char *topic,
+                    const uint8_t *data = 0,
+                    int32_t size = 0,
+                    bool always_update = false,
+                    tDispatcherCallbackFn modify_listener = 0);
     bool destroyData(const char *topic);
     bool publishData(const char *topic, IFdbMsgBuilder &data,
                      bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
@@ -50,30 +72,52 @@ public:
                      bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
     bool modifyData(const char *topic, const void *data = 0, int32_t size = 0,
                     EFdbQOS qos = FDB_QOS_DEFAULT);
+    tTopicAvailableHandler registerTopicAvailableListener(const char *topic, tTopicAvailableFn listener);
 
-    bool createData(FdbMsgCode_t id, tDispatcherCallbackFn modify_listener);
-    bool destroyData(FdbMsgCode_t id);
-    bool publishData(FdbMsgCode_t id, IFdbMsgBuilder &data,
+    bool createData(FdbMsgCode_t topic_id,
+                    IFdbMsgBuilder &data,
+                    bool always_update = false,
+                    tDispatcherCallbackFn modify_listener = 0);
+    bool createData(FdbMsgCode_t topic_id,
+                    const uint8_t *data = 0,
+                    int32_t size = 0,
+                    bool always_update = false,
+                    tDispatcherCallbackFn modify_listener = 0);
+    bool destroyData(FdbMsgCode_t topic_id);
+    bool publishData(FdbMsgCode_t topic_id, IFdbMsgBuilder &data,
                      bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
-    bool publishData(FdbMsgCode_t id, const void *data = 0, int32_t size = 0,
+    bool publishData(FdbMsgCode_t topic_id, const void *data = 0, int32_t size = 0,
                      bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
-    bool subscribeData(FdbMsgCode_t id, tDispatcherCallbackFn publish_listener);
-    bool modifyData(FdbMsgCode_t id, IFdbMsgBuilder &data,
+    bool subscribeData(FdbMsgCode_t topic_id, tDispatcherCallbackFn publish_listener);
+    bool modifyData(FdbMsgCode_t topic_id, IFdbMsgBuilder &data,
                      bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
-    bool modifyData(FdbMsgCode_t id, const void *data = 0, int32_t size = 0,
+    bool modifyData(FdbMsgCode_t topic_id, const void *data = 0, int32_t size = 0,
                     EFdbQOS qos = FDB_QOS_DEFAULT);
+    tTopicAvailableHandler registerTopicAvailableListener(FdbMsgCode_t topic_id, tTopicAvailableFn listener);
 
-    bool createData(FdbMsgCode_t id, const char *topic, tDispatcherCallbackFn modify_listener);
-    bool destroyData(FdbMsgCode_t id, const char *topic);
-    bool publishData(FdbMsgCode_t id, const char *topic, IFdbMsgBuilder &data,
+    bool createData(const char *topic,
+                    FdbMsgCode_t topic_id,
+                    IFdbMsgBuilder &data,
+                    bool always_update = false,
+                    tDispatcherCallbackFn modify_listener = 0);
+    bool createData(const char *topic,
+                    FdbMsgCode_t topic_id,
+                    const uint8_t *data = 0,
+                    int32_t size = 0,
+                    bool always_update = false,
+                    tDispatcherCallbackFn modify_listener = 0);
+    bool destroyData(FdbMsgCode_t topic_id, const char *topic);
+    bool publishData(FdbMsgCode_t topic_id, const char *topic, IFdbMsgBuilder &data,
                      bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
-    bool publishData(FdbMsgCode_t id, const char *topic, const void *data = 0, int32_t size = 0,
+    bool publishData(FdbMsgCode_t topic_id, const char *topic, const void *data = 0, int32_t size = 0,
                      bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
-    bool subscribeData(FdbMsgCode_t id, const char *topic, tDispatcherCallbackFn publish_listener);
-    bool modifyData(FdbMsgCode_t id, const char *topic, IFdbMsgBuilder &data,
+    bool subscribeData(FdbMsgCode_t topic_id, const char *topic, tDispatcherCallbackFn publish_listener);
+    bool modifyData(FdbMsgCode_t topic_id, const char *topic, IFdbMsgBuilder &data,
                      bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
-    bool modifyData(FdbMsgCode_t id, const char *topic, const void *data = 0, int32_t size = 0,
+    bool modifyData(FdbMsgCode_t topic_id, const char *topic, const void *data = 0, int32_t size = 0,
                     EFdbQOS qos = FDB_QOS_DEFAULT);
+    tTopicAvailableHandler registerTopicAvailableListener(const char *topic, FdbMsgCode_t topic_id,
+                                                          tTopicAvailableFn listener);
 
     CBaseWorker *getHandleWorker() const
     {
@@ -108,17 +152,6 @@ private:
     typedef void (CDataPool::*tRemoteCallback)(CBaseJob::Ptr &msg_ref);
     typedef std::list<CDpClient *> tDpClientTbl;
     typedef std::map<std::string, std::map<FdbInstanceId_t, tDispatcherCallbackFn> > tPendingHandleTbl;
-    class CServiceMonitor : public CBaseNotification<FdbMsgAddressList>
-    {
-    public:
-        CServiceMonitor(CDataPool *pool)
-            : mPool(pool)
-        {}
-    protected:
-        void run(FdbMsgAddressList &msg_addr_list);
-    private:
-        CDataPool *mPool;
-    };
 
     std::string mName;
     FdbDomainId_t mDomainId;
@@ -127,6 +160,7 @@ private:
     tPendingHandleTbl mPendingHandle;
     CBaseWorker *mHandleWorker;
     CFdbBaseContext *mContext;
+    CBaseNotificationCenter<CTopicAvailableInfo> mTopicAvailableNtfCenter;
 
     void connect(FdbMsgAddressList &msg_addr_list);
     CDpClient *findClient(const char *host_name, const char *svc_name, FdbInstanceId_t instance_id);
@@ -136,7 +170,9 @@ private:
     void callSubscribeData(CBaseWorker *worker, CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref);
     void callGetTopicList(CBaseWorker *worker, CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref);
 
-    void onTopicCreated(FdbMsgCode_t id, const char *topic, CDpClient *client);
+    void onTopicCreated(FdbMsgCode_t topic_id, const char *topic, CDpClient *client);
+    void onTopicDestroyed(FdbMsgCode_t topic_id, const char *topic, CDpClient *client);
+
     bool doPublishData(CFdbMessage *msg);
     bool doModifyData(CFdbMessage *msg);
     void doGetTopicList(FdbMsgTopics *owned_topics, FdbMsgTopics *available_topics);

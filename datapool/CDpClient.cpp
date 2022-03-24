@@ -73,6 +73,15 @@ CDpClient::CDpClient(CDataPool *pool, const char *host_name, const char *ep_name
 
 CDpClient::~CDpClient()
 {
+    for (auto it_id = mTopicTbl.begin(); it_id != mTopicTbl.end(); ++it_id)
+    {
+        for (auto it_info = it_id->second.begin(); it_info != it_id->second.end(); ++it_info)
+        {
+            auto &topic_info = it_info->second;
+            mPool->onTopicDestroyed(topic_info.mTopicId, topic_info.mTopic.c_str(), this);
+        }
+    }
+
     mPool->unregister(this);
 }
 
@@ -98,12 +107,12 @@ bool CDpClient::modifyData(CFdbMessage *msg)
     return true;
 }
 
-bool CDpClient::topicCreated(const char *topic, FdbMsgCode_t id)
+bool CDpClient::topicCreated(const char *topic, FdbMsgCode_t topic_id)
 {
     auto it_id = mTopicTbl.find(topic);
     if (it_id != mTopicTbl.end())
     {
-        auto it_subscribed = it_id->second.find(id);
+        auto it_subscribed = it_id->second.find(topic_id);
         if (it_subscribed != it_id->second.end())
         {
             return true;
@@ -112,14 +121,14 @@ bool CDpClient::topicCreated(const char *topic, FdbMsgCode_t id)
     return false;
 }
 
-bool CDpClient::subscribeData(FdbMsgCode_t id, const char *topic, tDispatcherCallbackFn publish_listener)
+bool CDpClient::subscribeData(FdbMsgCode_t topic_id, const char *topic, tDispatcherCallbackFn publish_listener)
 {
-    if (!topicCreated(topic, id))
+    if (!topicCreated(topic, topic_id))
     {
         return false;
     }
     CFdbEventDispatcher::CEvtHandleTbl evt_tbl;
-    evt_tbl.add(id, publish_listener, worker(), topic);
+    evt_tbl.add(topic_id, publish_listener, worker(), topic);
     doRegisterEventHandle(evt_tbl, 0);
     return true;
 }
@@ -132,7 +141,7 @@ void CDpClient::updateTopicList(FdbMsgTopics &topic_list)
     for (auto it = topic_list.topic_list().vpool().begin();
          it != topic_list.topic_list().vpool().end(); ++it)
     {
-        mPool->onTopicCreated(it->code(), it->topic().c_str(), this);
+        mPool->onTopicCreated(it->topic_id(), it->topic().c_str(), this);
     }
 }
 

@@ -959,8 +959,8 @@ bool CBaseWorker::sendSyncEndeavor(CBaseJob *job, int32_t milliseconds, bool urg
 class CThreadCallableJob : public CBaseJob
 {
 public:
-    CThreadCallableJob(tThreadCallable job_func)
-        : CBaseJob()
+    CThreadCallableJob(tThreadCallable job_func, uint32_t job_flag)
+        : CBaseJob(job_flag)
         , mCallable(job_func)
     {
     }
@@ -990,11 +990,11 @@ private:
     tThreadCallable mCallable;
 };
 
-bool CBaseWorker::sendAsync(tThreadCallable job_func, bool urgent)
+bool CBaseWorker::sendAsync(tThreadCallable job_func, bool urgent, uint32_t job_flag)
 {
-    return sendAsync(new CThreadCallableJob(job_func), urgent);
+    return sendAsync(new CThreadCallableJob(job_func, job_flag), urgent);
 }
-bool CBaseWorker::sendAsyncEndeavor(tThreadCallable job_func, bool urgent)
+bool CBaseWorker::sendAsyncEndeavor(tThreadCallable job_func, bool urgent, uint32_t job_flag)
 {
     if (isSelf())
     {
@@ -1009,14 +1009,20 @@ bool CBaseWorker::sendAsyncEndeavor(tThreadCallable job_func, bool urgent)
         }
         return true;
     }
-    return sendAsync(job_func, urgent);
+    return sendAsync(job_func, urgent, job_flag);
 }
 
-bool CBaseWorker::sendSync(tThreadCallable job_func, int32_t milliseconds, bool urgent)
+bool CBaseWorker::sendSync(tThreadCallable job_func,
+                           int32_t milliseconds,
+                           bool urgent,
+                           uint32_t job_flag)
 {
-    return sendSync(new CThreadCallableJob(job_func), milliseconds, urgent);
+    return sendSync(new CThreadCallableJob(job_func, job_flag), milliseconds, urgent);
 }
-bool CBaseWorker::sendSyncEndeavor(tThreadCallable job_func, int32_t milliseconds, bool urgent)
+bool CBaseWorker::sendSyncEndeavor(tThreadCallable job_func,
+                                   int32_t milliseconds,
+                                   bool urgent,
+                                   uint32_t job_flag)
 {
     if (isSelf())
     {
@@ -1031,7 +1037,7 @@ bool CBaseWorker::sendSyncEndeavor(tThreadCallable job_func, int32_t millisecond
         }
         return true;
     }
-    return sendSync(job_func, milliseconds, urgent);
+    return sendSync(job_func, milliseconds, urgent, job_flag);
 }
 
 class CExitRequestJob : public CBaseJob

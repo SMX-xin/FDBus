@@ -1460,7 +1460,16 @@ bool CFdbBaseObject::CEventData::setEventCache(const uint8_t *buffer, int32_t si
         }
         else if (size)
         {
-            mBuffer = new uint8_t[size];
+            try
+            {
+                mBuffer = new uint8_t[size];
+            }
+            catch (...)
+            {
+                LOG_E("CFdbBaseObject: fail to allocate event cache with size %d\n", size);
+                mBuffer = 0;
+                mSize = 0;
+            }
         }
     }
     else
@@ -1469,11 +1478,19 @@ bool CFdbBaseObject::CEventData::setEventCache(const uint8_t *buffer, int32_t si
         {
             delete[] mBuffer;
             mBuffer = 0;
+            mSize = 0;
         }
 
         if (size)
         {
-            mBuffer = new uint8_t[size];
+            try
+            {
+                mBuffer = new uint8_t[size];
+            }
+            catch (...)
+            {
+                LOG_E("CFdbBaseObject: fail to allocate event cache with size %d\n", size);
+            }
         }
         mSize = size;
     }
@@ -1838,6 +1855,20 @@ bool CFdbBaseObject::doRegisterEventHandle(const CFdbEventDispatcher::CEvtHandle
         subscribeEvents(evt_tbl.getEvtHandleTbl(), &handle_tbl);
     }
     return true;
+}
+
+void CFdbBaseObject::replaceEventCache(FdbMsgCode_t id,
+                                       const char *topic,
+                                       const uint8_t *buffer,
+                                       int32_t size,
+                                       bool always_update)
+{
+    auto &cached_event = mEventCache[id][topic];
+    if (buffer && size)
+    {
+        cached_event.replaceEventCache(const_cast<uint8_t *>(buffer), size);
+    }
+    cached_event.mAlwaysUpdate = always_update;
 }
 
 class CRegisterEventHandleJob : public CMethodJob<CFdbBaseObject>

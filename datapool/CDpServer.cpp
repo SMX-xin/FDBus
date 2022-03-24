@@ -90,12 +90,12 @@ void CDpServer::populateTopicList(FdbMsgTopics &topic_list)
     topic_list.fromTopicInfo(mTopicTbl);
 }
 
-bool CDpServer::topicCreated(FdbMsgCode_t id, const char *topic)
+bool CDpServer::topicCreated(FdbMsgCode_t topic_id, const char *topic)
 {
     auto it_id = mTopicTbl.find(topic);
     if (it_id != mTopicTbl.end())
     {
-        auto it_subscribed = it_id->second.find(id);
+        auto it_subscribed = it_id->second.find(topic_id);
         if (it_subscribed != it_id->second.end())
         {
             return true;
@@ -115,27 +115,29 @@ bool CDpServer::publishData(CFdbMessage *msg)
     return true;
 }
 
-bool CDpServer::createData(FdbMsgCode_t id, const char *topic, tDispatcherCallbackFn modify_listener)
+bool CDpServer::createData(FdbMsgCode_t topic_id,
+                           const char *topic,
+                           const uint8_t *data,
+                           int32_t size,
+                           bool always_update,
+                           tDispatcherCallbackFn modify_listener)
 {
-    if (!topic)
-    {
-        topic = "";
-    }
-
-    if (topicCreated(id, topic))
+    if (topicCreated(topic_id, topic))
     {
         return true;
     }
 
-    auto &topic_info = mTopicTbl[topic][id];
+    auto &topic_info = mTopicTbl[topic][topic_id];
     topic_info.mTopic = topic;
-    topic_info.mCode = id;
+    topic_info.mTopicId = topic_id;
     topic_info.mPoolName = name();
     topic_info.mDomainId = mPool->domainId();
 
     CFdbSetEvtDispatcher::CSetEvtHandleTbl setevt_tbl;
-    setevt_tbl.add(id, modify_listener, worker(), topic);
+    setevt_tbl.add(topic_id, modify_listener, worker(), topic);
     doRegisterSetEvtHandle(setevt_tbl);
+
+    replaceEventCache(topic_id, topic, data, size, always_update);
 
     // broadcast updated topic table
     FdbMsgTopics topic_list;
@@ -145,12 +147,12 @@ bool CDpServer::createData(FdbMsgCode_t id, const char *topic, tDispatcherCallba
     return true;
 }
 
-void CDpServer::destroyData(FdbMsgCode_t id, const char *topic)
+void CDpServer::destroyData(FdbMsgCode_t topic_id, const char *topic)
 {
     auto it_id = mTopicTbl.find(topic);
     if (it_id != mTopicTbl.end())
     {
-        auto it_subscribed = it_id->second.find(id);
+        auto it_subscribed = it_id->second.find(topic_id);
         if (it_subscribed != it_id->second.end())
         {
             it_id->second.erase(it_subscribed);

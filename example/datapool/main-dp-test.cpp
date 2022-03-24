@@ -29,7 +29,7 @@ static void printTopics(FdbMsgTopics &topics)
                 it->topic_info().mPoolName.c_str(),
                 it->topic_info().mDomainId,
                 it->topic_info().mTopic.c_str(),
-                it->topic_info().mCode);
+                it->topic_info().mTopicId);
     }
 }
 
@@ -100,12 +100,10 @@ int main(int argc, char **argv)
     }
 
     FDB_CONTEXT->start();
-    CBaseWorker worker;
-    worker.start();
     std::vector<CDataPool *> data_pool_table;
     for (auto it = domain_tbl.begin(); it < domain_tbl.end(); ++it)
     {
-        auto data_pool = new CDataPool(name, &worker);
+        auto data_pool = new CDataPool(name, CBaseWorker::cteate("my worker"), CFdbBaseContext::create("my context"));
         data_pool->joinDomain(*it, !!offer_topic_num, !!subscribe_topic_num);
         data_pool_table.push_back(data_pool);
     }
@@ -115,7 +113,8 @@ int main(int argc, char **argv)
         CDataPool *pool = *it;
         for (int32_t i = 0; i < offer_topic_num; ++i)
         {
-            pool->createData(offer_topic_id + i,
+            const char *data = "server initialize topic pool";
+            pool->createData(offer_topic_id + i, (const uint8_t *)data, (int32_t)strlen(data) + 1, false,
                              [pool](CBaseJob::Ptr &msg_ref, CFdbBaseObject *)
                 {
                     auto msg = castToMessage<CFdbMessage *>(msg_ref);
@@ -129,7 +128,6 @@ int main(int argc, char **argv)
 
     //while (1)
     {
-        //sysdep_sleep(2000);
         for (auto it = data_pool_table.begin(); it < data_pool_table.end(); ++it)
         {
             CDataPool *pool = *it;
@@ -149,12 +147,32 @@ int main(int argc, char **argv)
         CDataPool *pool = *it;
         for (int32_t i = 0; i < subscribe_topic_num; ++i)
         {
+            pool->registerTopicAvailableListener(subscribe_topic_id + i, [](CTopicAvailableInfo &info)
+                {
+                    if (info.mAvailable)
+                    {
+                        printf("data pool: topic is created: id - %d, name: %s\n",
+                               info.mTopicId, info.mTopic.c_str());
+                    }
+                    else
+                    {
+                        printf("data pool: topic is destroyed: id - %d, name: %s\n",
+                                info.mTopicId, info.mTopic.c_str());
+                    }
+                });
             pool->subscribeData(subscribe_topic_id + i,
                                 [pool](CBaseJob::Ptr &msg_ref, CFdbBaseObject *)
                 {
                     auto msg = castToMessage<CFdbMessage *>(msg_ref);
-                    printf("client receive data publish - id: %d, topic: %s, data: %s\n",
-                            msg->code(), msg->topic().c_str(), msg->getPayloadBuffer());
+                    if (msg->getPayloadSize())
+                    {
+                        printf("client receive data publish - id: %d, topic: %s, data: %s\n",
+                                msg->code(), msg->topic().c_str(), msg->getPayloadBuffer());
+                    }
+                    else
+                    {
+                        printf("client receive data publish but no content!\n");
+                    }
                 });
         }
     }

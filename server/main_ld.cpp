@@ -34,7 +34,7 @@ static void printTopics(FdbMsgTopics &topics)
                 it->topic_info().mPoolName.c_str(),
                 it->topic_info().mDomainId,
                 it->topic_info().mTopic.c_str(),
-                it->topic_info().mCode);
+                it->topic_info().mTopicId);
     }
 }
 

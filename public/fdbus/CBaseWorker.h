@@ -59,10 +59,10 @@ public:
      * @others are the same as CBaseWorker() 
      * @return the worker handle
      */
-    CBaseWorker *cteate(const char* thread_name = "",
-                        uint32_t flag = FDB_WORKER_DEFAULT,
-                        uint32_t normal_queue_size = 0,
-                        uint32_t urgent_queue_size = 0);
+    static CBaseWorker *cteate(const char* thread_name = "",
+                               uint32_t flag = FDB_WORKER_DEFAULT,
+                               uint32_t normal_queue_size = 0,
+                               uint32_t urgent_queue_size = 0);
 
     /*
      * exit main loop of the work thread
@@ -158,11 +158,17 @@ public:
      *         note that urgent queue has higher priority over normal queue
      * @return true - success; false - fail
      */
-    bool sendAsync(tThreadCallable job_func, bool urgent = false);
-    bool sendAsyncEndeavor(tThreadCallable job_func, bool urgent = false);
+    bool sendAsync(tThreadCallable job_func, bool urgent = false, uint32_t job_flag = 0);
+    bool sendAsyncEndeavor(tThreadCallable job_func, bool urgent = false, uint32_t job_flag = 0);
 
-    bool sendSync(tThreadCallable job_func, int32_t milliseconds = 0, bool urgent = false);
-    bool sendSyncEndeavor(tThreadCallable job_func, int32_t milliseconds = 0, bool urgent = false);
+    bool sendSync(tThreadCallable job_func,
+                 int32_t milliseconds = 0,
+                 bool urgent = false,
+                 uint32_t job_flag = 0);
+    bool sendSyncEndeavor(tThreadCallable job_func,
+                          int32_t milliseconds = 0,
+                          bool urgent = false,
+                          uint32_t job_flag = 0);
 
     /*
      * Return event loop of the worker. Don't call it for most of time.

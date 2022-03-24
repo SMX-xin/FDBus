@@ -113,8 +113,7 @@ void CIntraNameProxy::BindAddrSubscriber::connectWithProxy()
 }
 
 CIntraNameProxy::CIntraNameProxy()
-    : mHostNameNtfCenter(this)
-    , mNsWatchdogListener(0)
+    : mNsWatchdogListener(0)
     , mIntraNormalSubscriber(this, INTRA_NORMAL, "SVC subscriber")
     , mIntraMonitorSubscriber(this, INTRA_MONITOR, "SVC monitor")
     , mBindAddrSubscriber(this, "Bind address Subscriber")
@@ -642,6 +641,11 @@ void CIntraNameProxy::registerHostNameReadyNotify(CBaseNotification<CHostNameRea
 {
     CBaseNotification<CHostNameReady>::Ptr ntf(notification);
     mHostNameNtfCenter.subscribe(ntf);
+    if (!hostName().empty())
+    {
+        CHostNameReady name_ready(hostName());
+        mHostNameNtfCenter.notify(name_ready, ntf);
+    }
 }
 
 void CIntraNameProxy::monitorService(CBaseNotification<FdbMsgAddressList> *notification,

@@ -36,9 +36,14 @@ public:
     CDpServer(CDataPool *pool, const char *ep_name, CBaseWorker *handle_worker = 0,
               CFdbBaseContext *context = 0);
     bool publishData(CFdbMessage *msg);
-    bool createData(FdbMsgCode_t id, const char *topic, tDispatcherCallbackFn modify_listener);
-    void destroyData(FdbMsgCode_t id, const char *topic);
-    bool topicCreated(FdbMsgCode_t id, const char *topic);
+    bool createData(FdbMsgCode_t id,
+                    const char *topic,
+                    const uint8_t *data,
+                    int32_t size,
+                    bool always_update,
+                    tDispatcherCallbackFn modify_listener);
+    void destroyData(FdbMsgCode_t topic_id, const char *topic);
+    bool topicCreated(FdbMsgCode_t topic_id, const char *topic);
     void populateTopicList(FdbMsgTopics &topic_list);
 private:
     class CCtrlChannel : public CFdbBaseObject

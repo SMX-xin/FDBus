@@ -174,8 +174,17 @@ CSysFdWatch::COutputDataChunk::COutputDataChunk(const uint8_t *msg_buffer, int32
 {
     if (msg_size && msg_buffer)
     {
-        mBuffer = new uint8_t[msg_size];
-        memcpy(mBuffer, msg_buffer, msg_size);
+        try
+        {
+            mBuffer = new uint8_t[msg_size];
+            memcpy(mBuffer, msg_buffer, msg_size);
+        }
+        catch (...)
+        {
+            LOG_E("COutputDataChunk: fail to allocate message with size %d\n", msg_size);
+            mSize = 0;
+            mConsumed = 0;
+        }
     }
 }
 
@@ -281,6 +290,12 @@ void CSysFdWatch::processOutput()
     {
         auto it = mOutputChunkList.begin();
         auto chunk = *it;
+        if (!chunk->mSize)
+        {
+            delete chunk;
+            mOutputChunkList.pop_front();
+            continue;
+        }
         auto buffer = chunk->mBuffer + chunk->mConsumed;
         auto size = chunk->mSize - chunk->mConsumed;
         auto consumed = writeStream(buffer, size);

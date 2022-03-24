@@ -29,6 +29,13 @@ CFdbBaseContext::CFdbBaseContext(const char *worker_name, uint32_t flag)
 {
 }
 
+CFdbBaseContext *CFdbBaseContext::create(const char *worker_name, uint32_t flag)
+{
+    auto ctx = new CFdbBaseContext(worker_name, flag);
+    ctx->start(flag);
+    return ctx;
+}
+
 bool CFdbBaseContext::startHouseKeeping(uint32_t flag, int32_t housekeeping_interval)
 {
     auto ret = start(flag);

@@ -96,30 +96,8 @@ private:
         CIntraNameProxy *mNsProxy;
     };
 
-    class CHostNameNotificationCenter : public CBaseNotificationCenter<CHostNameReady>
-    {
-    public:
-        CHostNameNotificationCenter(CIntraNameProxy *proxy)
-            : CBaseNotificationCenter<CHostNameReady>()
-            , mHostProxy(proxy)
-        {
-        }
-    protected:
-        bool onSubscribe(CBaseNotification<CHostNameReady>::Ptr &notification)
-        {
-            if (!mHostProxy->hostName().empty())
-            {
-                CHostNameReady name_ready(mHostProxy->hostName());
-                notify(name_ready, notification);
-            }
-            return true;
-        }
-    private:
-        CIntraNameProxy *mHostProxy;
-    };
-
     std::string mHostName;
-    CHostNameNotificationCenter mHostNameNtfCenter;
+    CBaseNotificationCenter<CHostNameReady> mHostNameNtfCenter;
     tNsWatchdogListenerFn mNsWatchdogListener;
 
     ConnectAddrSubscriber mIntraNormalSubscriber;
