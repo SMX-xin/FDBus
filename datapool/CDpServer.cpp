@@ -119,7 +119,7 @@ bool CDpServer::createData(FdbMsgCode_t topic_id,
                            const char *topic,
                            const uint8_t *data,
                            int32_t size,
-                           bool always_update,
+                           bool allow_event_route,
                            tDispatcherCallbackFn modify_listener)
 {
     if (topicCreated(topic_id, topic))
@@ -137,7 +137,7 @@ bool CDpServer::createData(FdbMsgCode_t topic_id,
     setevt_tbl.add(topic_id, modify_listener, worker(), topic);
     doRegisterSetEvtHandle(setevt_tbl);
 
-    replaceEventCache(topic_id, topic, data, size, always_update);
+    replaceEventCache(topic_id, topic, data, size, allow_event_route);
 
     // broadcast updated topic table
     FdbMsgTopics topic_list;

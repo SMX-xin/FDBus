@@ -55,12 +55,12 @@ public:
 
     bool createData(const char *topic,
                     IFdbMsgBuilder &data,
-                    bool always_update = false,
+                    bool allow_event_route = false,
                     tDispatcherCallbackFn modify_listener = 0);
     bool createData(const char *topic,
                     const uint8_t *data = 0,
                     int32_t size = 0,
-                    bool always_update = false,
+                    bool allow_event_route = false,
                     tDispatcherCallbackFn modify_listener = 0);
     bool destroyData(const char *topic);
     bool publishData(const char *topic, IFdbMsgBuilder &data,
@@ -76,12 +76,12 @@ public:
 
     bool createData(FdbMsgCode_t topic_id,
                     IFdbMsgBuilder &data,
-                    bool always_update = false,
+                    bool allow_event_route = false,
                     tDispatcherCallbackFn modify_listener = 0);
     bool createData(FdbMsgCode_t topic_id,
                     const uint8_t *data = 0,
                     int32_t size = 0,
-                    bool always_update = false,
+                    bool allow_event_route = false,
                     tDispatcherCallbackFn modify_listener = 0);
     bool destroyData(FdbMsgCode_t topic_id);
     bool publishData(FdbMsgCode_t topic_id, IFdbMsgBuilder &data,
@@ -98,13 +98,13 @@ public:
     bool createData(const char *topic,
                     FdbMsgCode_t topic_id,
                     IFdbMsgBuilder &data,
-                    bool always_update = false,
+                    bool allow_event_route = false,
                     tDispatcherCallbackFn modify_listener = 0);
     bool createData(const char *topic,
                     FdbMsgCode_t topic_id,
                     const uint8_t *data = 0,
                     int32_t size = 0,
-                    bool always_update = false,
+                    bool allow_event_route = false,
                     tDispatcherCallbackFn modify_listener = 0);
     bool destroyData(FdbMsgCode_t topic_id, const char *topic);
     bool publishData(FdbMsgCode_t topic_id, const char *topic, IFdbMsgBuilder &data,

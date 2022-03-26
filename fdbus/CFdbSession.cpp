@@ -127,18 +127,23 @@ bool CFdbSession::sendMessage(const uint8_t *buffer, int32_t size)
 
 bool CFdbSession::sendMessage(CFdbMessage *msg)
 {
-    if (msg->qos() == FDB_QOS_BEST_EFFORTS)
+    auto session_qos = qos();
+
+    if (session_qos != FDB_QOS_LOCAL)
     {
-        auto udp_session = mContainer->getUDPSession();
-        return udp_session ? udp_session->sendMessage(msg, mPeerUDPIpDigit, mPeerUDPPort) : false;
+        if (msg->qos() == FDB_QOS_BEST_EFFORTS)
+        {
+            auto udp_session = mContainer->getUDPSession();
+            return udp_session ? udp_session->sendMessage(msg, mPeerUDPIpDigit, mPeerUDPPort) : false;
+        }
+
+        if ((msg->qos() == FDB_QOS_SECURE_RELIABLE) && (session_qos == FDB_QOS_RELIABLE))
+        {   // secure message should not be sent via insecure channel!
+            return false;
+        }
     }
 
     doStatistics(msg->type(), msg->flag(), mStatistics.mTx);
-    if ((msg->qos() == FDB_QOS_SECURE_RELIABLE) && (qos() == FDB_QOS_RELIABLE))
-    {   // secure message should not be sent via insecure channel!
-        return false;
-    }
-
     if (!msg->buildHeader(this))
     {
         return false;
@@ -151,7 +156,7 @@ bool CFdbSession::sendMessage(CFdbMessage *msg)
         if (logger && msg->isLogEnabled())
         {
             CFdbRawMsgBuilder builder;
-            logger->logFDBus(msg, mSenderName.c_str(), mContainer->owner(), qos(), builder);
+            logger->logFDBus(msg, mSenderName.c_str(), mContainer->owner(), session_qos, builder);
             int32_t log_size = builder.bufferSize();
             uint8_t *log_buffer = 0;
             if (log_size)
@@ -175,7 +180,7 @@ bool CFdbSession::sendMessage(CFdbMessage *msg)
                 auto logger = FDB_CONTEXT->getLogger();
                 if (logger)
                 {
-                    logger->logFDBus(msg, mSenderName.c_str(), mContainer->owner(), qos());
+                    logger->logFDBus(msg, mSenderName.c_str(), mContainer->owner(), session_qos);
                 }
             }
         }
@@ -191,14 +196,14 @@ bool CFdbSession::sendMessage(CFdbMessage *msg)
 bool CFdbSession::sendMessageRef(CBaseJob::Ptr &ref)
 {
     auto msg = castToMessage<CFdbMessage *>(ref);
-    if (!msg)
+    auto session_qos = qos();
+    if (session_qos != FDB_QOS_LOCAL)
     {
-        return false;
-    }
-    if (msg->qos() == FDB_QOS_BEST_EFFORTS)
-    {
-        auto udp_session = mContainer->getUDPSession();
-        return udp_session ? udp_session->sendMessageRef(ref) : false;
+        if (msg->qos() == FDB_QOS_BEST_EFFORTS)
+        {
+            auto udp_session = mContainer->getUDPSession();
+            return udp_session ? udp_session->sendMessageRef(ref) : false;
+        }
     }
 
     return sendMessageSync(ref, msg);

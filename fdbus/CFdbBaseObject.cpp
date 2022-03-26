@@ -393,17 +393,18 @@ void CFdbBaseObject::broadcastLogNoQueue(FdbMsgCode_t code, const uint8_t *data,
     broadcast(&msg);
 }
 
-void CFdbBaseObject::broadcastNoQueue(FdbMsgCode_t code, const uint8_t *data, int32_t size,
-                                      const char *filter, bool force_update, EFdbQOS qos)
+void CFdbBaseObject::broadcastOnPublish(CFdbMessage *msg)
 {
-    CFdbMessage msg(code, this, filter, FDB_INVALID_ID, FDB_INVALID_ID, qos);
-    if (!msg.serialize(data, size, this))
+    CFdbMessage broadcast_msg(msg->code(), this, msg->topic().c_str(),
+                              FDB_INVALID_ID, FDB_INVALID_ID, msg->qos());
+    if (!broadcast_msg.serialize(msg->getPayloadBuffer(), msg->getPayloadSize(), this))
     {
         return;
     }
-    msg.forceUpdate(force_update);
+    broadcast_msg.forceUpdate(msg->isForceUpdate());
+    broadcast_msg.type(FDB_MT_PUBLISH);
 
-    broadcast(&msg);
+    broadcast(&broadcast_msg);
 }
 
 bool CFdbBaseObject::unsubscribe(CFdbMsgSubscribeList &msg_list, EFdbQOS qos)
@@ -803,16 +804,13 @@ void CFdbBaseObject::doStatus(CBaseJob::Ptr &msg_ref)
 
 void CFdbBaseObject::doPublish(CBaseJob::Ptr &msg_ref)
 {
-    if (mFlag & FDB_OBJ_ENABLE_EVENT_ROUTE)
+    try // catch exception to avoid missing of auto-reply
     {
-        try // catch exception to avoid missing of auto-reply
-        {
-            onPublish(msg_ref);
-        }
-        catch (...)
-        {
-            LOG_E("CFdbBaseObject: except is caught at doPublish for service %s!\n", mName.c_str());
-        }
+        onPublish(msg_ref);
+    }
+    catch (...)
+    {
+        LOG_E("CFdbBaseObject: except is caught at doPublish for service %s!\n", mName.c_str());
     }
     // check if auto-reply is required
     CFdbMessage::autoReply(msg_ref, FDB_ST_AUTO_REPLY_OK, "Automatically reply to publish request.");
@@ -1021,23 +1019,51 @@ bool CFdbBaseObject::updateEventCache(CFdbMessage *msg)
     if (mFlag & FDB_OBJ_ENABLE_EVENT_CACHE)
     {
         // update cached event data
-        auto &cached_event = mEventCache[msg->code()][msg->topic()];
-        auto updated = cached_event.setEventCache(msg->getPayloadBuffer(), msg->getPayloadSize());
-        if (!updated)
+        CEventData *cached_event = 0;
+        auto it_filters = mEventCache.find(msg->code());
+        if (it_filters != mEventCache.end())
         {
-            if (!cached_event.mAlwaysUpdate && !msg->isForceUpdate())
+            auto it_data = it_filters->second.find(msg->topic());
+            if (it_data != it_filters->second.end())
             {
-                return false;
+                cached_event = &it_data->second;
             }
         }
+
+        if (!cached_event)
+        {
+            cached_event = &mEventCache[msg->code()][msg->topic()];
+            if (mFlag & FDB_OBJ_ENABLE_EVENT_ROUTE)
+            {
+                cached_event->mAllowRoute = true;
+            }
+        }
+
+        if (msg->type() == FDB_MT_PUBLISH && !cached_event->mAllowRoute)
+        {
+            return false;
+        }
+        auto updated = cached_event->setEventCache(msg->getPayloadBuffer(),
+                                                   msg->getPayloadSize());
+        if (!updated && !msg->isForceUpdate())
+        {
+            return false;
+        }
+
+        return true;
     }
-    return true;
+    else
+    {
+        return ((msg->type() == FDB_MT_PUBLISH) && !(mFlag & FDB_OBJ_ENABLE_EVENT_ROUTE)) ?
+                false : true;
+    }
 }
 
 void CFdbBaseObject::broadcast(CFdbMessage *msg)
 {
     if (updateEventCache(msg))
     {
+        msg->type(FDB_MT_BROADCAST);
         auto code = msg->code();
         mEventSubscribeHandle.broadcast(msg, code);
         mGroupSubscribeHandle.broadcast(msg, fdbMakeGroup(code));
@@ -1052,6 +1078,7 @@ bool CFdbBaseObject::broadcast(CFdbMessage *msg, CFdbSession *session)
 {
     if (updateEventCache(msg))
     {
+        msg->type(FDB_MT_BROADCAST);
         auto code = msg->code();
         if (mEventSubscribeHandle.broadcast(msg, session, code))
         {
@@ -1305,14 +1332,14 @@ bool CFdbBaseObject::broadcast(FdbSessionId_t sid
 void CFdbBaseObject::initEventCache(FdbMsgCode_t event
                                     , const char *topic
                                     , IFdbMsgBuilder &data
-                                    , bool always_update)
+                                    , bool allow_event_route)
 {
     if (!topic)
     {
         topic = "";
     }
     auto &cached_event = mEventCache[event][topic];
-    cached_event.mAlwaysUpdate = always_update;
+    cached_event.mAllowRoute = allow_event_route;
     int32_t size = data.build();
     if (size < 0)
     {
@@ -1326,14 +1353,14 @@ void CFdbBaseObject::initEventCache(FdbMsgCode_t event
                                     , const char *topic
                                     , const void *buffer
                                     , int32_t size
-                                    , bool always_update)
+                                    , bool allow_event_route)
 {
     if (!topic)
     {
         topic = "";
     }
     auto &cached_event = mEventCache[event][topic];
-    cached_event.mAlwaysUpdate = always_update;
+    cached_event.mAllowRoute = allow_event_route;
     cached_event.setEventCache((const uint8_t *)buffer, size);
 }
 
@@ -1431,7 +1458,7 @@ bool CFdbBaseObject::sendSideband(FdbMsgCode_t code, const void *buffer, int32_t
 CFdbBaseObject::CEventData::CEventData()
     : mBuffer(0)
     , mSize(0)
-    , mAlwaysUpdate(false)
+    , mAllowRoute(false)
 {
 }
 
@@ -1563,8 +1590,7 @@ void CFdbBaseObject::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
 void CFdbBaseObject::onPublish(CBaseJob::Ptr &msg_ref)
 {
     auto msg = castToMessage<CBaseMessage *>(msg_ref);
-    broadcastNoQueue(msg->code(), msg->getPayloadBuffer(), msg->getPayloadSize(),
-                     msg->topic().c_str(), msg->isForceUpdate(), msg->qos());
+    broadcastOnPublish(msg);
 }
 
 class CPrepareDestroyJob : public CMethodJob<CFdbBaseObject>
@@ -1861,14 +1887,14 @@ void CFdbBaseObject::replaceEventCache(FdbMsgCode_t id,
                                        const char *topic,
                                        const uint8_t *buffer,
                                        int32_t size,
-                                       bool always_update)
+                                       bool allow_event_route)
 {
     auto &cached_event = mEventCache[id][topic];
     if (buffer && size)
     {
         cached_event.replaceEventCache(const_cast<uint8_t *>(buffer), size);
     }
-    cached_event.mAlwaysUpdate = always_update;
+    cached_event.mAllowRoute = allow_event_route;
 }
 
 class CRegisterEventHandleJob : public CMethodJob<CFdbBaseObject>

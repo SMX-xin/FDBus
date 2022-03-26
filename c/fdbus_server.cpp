@@ -328,7 +328,7 @@ void fdb_server_init_event_cache(fdb_server_t *handle,
                                  const char *topic,
                                  const uint8_t *event_data,
                                  int32_t data_size,
-                                 fdb_bool_t always_update)
+                                 fdb_bool_t allow_event_route)
 {
     if (!handle || !handle->native_handle)
     {
@@ -336,7 +336,7 @@ void fdb_server_init_event_cache(fdb_server_t *handle,
     }
 
     auto fdb_server = (CCServer *)handle->native_handle;
-    fdb_server->initEventCache(event, topic, event_data, data_size, always_update);
+    fdb_server->initEventCache(event, topic, event_data, data_size, allow_event_route);
 }
 
 

@@ -170,14 +170,14 @@ public:
                   const char *topic,
                   uint8_t *buffer,
                   int32_t size,
-                  bool always_update,
+                  bool allow_event_route,
                   tDispatcherCallbackFn modify_listener)
         : CMethodJob<CDataPool>(pool, &CDataPool::callCreateData, JOB_FORCE_RUN)
         , mTopicId(topic_id)
         , mTopic(topic)
         , mBuffer(buffer)
         , mSize(size)
-        , mAlwaysUpdate(always_update)
+        , mAllowRoute(allow_event_route)
         , mModifyListener(modify_listener)
     {
     }
@@ -185,7 +185,7 @@ public:
     std::string mTopic;
     uint8_t *mBuffer;
     int32_t mSize;
-    bool mAlwaysUpdate;
+    bool mAllowRoute;
     tDispatcherCallbackFn mModifyListener;
 };
 
@@ -200,14 +200,14 @@ void CDataPool::callCreateData(CBaseWorker *worker, CMethodJob<CDataPool> *job, 
                           the_job->mTopic.c_str(),
                           the_job->mBuffer,
                           the_job->mSize,
-                          the_job->mAlwaysUpdate,
+                          the_job->mAllowRoute,
                           the_job->mModifyListener);
 }
 
 bool CDataPool::createData(const char *topic,
                            FdbMsgCode_t topic_id,
                            IFdbMsgBuilder &data,
-                           bool always_update,
+                           bool allow_event_route,
                            tDispatcherCallbackFn modify_listener)
 {
     int32_t size = data.build();
@@ -238,14 +238,14 @@ bool CDataPool::createData(const char *topic,
         topic = "";
     }
 
-    return mContext->sendAsyncEndeavor(new createDataJob(this, topic_id, topic, raw_data, size, always_update, modify_listener));
+    return mContext->sendAsyncEndeavor(new createDataJob(this, topic_id, topic, raw_data, size, allow_event_route, modify_listener));
 }
 
 bool CDataPool::createData(const char *topic,
                            FdbMsgCode_t topic_id,
                            const uint8_t *data,
                            int32_t size,
-                           bool always_update,
+                           bool allow_event_route,
                            tDispatcherCallbackFn modify_listener)
 {
     uint8_t *raw_data = 0;
@@ -269,7 +269,7 @@ bool CDataPool::createData(const char *topic,
     {
         topic = "";
     }
-    return mContext->sendAsyncEndeavor(new createDataJob(this, topic_id, topic, raw_data, size, always_update, modify_listener));
+    return mContext->sendAsyncEndeavor(new createDataJob(this, topic_id, topic, raw_data, size, allow_event_route, modify_listener));
 }
 
 class destroyDataJob : public CMethodJob<CDataPool>
@@ -522,19 +522,19 @@ void CDataPool::getTopicList(FdbMsgTopics *owned_topics, FdbMsgTopics *available
 
 bool CDataPool::createData(const char *topic,
                            IFdbMsgBuilder &data,
-                           bool always_update,
+                           bool allow_event_route,
                            tDispatcherCallbackFn modify_listener)
 {
-    return createData(topic, FDB_DP_DEFAULT_TOPIC_ID, data, always_update, modify_listener);
+    return createData(topic, FDB_DP_DEFAULT_TOPIC_ID, data, allow_event_route, modify_listener);
 }
 
 bool CDataPool::createData(const char *topic,
                            const uint8_t *data,
                            int32_t size,
-                           bool always_update,
+                           bool allow_event_route,
                            tDispatcherCallbackFn modify_listener)
 {
-    return createData(topic, FDB_DP_DEFAULT_TOPIC_ID, data, size, always_update, modify_listener);
+    return createData(topic, FDB_DP_DEFAULT_TOPIC_ID, data, size, allow_event_route, modify_listener);
 }
 
 bool CDataPool::destroyData(const char *topic)
@@ -573,19 +573,19 @@ bool CDataPool::modifyData(const char *topic, const void *data, int32_t size,
 
 bool CDataPool::createData(FdbMsgCode_t topic_id,
                            IFdbMsgBuilder &data,
-                           bool always_update,
+                           bool allow_event_route,
                            tDispatcherCallbackFn modify_listener)
 {
-    return createData(FDB_DP_DEFAULT_TOPIC_STR, topic_id, data, always_update, modify_listener);
+    return createData(FDB_DP_DEFAULT_TOPIC_STR, topic_id, data, allow_event_route, modify_listener);
 }
 
 bool CDataPool::createData(FdbMsgCode_t topic_id,
                            const uint8_t *data,
                            int32_t size,
-                           bool always_update,
+                           bool allow_event_route,
                            tDispatcherCallbackFn modify_listener)
 {
-    return createData(FDB_DP_DEFAULT_TOPIC_STR, topic_id, data, size, always_update, modify_listener);
+    return createData(FDB_DP_DEFAULT_TOPIC_STR, topic_id, data, size, allow_event_route, modify_listener);
 }
 
 bool CDataPool::destroyData(FdbMsgCode_t topic_id)

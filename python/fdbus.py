@@ -866,7 +866,7 @@ class FdbusServer(object):
                                                            ctypes.c_bool]
         fdb_clib.fdb_server_enable_event_cache(self.native, enable)
 
-    def init_event_cache(self, event, topic, event_data, always_update):
+    def init_event_cache(self, event, topic, event_data, allow_event_route):
         global fdb_clib
         if event_data is None:
             data_size = 0
@@ -884,7 +884,7 @@ class FdbusServer(object):
                                              castToChar(topic),
                                              event_data,
                                              data_size,
-                                             always_update)
+                                             allow_event_route)
 
     """
     Callback method and should be overrided

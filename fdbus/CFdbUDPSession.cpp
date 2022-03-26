@@ -84,7 +84,14 @@ bool CFdbUDPSession::sendMessage(CFdbMessage *msg, tFdbIpV4 peer_ip, int32_t pee
 bool CFdbUDPSession::sendMessage(CFdbMessage* msg)
 {
     auto session = msg->getSession();
-    return session ? session->sendMessage(msg) : false;
+    if (session)
+    {
+        tFdbIpV4 peer_ip;
+        int32_t peer_port;
+        session->getUDPDestAddr(peer_ip, peer_port);
+        return sendMessage(msg, peer_ip, peer_port);
+    }
+    return false;
 }
 
 bool CFdbUDPSession::sendMessageRef(CBaseJob::Ptr &ref)

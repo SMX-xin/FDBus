@@ -390,7 +390,7 @@ JNIEXPORT void JNICALL Java_ipc_fdbus_FdbusServer_fdb_1init_1event_1cache
                              jint event,
                              jstring topic,
                              jbyteArray event_data,
-                             jboolean always_update)
+                             jboolean allow_event_route)
 {
     auto server = (CJniServer *)handle;
     if (!server)
@@ -412,7 +412,7 @@ JNIEXPORT void JNICALL Java_ipc_fdbus_FdbusServer_fdb_1init_1event_1cache
         len_arr = env->GetArrayLength(event_data);
     }
 
-    server->initEventCache(event, c_topic, c_array, len_arr, always_update);
+    server->initEventCache(event, c_topic, c_array, len_arr, allow_event_route);
     
     if (c_array)
     {

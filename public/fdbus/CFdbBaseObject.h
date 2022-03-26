@@ -800,13 +800,13 @@ public:
     void initEventCache(FdbMsgCode_t event
                         , const char *topic
                         , IFdbMsgBuilder &data
-                        , bool always_update = false);
+                        , bool allow_event_route = false);
 
     void initEventCache(FdbMsgCode_t event
                         , const char *topic
                         , const void *buffer
                         , int32_t size
-                        , bool always_update = false);
+                        , bool allow_event_route = false);
 
     // Internal use only!!!
     bool broadcast(FdbSessionId_t sid
@@ -990,8 +990,7 @@ protected:
     // Warning: only used by FDBus internally!!!!!!!
     void broadcastLogNoQueue(FdbMsgCode_t code, const uint8_t *data, int32_t size,
                              const char *filter, EFdbQOS qos = FDB_QOS_TRY_SECURE_RELIABLE);
-    void broadcastNoQueue(FdbMsgCode_t code, const uint8_t *data, int32_t size,
-                          const char *filter, bool force_update, EFdbQOS qos = FDB_QOS_TRY_SECURE_RELIABLE);
+    void broadcastOnPublish(CFdbMessage *msg);
 
     bool publishNoQueue(FdbMsgCode_t code, const char *topic, const void *buffer, int32_t size,
                         const char *log_data, bool force_update, EFdbQOS qos);
@@ -1006,7 +1005,7 @@ private:
     {
         uint8_t *mBuffer;
         int32_t mSize;
-        bool mAlwaysUpdate;
+        bool mAllowRoute;
 
         bool setEventCache(const uint8_t *buffer, int32_t size);
         void replaceEventCache(uint8_t *buffer, int32_t size);
@@ -1130,7 +1129,7 @@ private:
                            const char *topic,
                            const uint8_t *buffer,
                            int32_t size,
-                           bool always_update);
+                           bool allow_event_route);
 
     friend class COnOnlineJob;
     friend class CBindObjectJob;

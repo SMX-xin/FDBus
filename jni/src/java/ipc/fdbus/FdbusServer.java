@@ -44,7 +44,7 @@ public class FdbusServer
                                              int event,
                                              String topic,
                                              byte[] data,
-                                             boolean always_update);
+                                             boolean allow_event_route);
     
     private long mNativeHandle;
     private FdbusServerListener mFdbusListener;
@@ -184,7 +184,7 @@ public class FdbusServer
         return broadcast(msg_code, null, msg, Fdbus.FDB_QOS_TRY_SECURE_RELIABLE);
     }
 
-    public boolean initEventCache(int event, String topic, Object msg, boolean always_update)
+    public boolean initEventCache(int event, String topic, Object msg, boolean allow_event_route)
     {
         FdbusMsgBuilder builder = Fdbus.encodeMessage(msg, false);
         if (builder == null)
@@ -192,7 +192,7 @@ public class FdbusServer
             return false;
         }
 
-        fdb_init_event_cache(mNativeHandle, event, topic, builder.toBuffer(), always_update);
+        fdb_init_event_cache(mNativeHandle, event, topic, builder.toBuffer(), allow_event_route);
         return true;
     }
 
