@@ -393,20 +393,6 @@ void CFdbBaseObject::broadcastLogNoQueue(FdbMsgCode_t code, const uint8_t *data,
     broadcast(&msg);
 }
 
-void CFdbBaseObject::broadcastOnPublish(CFdbMessage *msg)
-{
-    CFdbMessage broadcast_msg(msg->code(), this, msg->topic().c_str(),
-                              FDB_INVALID_ID, FDB_INVALID_ID, msg->qos());
-    if (!broadcast_msg.serialize(msg->getPayloadBuffer(), msg->getPayloadSize(), this))
-    {
-        return;
-    }
-    broadcast_msg.forceUpdate(msg->isForceUpdate());
-    broadcast_msg.type(FDB_MT_PUBLISH);
-
-    broadcast(&broadcast_msg);
-}
-
 bool CFdbBaseObject::unsubscribe(CFdbMsgSubscribeList &msg_list, EFdbQOS qos)
 {
     auto msg = new CBaseMessage(FDB_INVALID_ID, this, FDB_INVALID_ID, qos);
@@ -804,16 +790,32 @@ void CFdbBaseObject::doStatus(CBaseJob::Ptr &msg_ref)
 
 void CFdbBaseObject::doPublish(CBaseJob::Ptr &msg_ref)
 {
-    try // catch exception to avoid missing of auto-reply
+    auto msg = castToMessage<CBaseMessage *>(msg_ref);
+
+    if (updateEventCache(msg))
     {
-        onPublish(msg_ref);
+        CFdbMessage broadcast_msg(msg->code(), this, msg->topic().c_str(),
+                                  FDB_INVALID_ID, FDB_INVALID_ID, msg->qos());
+        if (broadcast_msg.serialize(msg->getPayloadBuffer(), msg->getPayloadSize(), this))
+        {
+            broadcast_msg.forceUpdate(msg->isForceUpdate());
+            broadcast_msg.type(FDB_MT_PUBLISH);
+            broadcastMsg(&broadcast_msg);
+        }
+
+        // check if auto-reply is required
+        CFdbMessage::autoReply(msg_ref, FDB_ST_AUTO_REPLY_OK, "Automatically reply to publish request.");
     }
-    catch (...)
+    else
     {
-        LOG_E("CFdbBaseObject: except is caught at doPublish for service %s!\n", mName.c_str());
+        // The publish action is not allowed to forward the event to subscribers, which means
+        // the framework is not able to handle the publishment. Thereby, we give a chance to
+        // the user to handle it.
+        msg->type(FDB_MT_SET_EVENT);
+        doSetEvent(msg_ref);
     }
-    // check if auto-reply is required
-    CFdbMessage::autoReply(msg_ref, FDB_ST_AUTO_REPLY_OK, "Automatically reply to publish request.");
+
+    onPublish(msg_ref);
 }
 
 bool CFdbBaseObject::invoke(FdbSessionId_t receiver
@@ -1059,18 +1061,24 @@ bool CFdbBaseObject::updateEventCache(CFdbMessage *msg)
     }
 }
 
+
+void CFdbBaseObject::broadcastMsg(CFdbMessage *msg)
+{
+    msg->type(FDB_MT_BROADCAST);
+    auto code = msg->code();
+    mEventSubscribeHandle.broadcast(msg, code);
+    mGroupSubscribeHandle.broadcast(msg, fdbMakeGroup(code));
+    if (!fdbEventInGroup(code, FDB_EVENT_ALL_GROUPS))
+    {
+        mGroupSubscribeHandle.broadcast(msg, fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS));
+    }
+}
+
 void CFdbBaseObject::broadcast(CFdbMessage *msg)
 {
     if (updateEventCache(msg))
     {
-        msg->type(FDB_MT_BROADCAST);
-        auto code = msg->code();
-        mEventSubscribeHandle.broadcast(msg, code);
-        mGroupSubscribeHandle.broadcast(msg, fdbMakeGroup(code));
-        if (!fdbEventInGroup(code, FDB_EVENT_ALL_GROUPS))
-        {
-            mGroupSubscribeHandle.broadcast(msg, fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS));
-        }
+        broadcastMsg(msg);
     }
 }
 
@@ -1585,12 +1593,6 @@ void CFdbBaseObject::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
         default:
         break;
     }
-}
-
-void CFdbBaseObject::onPublish(CBaseJob::Ptr &msg_ref)
-{
-    auto msg = castToMessage<CBaseMessage *>(msg_ref);
-    broadcastOnPublish(msg);
 }
 
 class CPrepareDestroyJob : public CMethodJob<CFdbBaseObject>

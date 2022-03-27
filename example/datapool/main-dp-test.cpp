@@ -103,8 +103,11 @@ int main(int argc, char **argv)
     std::vector<CDataPool *> data_pool_table;
     for (auto it = domain_tbl.begin(); it < domain_tbl.end(); ++it)
     {
-        auto data_pool = new CDataPool(name, CBaseWorker::cteate("my worker"), CFdbBaseContext::create("my context"));
-        data_pool->joinDomain(*it, !!offer_topic_num, !!subscribe_topic_num);
+        auto data_pool = new CDataPool(*it, name);
+        data_pool->start(CBaseWorker::cteate("my worker"),
+                         CFdbBaseContext::create("my context"),
+                         !!offer_topic_num,
+                         !!subscribe_topic_num);
         data_pool_table.push_back(data_pool);
     }
 
@@ -114,7 +117,7 @@ int main(int argc, char **argv)
         for (int32_t i = 0; i < offer_topic_num; ++i)
         {
             const char *data = "server initialize topic pool";
-            pool->createData(offer_topic_id + i, (const uint8_t *)data, (int32_t)strlen(data) + 1, false,
+            pool->createData(offer_topic_id + i, (const uint8_t *)data, (int32_t)strlen(data) + 1,
                              [pool](CBaseJob::Ptr &msg_ref, CFdbBaseObject *)
                 {
                     auto msg = castToMessage<CFdbMessage *>(msg_ref);
@@ -185,7 +188,7 @@ int main(int argc, char **argv)
             for (int32_t i = 0; i < subscribe_topic_num; ++i)
             {
                 const char *content = "client request to modify data";
-                pool->modifyData(subscribe_topic_id + i, content, (int32_t)strlen(content) + 1);
+                pool->publishData(subscribe_topic_id + i, content, (int32_t)strlen(content) + 1);
             }
         }
         sysdep_sleep(200);

@@ -24,6 +24,7 @@ CDpClient::CCtrlChannel::CCtrlChannel(CDpClient *dp_client)
     : CFdbBaseObject("DP_InfoFetcher")
     , mDpClient(dp_client)
 {
+    enableBuiltinHandler(true);
 }
 
 void CDpClient::CCtrlChannel::connectWithDpClient()
@@ -93,17 +94,6 @@ bool CDpClient::publishData(CFdbMessage *msg)
     }
 
     publishNoQueue(msg);
-    return true;
-}
-
-bool CDpClient::modifyData(CFdbMessage *msg)
-{
-    if (!topicCreated(msg->topic().c_str(), msg->code()))
-    {
-        return false;
-    }
-
-    setNoQueue(msg);
     return true;
 }
 

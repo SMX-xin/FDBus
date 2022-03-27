@@ -46,17 +46,52 @@ private:
     CDataPool *mPool;
 };
 
-CDataPool::CDataPool(const char *name, CBaseWorker *handle_worker, CFdbBaseContext *context)
+CDataPool::CDataPool(FdbDomainId_t domain_id, const char *name)
     : mName(name ? name : "DefaultPool")
-    , mDomainId(FDB_DEFAULT_DOMAIN)
+    , mDomainId(domain_id)
     , mDpServer(0)
-    , mHandleWorker(handle_worker)
-    , mContext(context)
+    , mHandleWorker(0)
+    , mContext(0)
+    , mSvcMonitor(0)
 {
-    if (!mContext)
+}
+
+bool CDataPool::start(CBaseWorker *handle_worker,
+                      CFdbBaseContext *context,
+                      bool topic_owner,
+                      bool topic_borrower)
+{
+    if (mContext)
     {
-        mContext = FDB_CONTEXT;
+        return true;
     }
+    else
+    {
+        mContext = context ? context : FDB_CONTEXT;
+    }
+    mHandleWorker = handle_worker;
+
+    if (topic_owner)
+    {
+        mDpServer = new CDpServer(this, mName.c_str(), mHandleWorker, mContext);
+        std::string url;
+        CBaseSocketFactory::buildUrl(url, FDB_DATAPOOL_SERVER_NAME, fdbMakeGroupEvent(mDomainId));
+        mDpServer->bind(url.c_str());
+    }
+
+    if (topic_borrower)
+    {
+        auto ns_proxy = FDB_CONTEXT->getNameProxy();
+        if (ns_proxy)
+        {
+            ns_proxy->monitorService(new CServiceMonitor(mContext, this),
+                                     FDB_DATAPOOL_SERVER_NAME,
+                                     fdbMakeGroupEvent(mDomainId));
+        }
+
+    }
+
+    return true;
 }
 
 void CDataPool::connect(FdbMsgAddressList &msg_addr_list)
@@ -137,31 +172,6 @@ void CDataPool::unregister(CDpClient *client)
     }
 }
 
-bool CDataPool::joinDomain(FdbDomainId_t domain_id, bool data_creater, bool data_listener)
-{
-    mDomainId = domain_id;
-    if (data_creater)
-    {
-        mDpServer = new CDpServer(this, mName.c_str(), mHandleWorker, mContext);
-        std::string url;
-        CBaseSocketFactory::buildUrl(url, FDB_DATAPOOL_SERVER_NAME, fdbMakeGroupEvent(domain_id));
-        mDpServer->bind(url.c_str());
-    }
-
-    if (data_listener)
-    {
-        auto ns_proxy = FDB_CONTEXT->getNameProxy();
-        if (ns_proxy)
-        {
-            ns_proxy->monitorService(new CServiceMonitor(mContext, this),
-                                     FDB_DATAPOOL_SERVER_NAME,
-                                     fdbMakeGroupEvent(domain_id));
-        }
-    }
-
-    return true;
-}
-
 class createDataJob : public CMethodJob<CDataPool>
 {
 public:
@@ -170,14 +180,12 @@ public:
                   const char *topic,
                   uint8_t *buffer,
                   int32_t size,
-                  bool allow_event_route,
                   tDispatcherCallbackFn modify_listener)
         : CMethodJob<CDataPool>(pool, &CDataPool::callCreateData, JOB_FORCE_RUN)
         , mTopicId(topic_id)
         , mTopic(topic)
         , mBuffer(buffer)
         , mSize(size)
-        , mAllowRoute(allow_event_route)
         , mModifyListener(modify_listener)
     {
     }
@@ -185,7 +193,6 @@ public:
     std::string mTopic;
     uint8_t *mBuffer;
     int32_t mSize;
-    bool mAllowRoute;
     tDispatcherCallbackFn mModifyListener;
 };
 
@@ -195,21 +202,25 @@ void CDataPool::callCreateData(CBaseWorker *worker, CMethodJob<CDataPool> *job, 
     {
         return;
     }
+
     auto the_job = fdb_dynamic_cast_if_available<createDataJob *>(job);
     mDpServer->createData(the_job->mTopicId,
                           the_job->mTopic.c_str(),
                           the_job->mBuffer,
                           the_job->mSize,
-                          the_job->mAllowRoute,
                           the_job->mModifyListener);
 }
 
 bool CDataPool::createData(const char *topic,
                            FdbMsgCode_t topic_id,
                            IFdbMsgBuilder &data,
-                           bool allow_event_route,
                            tDispatcherCallbackFn modify_listener)
 {
+    if (!mContext)
+    {
+        LOG_E("createData: data pool is not started!\n");
+        return false;
+    }
     int32_t size = data.build();
     if (size < 0)
     {
@@ -238,16 +249,20 @@ bool CDataPool::createData(const char *topic,
         topic = "";
     }
 
-    return mContext->sendAsyncEndeavor(new createDataJob(this, topic_id, topic, raw_data, size, allow_event_route, modify_listener));
+    return mContext->sendAsyncEndeavor(new createDataJob(this, topic_id, topic, raw_data, size, modify_listener));
 }
 
 bool CDataPool::createData(const char *topic,
                            FdbMsgCode_t topic_id,
                            const uint8_t *data,
                            int32_t size,
-                           bool allow_event_route,
                            tDispatcherCallbackFn modify_listener)
 {
+    if (!mContext)
+    {
+        LOG_E("createData: data pool is not started!\n");
+        return false;
+    }
     uint8_t *raw_data = 0;
     if (data && size)
     {
@@ -269,7 +284,7 @@ bool CDataPool::createData(const char *topic,
     {
         topic = "";
     }
-    return mContext->sendAsyncEndeavor(new createDataJob(this, topic_id, topic, raw_data, size, allow_event_route, modify_listener));
+    return mContext->sendAsyncEndeavor(new createDataJob(this, topic_id, topic, raw_data, size, modify_listener));
 }
 
 class destroyDataJob : public CMethodJob<CDataPool>
@@ -299,6 +314,11 @@ void CDataPool::callDestroyData(CBaseWorker *worker, CMethodJob<CDataPool> *job,
 
 bool CDataPool::destroyData(FdbMsgCode_t topic_id, const char *topic)
 {
+    if (!mContext)
+    {
+        LOG_E("destroyData: data pool is not started!\n");
+        return false;
+    }
     if (!topic)
     {
         topic = "";
@@ -330,6 +350,11 @@ bool CDataPool::doPublishData(CFdbMessage *msg)
 bool CDataPool::publishData(FdbMsgCode_t topic_id, const char *topic, IFdbMsgBuilder &data,
                             bool force_update, EFdbQOS qos)
 {
+    if (!mContext)
+    {
+        LOG_E("publishData: data pool is not started!\n");
+        return false;
+    }
     auto msg = new CBaseMessage(topic_id, qos);
     msg->topic(topic);
     if (!msg->serialize(data))
@@ -344,6 +369,11 @@ bool CDataPool::publishData(FdbMsgCode_t topic_id, const char *topic, IFdbMsgBui
 bool CDataPool::publishData(FdbMsgCode_t topic_id, const char *topic, const void *data, int32_t size,
                  bool force_update, EFdbQOS qos)
 {
+    if (!mContext)
+    {
+        LOG_E("publishData: data pool is not started!\n");
+        return false;
+    }
     auto msg = new CBaseMessage(topic_id, qos);
     msg->topic(topic);
     if (!msg->serialize(data, size))
@@ -353,52 +383,6 @@ bool CDataPool::publishData(FdbMsgCode_t topic_id, const char *topic, const void
     }
     msg->forceUpdate(force_update);
     return doPublishData(msg);
-}
-
-bool CDataPool::doModifyData(CFdbMessage *msg)
-{
-    msg->setCallable([this](CBaseJob::Ptr &msg_ref)
-        {
-            auto msg = castToMessage<CBaseMessage *>(msg_ref);
-            for (auto it = this->mDpClientTbl.begin(); it != this->mDpClientTbl.end(); ++it)
-            {
-                auto client = *it;
-                if (client->modifyData(msg))
-                {
-                    break;
-                }
-            }
-        });
-    return mContext->sendAsyncEndeavor(msg);
-}
-
-bool CDataPool::modifyData(FdbMsgCode_t topic_id, const char *topic, IFdbMsgBuilder &data,
-                            bool force_update, EFdbQOS qos)
-{
-    auto msg = new CBaseMessage(topic_id, qos);
-    msg->topic(topic);
-    if (!msg->serialize(data))
-    {
-        delete msg;
-        return false;
-    }
-    msg->forceUpdate(force_update);
-    return doModifyData(msg);
-}
-
-bool CDataPool::modifyData(FdbMsgCode_t topic_id, const char *topic,
-                           const void *data, int32_t size,
-                           EFdbQOS qos)
-{
-    auto msg = new CBaseMessage(topic_id, qos);
-    msg->topic(topic);
-    if (!msg->serialize(data, size))
-    {
-        delete msg;
-        return false;
-    }
-
-    return doModifyData(msg);
 }
 
 class subscribeDataJob : public CMethodJob<CDataPool>
@@ -469,6 +453,11 @@ void CDataPool::onTopicDestroyed(FdbMsgCode_t topic_id, const char *topic, CDpCl
 
 bool CDataPool::subscribeData(FdbMsgCode_t topic_id, const char *topic, tDispatcherCallbackFn publish_listener)
 {
+    if (!mContext)
+    {
+        LOG_E("subscribeData: data pool is not started!\n");
+        return false;
+    }
     if (!topic)
     {
         topic = "";
@@ -522,19 +511,17 @@ void CDataPool::getTopicList(FdbMsgTopics *owned_topics, FdbMsgTopics *available
 
 bool CDataPool::createData(const char *topic,
                            IFdbMsgBuilder &data,
-                           bool allow_event_route,
                            tDispatcherCallbackFn modify_listener)
 {
-    return createData(topic, FDB_DP_DEFAULT_TOPIC_ID, data, allow_event_route, modify_listener);
+    return createData(topic, FDB_DP_DEFAULT_TOPIC_ID, data, modify_listener);
 }
 
 bool CDataPool::createData(const char *topic,
                            const uint8_t *data,
                            int32_t size,
-                           bool allow_event_route,
                            tDispatcherCallbackFn modify_listener)
 {
-    return createData(topic, FDB_DP_DEFAULT_TOPIC_ID, data, size, allow_event_route, modify_listener);
+    return createData(topic, FDB_DP_DEFAULT_TOPIC_ID, data, size, modify_listener);
 }
 
 bool CDataPool::destroyData(const char *topic)
@@ -559,33 +546,19 @@ bool CDataPool::subscribeData(const char *topic, tDispatcherCallbackFn publish_l
     return subscribeData(FDB_DP_DEFAULT_TOPIC_ID, topic, publish_listener);
 }
 
-bool CDataPool::modifyData(const char *topic, IFdbMsgBuilder &data,
-                            bool force_update, EFdbQOS qos)
-{
-    return modifyData(FDB_DP_DEFAULT_TOPIC_ID, topic, data, force_update, qos);
-}
-
-bool CDataPool::modifyData(const char *topic, const void *data, int32_t size,
-                            EFdbQOS qos)
-{
-    return modifyData(FDB_DP_DEFAULT_TOPIC_ID, topic, data, size, qos);
-}
-
 bool CDataPool::createData(FdbMsgCode_t topic_id,
                            IFdbMsgBuilder &data,
-                           bool allow_event_route,
                            tDispatcherCallbackFn modify_listener)
 {
-    return createData(FDB_DP_DEFAULT_TOPIC_STR, topic_id, data, allow_event_route, modify_listener);
+    return createData(FDB_DP_DEFAULT_TOPIC_STR, topic_id, data, modify_listener);
 }
 
 bool CDataPool::createData(FdbMsgCode_t topic_id,
                            const uint8_t *data,
                            int32_t size,
-                           bool allow_event_route,
                            tDispatcherCallbackFn modify_listener)
 {
-    return createData(FDB_DP_DEFAULT_TOPIC_STR, topic_id, data, size, allow_event_route, modify_listener);
+    return createData(FDB_DP_DEFAULT_TOPIC_STR, topic_id, data, size, modify_listener);
 }
 
 bool CDataPool::destroyData(FdbMsgCode_t topic_id)
@@ -608,17 +581,6 @@ bool CDataPool::publishData(FdbMsgCode_t topic_id, const void *data, int32_t siz
 bool CDataPool::subscribeData(FdbMsgCode_t topic_id, tDispatcherCallbackFn publish_listener)
 {
     return subscribeData(topic_id, FDB_DP_DEFAULT_TOPIC_STR, publish_listener);
-}
-
-bool CDataPool::modifyData(FdbMsgCode_t topic_id, IFdbMsgBuilder &data,
-                            bool force_update, EFdbQOS qos)
-{
-    return modifyData(topic_id, FDB_DP_DEFAULT_TOPIC_STR, data, force_update, qos);
-}
-
-bool CDataPool::modifyData(FdbMsgCode_t topic_id, const void *data, int32_t size, EFdbQOS qos)
-{
-    return modifyData(topic_id, FDB_DP_DEFAULT_TOPIC_STR, data, size, qos);
 }
 
 class CTopicAvailableListener : public CBaseNotification<CTopicAvailableInfo>

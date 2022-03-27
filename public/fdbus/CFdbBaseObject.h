@@ -985,12 +985,12 @@ protected:
     virtual void onSidebandInvoke(CBaseJob::Ptr &msg_ref);
     virtual void onSidebandReply(CBaseJob::Ptr &msg_ref)
     {}
-    virtual void onPublish(CBaseJob::Ptr &msg_ref);
+    virtual void onPublish(CBaseJob::Ptr &msg_ref)
+    {}
 
     // Warning: only used by FDBus internally!!!!!!!
     void broadcastLogNoQueue(FdbMsgCode_t code, const uint8_t *data, int32_t size,
                              const char *filter, EFdbQOS qos = FDB_QOS_TRY_SECURE_RELIABLE);
-    void broadcastOnPublish(CFdbMessage *msg);
 
     bool publishNoQueue(FdbMsgCode_t code, const char *topic, const void *buffer, int32_t size,
                         const char *log_data, bool force_update, EFdbQOS qos);
@@ -1043,6 +1043,7 @@ private:
     void unsubscribe(FdbObjectId_t obj_id);
 
     bool updateEventCache(CFdbMessage *msg);
+    void broadcastMsg(CFdbMessage *msg);
     void broadcast(CFdbMessage *msg);
 
     void getSubscribeTable(FdbMsgCode_t code, CFdbSession *session, tFdbFilterSets &filter_tbl);

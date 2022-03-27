@@ -132,7 +132,7 @@ CFdbMessage::CFdbMessage(FdbMsgCode_t code, CFdbMessage *msg, const char *filter
 CFdbMessage::CFdbMessage(CFdbMessageHeader &head
                          , CBaseSession *session
                         )
-    : mType(FDB_MT_REPLY)
+    : mType(head.type())
     , mCode(head.code())
     , mSn(head.serial_number())
     , mPayloadSize(head.payload_size())

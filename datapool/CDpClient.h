@@ -38,7 +38,6 @@ public:
     ~CDpClient();
     bool publishData(CFdbMessage *msg);
     bool subscribeData(FdbMsgCode_t topic_id, const char *topic, tDispatcherCallbackFn publish_listener);
-    bool modifyData(CFdbMessage *msg);
     void populateTopicList(FdbMsgTopics &topic_list);
     const std::string &hostName() const
     {

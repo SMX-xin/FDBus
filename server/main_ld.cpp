@@ -120,8 +120,8 @@ int main(int argc, char **argv)
     FDB_CONTEXT->start();
     if (instance_id == -1)
     {
-        CDataPool pool("query pool");
-        pool.joinDomain(domain_id, true, true);
+        CDataPool pool(domain_id, "query pool");
+        pool.start();
         sysdep_sleep(2000);
         FdbMsgTopics owned_topics;
         FdbMsgTopics available_topics;
