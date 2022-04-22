@@ -1812,7 +1812,7 @@ public:
     CRegisterConnNotificationJob(CFdbBaseObject *obj,
                      CFdbBaseObject::tConnCallbackFn &callback,
                      CBaseWorker *worker,
-                     CFdbBaseObject::tRegEntryId id)
+                     CFdbBaseObject::tRegEntryId &id)
         : CMethodJob<CFdbBaseObject>(obj, &CFdbBaseObject::callRegisterConnNotification, JOB_FORCE_RUN)
         , mCallback(callback)
         , mWorker(worker)

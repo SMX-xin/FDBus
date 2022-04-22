@@ -911,11 +911,11 @@ bool CBaseWorker::send(CBaseJob::Ptr &job, int32_t milliseconds, bool urgent)
                 { // timeout! nothing to do.
                 }
             }
+            job->mSyncReq = 0;
         }
         job->mSyncLock.unlock();
     }
 
-    job->mSyncReq = 0;
 
     return true;
 }
