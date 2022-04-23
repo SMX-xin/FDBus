@@ -205,7 +205,8 @@ private:
             if (msg_addr_list.address_list().empty())
             {
                 std::cout << "[" << msg_addr_list.service_name()
-                          << ":0x" << std::hex << (uint32_t)msg_addr_list.instance_id() << std::dec
+                          << ":" << (uint32_t)msg_addr_list.instance_id()
+                          << "(0x" << std::hex << (uint32_t)msg_addr_list.instance_id() << ")" << std::dec
                           << " (" << msg_addr_list.endpoint_name()
                           << ")]@" << msg_addr_list.host_name() << location
                           << " - Dropped" << std::endl;
@@ -213,7 +214,8 @@ private:
             else
             {
                 std::cout << "[" << msg_addr_list.service_name()
-                          << ":0x" << std::hex << (uint32_t)msg_addr_list.instance_id() << std::dec
+                          << ":" << (uint32_t)msg_addr_list.instance_id()
+                          << "(0x" << std::hex << (uint32_t)msg_addr_list.instance_id() << ")" << std::dec
                           << " (" << msg_addr_list.endpoint_name()
                           << ")]@" << msg_addr_list.host_name() << location
                           << " - Online" << std::endl;
@@ -264,7 +266,8 @@ private:
                 prev_host_name = service_addr.host_name();
             }
             std::cout << prefix << "    [" << service_addr.service_name()
-                      << ":0x" << std::hex << (uint32_t)service_addr.instance_id() << std::dec
+                      << ":" << (uint32_t)service_addr.instance_id()
+                      << "(0x" << std::hex << (uint32_t)service_addr.instance_id() << ")" << std::dec
                       << " (" << service_addr.endpoint_name() << ")]" << std::endl;
             auto &addr_list = service_addr.address_list();
             for (auto addr_it = addr_list.vpool().begin();

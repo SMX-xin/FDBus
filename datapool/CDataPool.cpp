@@ -126,7 +126,6 @@ void CDataPool::connect(FdbMsgAddressList &msg_addr_list)
     else if (!dp_client)
     {
         auto dp_client = new CDpClient(this, host_name, mName.c_str(), mHandleWorker, mContext);
-        mDpClientTbl.push_back(dp_client);
 
         // TODO: get UDP from name server!!!
         // This is just a workaround since we are not able to get UDP from NS monitor.
@@ -142,6 +141,10 @@ void CDataPool::connect(FdbMsgAddressList &msg_addr_list)
         bool udp_success = false;
         bool tcp_failure = false;
         CIntraNameProxy::doConnectToAddress(dp_client, msg_addr_list, udp_failure, udp_success, tcp_failure);
+        if (!tcp_failure)
+        {
+            mDpClientTbl.push_back(dp_client);
+        }
     }
 }
 

@@ -231,11 +231,28 @@ void CIntraHostProxy::broadcastExternalService(tSvcAddrDescTbl &svc_addr_tbl,
 {
     if (svc_name && (svc_name[0] != '\0'))
     {
+        bool is_group_of_instance = fdbIsGroup(instance_id);
+        bool broadcast_all_instance = fdbEventInGroup(instance_id, FDB_EVENT_ALL_GROUPS);
         for (auto it = svc_addr_tbl.begin(); it != svc_addr_tbl.end(); ++it)
         {
-            if ((it->mSvcName == svc_name) && (it->mInstanceId == instance_id))
+            bool shall_broadcast = false;
+            if (it->mSvcName == svc_name)
             {
-                broadcastOneExtService(*it, remove, subscribe_type, msg);
+                if (is_group_of_instance)
+                {
+                    if (broadcast_all_instance || fdbSameGroup(instance_id, it->mInstanceId))
+                    {
+                        shall_broadcast = true;
+                    }
+                }
+                else if (it->mInstanceId == instance_id)
+                {
+                    shall_broadcast = true;
+                }
+                if (shall_broadcast)
+                {
+                    broadcastOneExtService(*it, remove, subscribe_type, msg);
+                }
             }
         }
     }
