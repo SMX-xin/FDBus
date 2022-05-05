@@ -251,6 +251,7 @@ void CBaseSession::doStatistics(EFdbMessageType type, uint32_t flag, CStatistics
         break;
         case FDB_MT_SET_EVENT:
             stat_data.mSetEvent++;
+        break;
         case FDB_MT_REPLY:
             if (flag & MSG_FLAG_SYNC_REPLY)
             {
