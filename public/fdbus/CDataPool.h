@@ -26,6 +26,9 @@
 #include <fdbus/CFdbMsgDispatcher.h>
 #include <fdbus/dp_common.h>
 
+#define FDB_DP_DEFAULT_TOPIC_ID     (FDB_EVENT_ID_MASK - 1)
+#define FDB_DP_DEFAULT_TOPIC_STR    "----"
+
 namespace ipc {
 namespace fdbus {
 

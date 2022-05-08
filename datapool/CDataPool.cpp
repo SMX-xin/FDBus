@@ -24,9 +24,6 @@
 #include "CDpClient.h"
 #include "CDpServer.h"
 
-#define FDB_DP_DEFAULT_TOPIC_ID     (FDB_EVENT_ID_MASK - 1)
-#define FDB_DP_DEFAULT_TOPIC_STR    "----"
-
 namespace ipc {
 namespace fdbus {
 
