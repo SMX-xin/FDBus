@@ -667,6 +667,7 @@ private:
     void doRequest(Ptr &ref);
     void doReply(Ptr &ref);
     void doBroadcast(Ptr &ref);
+    void doPublish(Ptr &ref);
 
     void setStatusMsg(int32_t error_code, const char *description = 0, EFdbMessageType type = FDB_MT_UNKNOWN);
 

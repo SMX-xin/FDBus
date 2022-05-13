@@ -295,7 +295,8 @@ bool CFdbBaseObject::setNoQueue(CFdbMessage *msg)
 
 void CFdbBaseObject::publishCachedEvents(CFdbSession *session)
 {
-    for (auto it_events = mEventCache.begin(); it_events != mEventCache.end(); ++it_events)
+    for (auto it_events = mEventCache.mCacheData.begin();
+            it_events != mEventCache.mCacheData.end(); ++it_events)
     {
         auto event_code = it_events->first;
         auto &events = it_events->second;
@@ -626,18 +627,7 @@ void CFdbBaseObject::callStatus(CBaseJob::Ptr &msg_ref)
 const CFdbBaseObject::CEventData *CFdbBaseObject::getCachedEventData(FdbMsgCode_t msg_code,
                                                                      const char *filter)
 {
-    auto it_filters = mEventCache.find(msg_code);
-    if (it_filters != mEventCache.end())
-    {
-        auto &filters = it_filters->second;
-        auto it_filter = filters.find(filter);
-        if (it_filter != filters.end())
-        {
-            auto &data = it_filter->second;
-            return &data;
-        }
-    }
-    return 0;
+    return mEventCache.get(msg_code, filter);
 }
 
 void CFdbBaseObject::broadcastCached(CBaseJob::Ptr &msg_ref)
@@ -660,8 +650,8 @@ void CFdbBaseObject::broadcastCached(CBaseJob::Ptr &msg_ref)
         }
         if (topic[0] == '\0')
         {
-            auto it_filters = mEventCache.find(msg_code);
-            if (it_filters != mEventCache.end())
+            auto it_filters = mEventCache.mCacheData.find(msg_code);
+            if (it_filters != mEventCache.mCacheData.end())
             {
                 auto &filters = it_filters->second;
                 for (auto it_data = filters.begin(); it_data != filters.end(); ++it_data)
@@ -717,13 +707,17 @@ void CFdbBaseObject::doSubscribe(CBaseJob::Ptr &msg_ref)
 
 void CFdbBaseObject::doBroadcast(CBaseJob::Ptr &msg_ref)
 {
-    if (mFlag & FDB_OBJ_ENABLE_BUILTIN_HANDLER)
+    auto msg = castToMessage<CFdbMessage *>(msg_ref);
+    if (updateEventCache(msg))
     {
-        callBroadcast(msg_ref);
-    }
-    else
-    {
-        migrateToWorker(msg_ref, &CFdbBaseObject::callBroadcast);
+        if (mFlag & FDB_OBJ_ENABLE_BUILTIN_HANDLER)
+        {
+            callBroadcast(msg_ref);
+        }
+        else
+        {
+            migrateToWorker(msg_ref, &CFdbBaseObject::callBroadcast);
+        }
     }
 }
 
@@ -791,8 +785,9 @@ void CFdbBaseObject::doStatus(CBaseJob::Ptr &msg_ref)
 void CFdbBaseObject::doPublish(CBaseJob::Ptr &msg_ref)
 {
     auto msg = castToMessage<CBaseMessage *>(msg_ref);
+    auto action = updateEventCache(msg);
 
-    if (updateEventCache(msg))
+    if (action == 1)
     {
         CFdbMessage broadcast_msg(msg->code(), this, msg->topic().c_str(),
                                   FDB_INVALID_ID, FDB_INVALID_ID, msg->qos());
@@ -806,7 +801,7 @@ void CFdbBaseObject::doPublish(CBaseJob::Ptr &msg_ref)
         // check if auto-reply is required
         CFdbMessage::autoReply(msg_ref, FDB_ST_AUTO_REPLY_OK, "Automatically reply to publish request.");
     }
-    else
+    else if (action == -1)
     {
         // The publish action is not allowed to forward the event to subscribers, which means
         // the framework is not able to handle the publishment. Thereby, we give a chance to
@@ -1016,49 +1011,163 @@ void CFdbBaseObject::unsubscribe(FdbObjectId_t obj_id)
     mEventSubscribeHandle.unsubscribe(obj_id);
 }
 
-bool CFdbBaseObject::updateEventCache(CFdbMessage *msg)
+bool CFdbBaseObject::CEventCache::add(FdbMsgCode_t event,
+                                      const char *topic,
+                                      IFdbMsgBuilder &data,
+                                      bool allow_event_route)
 {
+    if (!topic)
+    {
+        topic = "";
+    }
+    auto &cached_event = mCacheData[event][topic];
+    cached_event.mAllowRoute = allow_event_route;
+    int32_t size = data.build();
+    if (size < 0)
+    {
+        return false;
+    }
+    cached_event.setEventCache(0, size);
+    data.toBuffer(cached_event.mBuffer, size);
+    return true;
+}
+
+bool CFdbBaseObject::CEventCache::add(FdbMsgCode_t event,
+                                      const char *topic,
+                                      const void *buffer,
+                                      int32_t size,
+                                      bool allow_event_route)
+{
+    if (!topic)
+    {
+        topic = "";
+    }
+    auto &cached_event = mCacheData[event][topic];
+    cached_event.mAllowRoute = allow_event_route;
+    cached_event.setEventCache((const uint8_t *)buffer, size);
+    return true;
+}
+
+void CFdbBaseObject::CEventCache::replace(FdbMsgCode_t id,
+                                          const char *topic,
+                                          const uint8_t *buffer,
+                                          int32_t size,
+                                          bool allow_event_route)
+{
+    auto &cached_event = mCacheData[id][topic];
+    if (buffer && size)
+    {
+        cached_event.replaceEventCache(const_cast<uint8_t *>(buffer), size);
+    }
+    cached_event.mAllowRoute = allow_event_route;
+}
+
+CFdbBaseObject::CEventData *CFdbBaseObject::CEventCache::get(
+                        FdbMsgCode_t msg_code, const char *topic)
+{
+    auto it_code = mCacheData.find(msg_code);
+    if (it_code != mCacheData.end())
+    {
+        auto &filters = it_code->second;
+        auto it_filter = filters.find(topic);
+        if (it_filter != filters.end())
+        {
+            auto &data = it_filter->second;
+            return &data;
+        }
+    }
+    return 0;
+}
+
+void CFdbBaseObject::CEventCache::erase(FdbMsgCode_t msg_code, const char *topic)
+{
+    auto it_code = mCacheData.find(msg_code);
+    if (it_code != mCacheData.end())
+    {
+        auto &filters = it_code->second;
+        auto it_filter = filters.find(topic);
+        if (it_filter != filters.end())
+        {
+            filters.erase(it_filter);
+        }
+        if (filters.empty())
+        {
+            mCacheData.erase(it_code);
+        }
+    }
+}
+
+/*
+ * -1: act as if cache is disabled or skipped
+ *  1: act as if cache is updated
+ *  0: do nothing
+ *
+ * for server:
+ * if FDB_OBJ_ENABLE_EVENT_CACHE is set:
+ *       type                 allow_event_route   !allow_event_route
+ *   FDB_MT_PUBLISH                0, 1         server: -1; client: 0, 1
+ *   FDB_MT_BROADCAST              0, 1                0, 1
+ *
+ * if FDB_OBJ_ENABLE_EVENT_CACHE is not set:
+ *       type          FDB_OBJ_ENABLE_EVENT_ROUTE   !FDB_OBJ_ENABLE_EVENT_ROUTE
+ *   FDB_MT_PUBLISH                 1                  -1
+ *   FDB_MT_BROADCAST              -1                  -1
+ */
+int32_t CFdbBaseObject::CEventCache::update(CFdbMessage *msg, bool allow_event_route,
+                                            EFdbEndpointRole role)
+{
+    // update cached event data
+    CEventData *cached_event = 0;
+    auto it_filters = mCacheData.find(msg->code());
+    if (it_filters != mCacheData.end())
+    {
+        auto it_data = it_filters->second.find(msg->topic());
+        if (it_data != it_filters->second.end())
+        {
+            cached_event = &it_data->second;
+        }
+    }
+
+    if ((role != FDB_OBJECT_ROLE_CLIENT) &&
+            ((msg->type() == FDB_MT_PUBLISH) && !allow_event_route))
+    {
+        return -1;
+    }
+
+    if (!cached_event)
+    {
+        cached_event = &mCacheData[msg->code()][msg->topic()];
+        cached_event->mAllowRoute = allow_event_route;
+    }
+
+    if ((role != FDB_OBJECT_ROLE_CLIENT) &&
+            ((msg->type() == FDB_MT_PUBLISH) && !cached_event->mAllowRoute))
+    {
+        return -1;
+    }
+    auto updated = cached_event->setEventCache(msg->getPayloadBuffer(),
+                                               msg->getPayloadSize());
+    if (!updated && !msg->isForceUpdate())
+    {
+        return 0;
+    }
+
+    return 1;
+}
+
+int32_t CFdbBaseObject::updateEventCache(CFdbMessage *msg)
+{
+    int32_t action;
     if (mFlag & FDB_OBJ_ENABLE_EVENT_CACHE)
     {
-        // update cached event data
-        CEventData *cached_event = 0;
-        auto it_filters = mEventCache.find(msg->code());
-        if (it_filters != mEventCache.end())
-        {
-            auto it_data = it_filters->second.find(msg->topic());
-            if (it_data != it_filters->second.end())
-            {
-                cached_event = &it_data->second;
-            }
-        }
-
-        if (!cached_event)
-        {
-            cached_event = &mEventCache[msg->code()][msg->topic()];
-            if (mFlag & FDB_OBJ_ENABLE_EVENT_ROUTE)
-            {
-                cached_event->mAllowRoute = true;
-            }
-        }
-
-        if (msg->type() == FDB_MT_PUBLISH && !cached_event->mAllowRoute)
-        {
-            return false;
-        }
-        auto updated = cached_event->setEventCache(msg->getPayloadBuffer(),
-                                                   msg->getPayloadSize());
-        if (!updated && !msg->isForceUpdate())
-        {
-            return false;
-        }
-
-        return true;
+        action = mEventCache.update(msg, !!(mFlag & FDB_OBJ_ENABLE_EVENT_ROUTE), mRole);
     }
     else
     {
-        return ((msg->type() == FDB_MT_PUBLISH) && !(mFlag & FDB_OBJ_ENABLE_EVENT_ROUTE)) ?
-                false : true;
+        action = ((msg->type() == FDB_MT_PUBLISH) && !(mFlag & FDB_OBJ_ENABLE_EVENT_ROUTE)) ?
+                  1 : -1;
     }
+    return action;
 }
 
 
@@ -1109,6 +1218,15 @@ bool CFdbBaseObject::broadcast(CFdbMessage *msg, CFdbSession *session)
     {
         return true;
     }
+}
+
+bool CFdbBaseObject::publish(CFdbMessage *msg, CFdbSession *session)
+{
+    if (updateEventCache(msg) && session)
+    {
+        return session->sendMessage(msg);
+    }
+    return false;
 }
 
 void CFdbBaseObject::getSubscribeTable(tFdbSubscribeMsgTbl &table)
@@ -1342,19 +1460,7 @@ void CFdbBaseObject::initEventCache(FdbMsgCode_t event
                                     , IFdbMsgBuilder &data
                                     , bool allow_event_route)
 {
-    if (!topic)
-    {
-        topic = "";
-    }
-    auto &cached_event = mEventCache[event][topic];
-    cached_event.mAllowRoute = allow_event_route;
-    int32_t size = data.build();
-    if (size < 0)
-    {
-        return;
-    }
-    cached_event.setEventCache(0, size);
-    data.toBuffer(cached_event.mBuffer, size);
+    mEventCache.add(event, topic, data, allow_event_route);
 }
                 
 void CFdbBaseObject::initEventCache(FdbMsgCode_t event
@@ -1363,13 +1469,7 @@ void CFdbBaseObject::initEventCache(FdbMsgCode_t event
                                     , int32_t size
                                     , bool allow_event_route)
 {
-    if (!topic)
-    {
-        topic = "";
-    }
-    auto &cached_event = mEventCache[event][topic];
-    cached_event.mAllowRoute = allow_event_route;
-    cached_event.setEventCache((const uint8_t *)buffer, size);
+    mEventCache.add(event, topic, buffer, size, allow_event_route);
 }
 
 bool CFdbBaseObject::invokeSideband(FdbMsgCode_t code
@@ -1556,7 +1656,8 @@ void CFdbBaseObject::onSidebandInvoke(CBaseJob::Ptr &msg_ref)
         case FDB_SIDEBAND_QUERY_EVT_CACHE:
         {
             FdbMsgEventCache msg_cache;
-            for (auto it_filters = mEventCache.begin(); it_filters != mEventCache.end(); ++it_filters)
+            for (auto it_filters = mEventCache.mCacheData.begin();
+                    it_filters != mEventCache.mCacheData.end(); ++it_filters)
             {
                 auto event_code = it_filters->first;
                 auto &filters = it_filters->second;
@@ -1891,12 +1992,7 @@ void CFdbBaseObject::replaceEventCache(FdbMsgCode_t id,
                                        int32_t size,
                                        bool allow_event_route)
 {
-    auto &cached_event = mEventCache[id][topic];
-    if (buffer && size)
-    {
-        cached_event.replaceEventCache(const_cast<uint8_t *>(buffer), size);
-    }
-    cached_event.mAllowRoute = allow_event_route;
+    mEventCache.replace(id, topic, buffer, size, allow_event_route);
 }
 
 class CRegisterEventHandleJob : public CMethodJob<CFdbBaseObject>
@@ -2027,6 +2123,11 @@ void CFdbBaseObject::onReply(CBaseJob::Ptr &msg_ref)
 
 void CFdbBaseObject::onOnline(const CFdbOnlineInfo &info)
 {
+    if (mRole == FDB_OBJECT_ROLE_CLIENT)
+    {
+        // TODO: select session according to QOS!
+        publishCachedEvents(mEndpoint->preferredPeer(FDB_QOS_DEFAULT));
+    }
     for (auto it = mConnCallbackTbl.begin(); it != mConnCallbackTbl.end(); ++it)
     {
         migrateToWorker(info, true, it->second.mCallback, it->second.mWorker);

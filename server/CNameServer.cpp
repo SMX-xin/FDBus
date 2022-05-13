@@ -119,7 +119,7 @@ CNameServer::CNameServer(const char *host_name,
     , mIntraNormalPublisher(this, INTRA_NORMAL, "Intra SVC publisher")
     , mIntraMonitorPublisher(this, INTRA_MONITOR, "Intra SVC monitor")
     , mInterNormalPublisher(this, INTER_NORMAL, "Inter SVC publisher")
-    , mInterMonitorPublisher(this, INTER_MONITOR, "Inter SVC publisher")
+    , mInterMonitorPublisher(this, INTER_MONITOR, "Inter SVC monitor")
     , mBindAddrPublisher(this, "Bind address publisher")
     , mInstanceIdAllocator(FDB_AUTO_INSTANCE_BEGIN)
 {

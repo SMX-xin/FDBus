@@ -370,7 +370,7 @@ public:
     bool publish(FdbMsgCode_t code
                  , IFdbMsgBuilder &data
                  , const char *topic = 0
-                 , bool force_update = false
+                 , bool force_update = true
                  , EFdbQOS qos = FDB_QOS_DEFAULT);
 
     /*
@@ -382,7 +382,7 @@ public:
                 , const void *buffer = 0
                 , int32_t size = 0
                 , const char *topic = 0
-                , bool force_update = false
+                , bool force_update = true 
                 , EFdbQOS qos = FDB_QOS_DEFAULT
                 , const char *log_data = 0);
 
@@ -826,6 +826,7 @@ public:
 
     // Internal use only!!!
     bool broadcast(CFdbMessage *msg, CFdbSession *session);
+    bool publish(CFdbMessage *msg, CFdbSession *session);
 
     /*
      * request-reply through side band.
@@ -1015,13 +1016,28 @@ private:
     typedef std::map<std::string, CEventData> CacheDataTable_t;
     typedef std::map<FdbMsgCode_t, CacheDataTable_t> EventCacheTable_t;
 
+    struct CEventCache
+    {
+        EventCacheTable_t mCacheData;
+
+        bool add(FdbMsgCode_t event, const char *topic,
+                 IFdbMsgBuilder &data, bool allow_event_route);
+        bool add(FdbMsgCode_t event, const char *topic,
+                 const void *buffer, int32_t size, bool allow_event_route);
+        void erase(FdbMsgCode_t event, const char *topic);
+        void replace(FdbMsgCode_t id, const char *topic,
+                     const uint8_t *buffer, int32_t size, bool allow_event_route);
+        CEventData *get(FdbMsgCode_t msg_code, const char *topic);
+        int32_t update(CFdbMessage *msg, bool allow_event_route, EFdbEndpointRole role);
+    };
+
     CBaseWorker *mWorker;
     CEventSubscribeHandle mEventSubscribeHandle;
     CEventSubscribeHandle mGroupSubscribeHandle;
     FdbObjectId_t mObjId;
     EFdbEndpointRole mRole;
     FdbSessionId_t mFixedSid;
-    EventCacheTable_t mEventCache;
+    CEventCache mEventCache;
 
     CFdbEventDispatcher mEventDispather;
     CFdbMsgDispatcher mMsgDispather;
@@ -1042,7 +1058,7 @@ private:
     void unsubscribe(CFdbSession *session);
     void unsubscribe(FdbObjectId_t obj_id);
 
-    bool updateEventCache(CFdbMessage *msg);
+    int32_t updateEventCache(CFdbMessage *msg);
     void broadcastMsg(CFdbMessage *msg);
     void broadcast(CFdbMessage *msg);
 

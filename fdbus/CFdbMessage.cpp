@@ -261,7 +261,7 @@ void CFdbMessage::dispatchMsg(Ptr &ref)
             &CFdbMessage::doReply,      //FDB_MT_STATUS = 7,
             &CFdbMessage::doRequest,    //FDB_MT_GET_EVENT = 8,
             &CFdbMessage::doReply,      //FDB_MT_RETURN_EVENT = 9,
-            &CFdbMessage::doRequest,    //FDB_MT_PUBLISH = 10
+            &CFdbMessage::doPublish,    //FDB_MT_PUBLISH = 10
             &CFdbMessage::doRequest,    //FDB_MT_SET_EVENT = 11
         };
     if ((mType > FDB_MT_UNKNOWN) && (mType <= FDB_MT_MAX))
@@ -792,6 +792,68 @@ void CFdbMessage::doRequest(Ptr &ref)
     }
 }
 
+void CFdbMessage::doPublish(Ptr &ref)
+{
+    bool success = true;
+    const char *reason = "";
+
+    auto endpoint = mContext->getEndpoint(mEpid);
+    if (endpoint)
+    {
+        if (fdbValidFdbId(mSid))
+        {
+            auto session = endpoint->getSession(mSid);
+            if (session)
+            {
+                auto object =
+                        session->container()->owner()->getObject(this, false);
+                if (object)
+                {
+                    // publish to specified session of object
+                    if (!object->publish(this, session))
+                    {
+                        success = false;
+                        reason = "Not subscribed or fail to send!";
+                    }
+                }
+                else
+                {
+                    success = false;
+                    reason = "Invalid object id!";
+                }
+            }
+            else
+            {
+                success = false;
+                reason = "Invalid sid!";
+            }
+        }
+        else
+        {
+            auto object = endpoint->getObject(this, false);
+            if (object)
+            {
+                // publish to event cache
+                object->publish(this, endpoint->preferredPeer(mQOS));
+            }
+            else
+            {
+                success = false;
+                reason = "Invalid object id!";
+            }
+        }
+    }
+    else
+    {
+        success = false;
+        reason = "Invalid epid!";
+    }
+
+    if (!success)
+    {
+        onAsyncError(ref, FDB_ST_INVALID_ID, reason);
+    }
+}
 
 void CFdbMessage::doReply(Ptr &ref)
 {

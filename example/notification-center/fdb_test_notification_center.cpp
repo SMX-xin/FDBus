@@ -70,49 +70,54 @@ public:
         mTimer->attach(&main_worker, false);
     }
 
+    void publishEvents()
+    {
+        {
+        NFdbExample::SongId data;
+        data.set_id(1234);
+        CFdbProtoMsgBuilder builder(data);
+        publish(REQ_RAWDATA + event_id_start, builder, "topic 1", true, FDB_QOS_BEST_EFFORTS);
+        }
+
+        {
+        static int32_t elapse_time = 0;
+        NFdbExample::NowPlayingDetails data;
+        data.set_artist("Liu Dehua");
+        data.set_album("Ten Year's Golden Song");
+        data.set_genre("County");
+        data.set_title("Wang Qing Shui");
+        data.set_file_name("Lau Dewa");
+        data.set_elapse_time(elapse_time++);
+        CFdbProtoMsgBuilder builder(data);
+        publish(REQ_METADATA + event_id_start, builder, "topic 2");
+        }
+
+        {
+        cJSON *data = cJSON_CreateObject();
+        cJSON_AddNumberToObject(data, "birthday", 19900101);
+        cJSON_AddNumberToObject(data, "id", 1);
+        cJSON_AddStringToObject(data, "name", "Jeremy");
+        CFdbCJsonMsgBuilder builder1(data);
+        publish(NTF_CJSON_TEST + event_id_start, builder1, "topic 3");
+
+        cJSON_AddStringToObject(data, "title", "Manager");
+        CFdbCJsonMsgBuilder builder2(data);
+        publish(NTF_CJSON_TEST + event_id_start, builder2, "topic 4");
+
+        cJSON_AddStringToObject(data, "location", "China");
+        CFdbCJsonMsgBuilder builder3(data);
+        publish(NTF_CJSON_TEST + event_id_start, builder3, "topic 5");
+        cJSON_Delete(data);
+        }
+        publish(REQ_CREATE_MEDIAPLAYER + event_id_start, 0, 0, 0, true);
+    }
+
     /* called periodically in timer to get song information */
     void callServer(CMethodLoopTimer<CNotificationCenterClient> *timer)
     {
         if (is_publisher)
         {
-            {
-            NFdbExample::SongId data;
-            data.set_id(1234);
-            CFdbProtoMsgBuilder builder(data);
-            publish(REQ_RAWDATA + event_id_start, builder, "topic 1", true, FDB_QOS_BEST_EFFORTS);
-            }
-            
-            {
-            static int32_t elapse_time = 0;
-            NFdbExample::NowPlayingDetails data;
-            data.set_artist("Liu Dehua");
-            data.set_album("Ten Year's Golden Song");
-            data.set_genre("County");
-            data.set_title("Wang Qing Shui");
-            data.set_file_name("Lau Dewa");
-            data.set_elapse_time(elapse_time++);
-            CFdbProtoMsgBuilder builder(data);
-            publish(REQ_METADATA + event_id_start, builder, "topic 2");
-            }
-            
-            {
-            cJSON *data = cJSON_CreateObject();
-            cJSON_AddNumberToObject(data, "birthday", 19900101);
-            cJSON_AddNumberToObject(data, "id", 1);
-            cJSON_AddStringToObject(data, "name", "Jeremy");
-            CFdbCJsonMsgBuilder builder1(data);
-            publish(NTF_CJSON_TEST + event_id_start, builder1, "topic 3");
-
-            cJSON_AddStringToObject(data, "title", "Manager");
-            CFdbCJsonMsgBuilder builder2(data);
-            publish(NTF_CJSON_TEST + event_id_start, builder2, "topic 4");
-
-            cJSON_AddStringToObject(data, "location", "China");
-            CFdbCJsonMsgBuilder builder3(data);
-            publish(NTF_CJSON_TEST + event_id_start, builder3, "topic 5");
-            cJSON_Delete(data);
-            }
-            publish(REQ_CREATE_MEDIAPLAYER + event_id_start, 0, 0, 0, true);
+            publishEvents();
         }
         else
         {
@@ -134,6 +139,7 @@ protected:
     /* called when connected to the server */
     void onOnline(const CFdbOnlineInfo &info)
     {
+        CFdbBaseObject::onOnline(info);
         FDB_LOG_I("client session online: %d\n", info.mSid);
         if (info.mFirstOrLast)
         {
@@ -328,15 +334,17 @@ int main(int argc, char **argv)
 {
     if(argc < 3)
     {
-        std::cout << "Usage: fdbntfcentertest 0/1 server-name[ start_event]" << std::endl;
+        std::cout << "Usage: fdbntfcentertest 0/1 start_event[ server-name]" << std::endl;
         std::cout << "       0: subscriber; 1: publisher" << std::endl;
         return -1;
     }
 
     is_publisher = !!atoi(argv[1]);
+    event_id_start = atoi(argv[2]);
+    const char *ntf_center = FDB_NOTIFICATION_CENTER_NAME;
     if (argc >= 4)
     {
-        event_id_start = atoi(argv[3]);
+        ntf_center = argv[3];
     }
     /* start fdbus context thread */
     FDB_CONTEXT->start();
@@ -344,13 +352,17 @@ int main(int argc, char **argv)
     /* start worker thread */
     worker_ptr->start();
 
-    std::string server_name = argv[2];
+    std::string server_name = ntf_center;
     std::string url(FDB_URL_SVC);
     url += server_name;
     server_name += "_client";
     auto client = new CNotificationCenterClient(server_name.c_str(), worker_ptr);
     client->enableReconnect(true);
     client->enableUDP(true);
+
+    client->enableEventCache(true); // test event cache at client side
+    client->publishEvents(); // the events are cached even though not connected
+
     client->connect(url.c_str());
 
     /* convert main thread into worker */
