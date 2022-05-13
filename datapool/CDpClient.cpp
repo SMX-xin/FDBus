@@ -74,16 +74,28 @@ CDpClient::CDpClient(CDataPool *pool, const char *host_name, const char *ep_name
 
 CDpClient::~CDpClient()
 {
+    mPool->unregister(this);
+    tEvtHandleTbl evt_tbl;
+    mEventDispather.dumpEventDetails(evt_tbl);
+    for (auto it = evt_tbl.begin(); it != evt_tbl.end(); ++it)
+    {
+        // if client die, try to subscribe again
+        mPool->doSubscribeData(it->mCode, it->mTopic.c_str(), it->mCallback);
+    }
+
     for (auto it_id = mTopicTbl.begin(); it_id != mTopicTbl.end(); ++it_id)
     {
         for (auto it_info = it_id->second.begin(); it_info != it_id->second.end(); ++it_info)
         {
             auto &topic_info = it_info->second;
-            mPool->onTopicDestroyed(topic_info.mTopicId, topic_info.mTopic.c_str(), this);
+            mPool->notifyTopicCreated(topic_info.mTopic.c_str(), topic_info.mTopicId, false);
         }
     }
+}
 
-    mPool->unregister(this);
+bool CDpClient::topicCreated(const char *topic, FdbMsgCode_t topic_id)
+{
+    return mPool->topicCreated(topic, topic_id, mTopicTbl);
 }
 
 bool CDpClient::publishData(CFdbMessage *msg)
@@ -97,27 +109,13 @@ bool CDpClient::publishData(CFdbMessage *msg)
     return true;
 }
 
-bool CDpClient::topicCreated(const char *topic, FdbMsgCode_t topic_id)
-{
-    auto it_id = mTopicTbl.find(topic);
-    if (it_id != mTopicTbl.end())
-    {
-        auto it_subscribed = it_id->second.find(topic_id);
-        if (it_subscribed != it_id->second.end())
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
 bool CDpClient::subscribeData(FdbMsgCode_t topic_id, const char *topic, tDispatcherCallbackFn publish_listener)
 {
     if (!topicCreated(topic, topic_id))
     {
         return false;
     }
-    CFdbEventDispatcher::CEvtHandleTbl evt_tbl;
+    CEvtHandleTbl evt_tbl;
     evt_tbl.add(topic_id, publish_listener, worker(), topic);
     doRegisterEventHandle(evt_tbl, 0);
     return true;
@@ -139,7 +137,6 @@ void CDpClient::populateTopicList(FdbMsgTopics &topic_list)
 {
     topic_list.fromTopicInfo(mTopicTbl);
 }
-
 }
 }
 

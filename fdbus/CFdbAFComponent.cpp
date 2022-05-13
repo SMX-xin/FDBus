@@ -81,7 +81,7 @@ class CQueryServiceJob : public CMethodJob<CFdbAFComponent>
 public:
     CQueryServiceJob(CFdbAFComponent *comp,
                      const char *bus_name,
-                     const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
+                     const CEvtHandleTbl &evt_tbl,
                      CFdbBaseObject::tConnCallbackFn &connect_callback,
                      CBaseClient *&client,
                      CBaseWorker *worker)
@@ -94,7 +94,7 @@ public:
     {
     }
     const char *mBusName;
-    const CFdbEventDispatcher::CEvtHandleTbl &mEvtTbl;
+    const CEvtHandleTbl &mEvtTbl;
     CFdbBaseObject::tConnCallbackFn &mConnCallback;
     CBaseClient *&mClient;
     CBaseWorker *mWorker;
@@ -126,7 +126,7 @@ void CFdbAFComponent::callQueryService(CBaseWorker *worker, CMethodJob<CFdbAFCom
 }
 
 CBaseClient *CFdbAFComponent::queryService(const char *bus_name,
-                                            const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
+                                            const CEvtHandleTbl &evt_tbl,
                                             CFdbBaseObject::tConnCallbackFn connect_callback,
                                             CBaseWorker *worker)
 {
@@ -144,11 +144,11 @@ CBaseClient *CFdbAFComponent::queryService(const char *bus_name,
                                             CFdbBaseObject::tConnCallbackFn connect_callback,
                                             CBaseWorker *worker)
 {
-    CFdbEventDispatcher::CEvtHandleTbl dummy_evt_tbl;
+    CEvtHandleTbl dummy_evt_tbl;
     return queryService(bus_name, dummy_evt_tbl, connect_callback, worker);
 }
 
-bool CFdbAFComponent::addEvtHandle(CFdbEventDispatcher::CEvtHandleTbl &hdl_table, FdbMsgCode_t code,
+bool CFdbAFComponent::addEvtHandle(CEvtHandleTbl &hdl_table, FdbMsgCode_t code,
                                    tDispatcherCallbackFn callback, const char *topic)
 {
     return hdl_table.add(code, callback, mWorker, topic);

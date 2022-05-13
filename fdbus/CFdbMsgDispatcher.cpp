@@ -83,71 +83,8 @@ bool CFdbMsgDispatcher::CMsgHandleTbl::add(FdbMsgCode_t code, tDispatcherCallbac
     return true;
 }
 
-CFdbSetEvtDispatcher::CSetEvtHandleItem *CFdbSetEvtDispatcher::findHandle(
-                    FdbMsgCode_t msg_code, const char *topic)
-{
-    auto code_it = mRegistryTbl.find(msg_code);
-    if (code_it != mRegistryTbl.end())
-    {
-        auto topic_it = code_it->second.find(topic);
-        if (topic_it != code_it->second.end())
-        {
-            return &topic_it->second;
-        }
-    }
-    return 0;
-}
-
-bool CFdbSetEvtDispatcher::registerCallback(const CSetEvtHandleTbl &handle_tbl)
-{
-    bool ret = true;
-    for (auto it = handle_tbl.mTable.begin(); it != handle_tbl.mTable.end(); ++it)
-    {
-        if (findHandle(it->mCode, it->mTopic.c_str()))
-        {
-            LOG_E("CFdbMsgDispatcher: set handle for event %d topic %s is aready registered.\n",
-                    it->mCode, it->mTopic.c_str());
-            ret = false;
-            continue;
-        }
-        mRegistryTbl[it->mCode][it->mTopic.c_str()] = *it;
-    }
-    return ret;
-}
-
-bool CFdbSetEvtDispatcher::processMessage(CBaseJob::Ptr &msg_ref, CFdbBaseObject *obj)
-{
-    CFdbMessage *msg = castToMessage<CFdbMessage *>(msg_ref);
-    auto item = findHandle(msg->code(), msg->topic().c_str());
-    if (!item || !item->mCallback)
-    {
-        return false;
-    }
-    auto worker = item->mWorker;
-    if (!worker || worker->isSelf())
-    {
-        try // catch exception to avoid missing post processing
-        {
-            item->mCallback(msg_ref, obj);
-        }
-        catch (...)
-        {
-            LOG_E("CFdbMsgDispatcher: except is caught at processMessage!\n");
-        }
-    }
-    else
-    {
-        tJobCallable inner = std::bind(item->mCallback, std::placeholders::_1, obj);
-        tJobCallable outer = std::bind(&CFdbMessage::callbackWithAutoReply, msg,
-                                                   std::placeholders::_1, inner);
-        msg->setCallable(outer);
-        worker->sendAsync(msg_ref);
-    }
-    return true;
-}
-
-bool CFdbSetEvtDispatcher::CSetEvtHandleTbl::add(FdbMsgCode_t code, tDispatcherCallbackFn callback,
-                 CBaseWorker *worker, const char *topic)
+bool CEvtHandleTbl::add(FdbMsgCode_t code, tDispatcherCallbackFn callback,
+                        CBaseWorker *worker, const char *topic)
 {
     if (!callback)
     {
@@ -165,25 +102,16 @@ bool CFdbSetEvtDispatcher::CSetEvtHandleTbl::add(FdbMsgCode_t code, tDispatcherC
     return true;
 }
 
-void CFdbEventDispatcher::registerCallback(const CEvtHandleTbl &evt_tbl,
-                                           tRegistryHandleTbl *registered_evt_tbl)
+bool CEvtHandleTbl::addGroup(FdbMsgCode_t group, tDispatcherCallbackFn callback,
+                             CBaseWorker *worker, const char *topic)
 {
-    for (auto it = evt_tbl.mTable.begin(); it != evt_tbl.mTable.end(); ++it)
-    {
-        auto code = it->mCode;
-        auto &topic = it->mTopic;
-        CFdbEventDispatcher::tRegEntryId id = mRegIdAllocator++;
-        mRegistryTbl[code][topic][id] = *it;
-        if (registered_evt_tbl)
-        {
-            registered_evt_tbl->push_back(id);
-        }
-    }
+    return add(fdbMakeGroupEvent(group), callback, worker, topic);
 }
 
-bool CFdbEventDispatcher::processMessage(CBaseJob::Ptr &msg_ref,
+bool CBaseEventDispatcher::processMessage(CBaseJob::Ptr &msg_ref,
                                          FdbMsgCode_t code,
                                          CFdbBaseObject *obj,
+                                         tEvtHandlePtrTbl &handles_to_invoke,
                                          const tRegistryHandleTbl *registered_evt_tbl)
 {
     CFdbMessage *msg = castToMessage<CFdbMessage *>(msg_ref);
@@ -191,11 +119,15 @@ bool CFdbEventDispatcher::processMessage(CBaseJob::Ptr &msg_ref,
     if (it_topics != mRegistryTbl.end())
     {
         auto &topics = it_topics->second;
-        bool all_topics = msg->topic().empty();
-        auto it_callbacks = all_topics ? topics.begin() : topics.find(msg->topic());
-        for (; it_callbacks != topics.end(); ++it_callbacks)
+        const char *match_topics[] = {msg->topic().c_str(), ""};
+        for (int32_t i = 0; i < Fdb_Num_Elems(match_topics); ++i)
         {
-            tEvtHandlePtrTbl handles_to_invoke;
+            auto it_callbacks = topics.find(match_topics[i]);
+            if (it_callbacks == topics.end())
+            {
+                continue;
+            }
+
             auto &callbacks = it_callbacks->second;
             if (registered_evt_tbl && !registered_evt_tbl->empty())
             {
@@ -216,42 +148,57 @@ bool CFdbEventDispatcher::processMessage(CBaseJob::Ptr &msg_ref,
                     handles_to_invoke.push_back(&(it_callback->second));
                 }
             }
-            if (handles_to_invoke.size() < 1)
-            {
-                return true;
-            }
-
-            auto handle = handles_to_invoke.front();
-            if (handles_to_invoke.size() == 1)
-            {
-                fdbMigrateCallback(msg_ref, msg, handle->mCallback, handle->mWorker, obj);
-                return true;
-            }
-            
-            auto next_msg = new CFdbMessage(msg);
-            CFdbMessage *cur_msg;
-            fdbMigrateCallback(msg_ref, msg, handle->mCallback, handle->mWorker, obj);
-            for (auto it_callback = handles_to_invoke.begin() + 1; it_callback != handles_to_invoke.end();)
-            {
-                cur_msg = next_msg;
-                auto cur_it = it_callback++;
-                if (it_callback != handles_to_invoke.end())
-                {
-                    next_msg = new CFdbMessage(msg);
-                }
-                CBaseJob::Ptr cur_msg_ref(cur_msg);
-                fdbMigrateCallback(cur_msg_ref, cur_msg, (*cur_it)->mCallback, (*cur_it)->mWorker, obj);
-            }
-            if (!all_topics)
-            {
-                break;
-            }
         }
     }
     return true;
 }
 
-void CFdbEventDispatcher::dumpEvents(tEvtHandleTbl &event_table)
+void CBaseEventDispatcher::dispatchEvents(tEvtHandlePtrTbl &handles_to_invoke,
+                                         CBaseJob::Ptr &msg_ref, CFdbMessage *msg,
+                                         CFdbBaseObject *obj)
+{
+    auto handle = handles_to_invoke.front();
+    if (handles_to_invoke.size() == 1)
+    {
+        migrateCallback(msg_ref, msg, handle->mCallback, handle->mWorker, obj);
+        return;
+    }
+
+    auto next_msg = new CFdbMessage(msg);
+    CFdbMessage *cur_msg;
+    migrateCallback(msg_ref, msg, handle->mCallback, handle->mWorker, obj);
+    for (auto it_callback = handles_to_invoke.begin() + 1; it_callback != handles_to_invoke.end();)
+    {
+        cur_msg = next_msg;
+        auto cur_it = it_callback++;
+        if (it_callback != handles_to_invoke.end())
+        {
+            next_msg = new CFdbMessage(msg);
+        }
+        CBaseJob::Ptr cur_msg_ref(cur_msg);
+        migrateCallback(cur_msg_ref, cur_msg, (*cur_it)->mCallback, (*cur_it)->mWorker, obj);
+    }
+}
+
+
+bool CBaseEventDispatcher::registerCallback(const CEvtHandleTbl &evt_tbl,
+                                            tRegistryHandleTbl *registered_evt_tbl)
+{
+    for (auto it = evt_tbl.mTable.begin(); it != evt_tbl.mTable.end(); ++it)
+    {
+        auto code = it->mCode;
+        auto &topic = it->mTopic;
+        tRegEntryId id = mRegIdAllocator++;
+        mRegistryTbl[code][topic][id] = *it;
+        if (registered_evt_tbl)
+        {
+            registered_evt_tbl->push_back(id);
+        }
+    }
+    return true;
+}
+
+void CBaseEventDispatcher::dumpEvents(tEvtHandleTbl &event_table)
 {
     for (auto it_topics = mRegistryTbl.begin(); it_topics != mRegistryTbl.end(); ++it_topics)
     {
@@ -268,31 +215,65 @@ void CFdbEventDispatcher::dumpEvents(tEvtHandleTbl &event_table)
     }
 }
 
-bool CFdbEventDispatcher::CEvtHandleTbl::add(FdbMsgCode_t code,
-                                             tDispatcherCallbackFn callback,
-                                             CBaseWorker *worker, const char *topic)
+void CBaseEventDispatcher::dumpEventDetails(tEvtHandleTbl &event_table)
 {
-    if (!callback)
+    for (auto it_topics = mRegistryTbl.begin(); it_topics != mRegistryTbl.end(); ++it_topics)
     {
-        return false;
+        auto &topics = it_topics->second;
+        for (auto it_callbacks = topics.begin(); it_callbacks != topics.end(); ++it_callbacks)
+        {
+            auto &regids = it_callbacks->second;
+            for (auto it_regid = regids.begin(); it_regid != regids.end(); ++it_regid)
+            {
+                event_table.resize(event_table.size() + 1);
+                auto &item = event_table.back();
+                item = it_regid->second;
+            }
+        }
     }
-    mTable.resize(mTable.size() + 1);
-    auto &item = mTable.back();
-    item.mCode = code;
-    item.mCallback = callback;
-    if (topic)
-    {
-        item.mTopic = topic;
-    }
-    item.mWorker = worker;
-    return true;
 }
 
-bool CFdbEventDispatcher::CEvtHandleTbl::addGroup(FdbMsgCode_t group,
-                                            tDispatcherCallbackFn callback,
-                                            CBaseWorker *worker, const char *topic)
+void CFdbSetEvtDispatcher::migrateCallback(CBaseJob::Ptr &msg_ref,
+                                           CFdbMessage *msg,
+                                           tDispatcherCallbackFn &fn,
+                                           CBaseWorker *worker,
+                                           CFdbBaseObject *obj)
 {
-    return add(fdbMakeGroupEvent(group), callback, worker, topic);
+    if (!fn)
+    {
+        return;
+    }
+    if (!worker || worker->isSelf())
+    {
+        if (fn)
+        {
+            try // catch exception to avoid missing post processing
+            {
+                fn(msg_ref, obj);
+            }
+            catch (...)
+            {
+                LOG_E("migrateCallback: except is caught!\n");
+            }
+        }
+    }
+    else
+    {
+        tJobCallable inner = std::bind(fn, std::placeholders::_1, obj);
+        tJobCallable outer = std::bind(&CFdbMessage::callbackWithAutoReply, msg,
+                                                   std::placeholders::_1, inner);
+        msg->setCallable(outer);
+        worker->sendAsync(msg_ref);
+    }
+}
+
+void CFdbEventDispatcher::migrateCallback(CBaseJob::Ptr &msg_ref,
+                                          CFdbMessage *msg,
+                                          tDispatcherCallbackFn &fn,
+                                          CBaseWorker *worker,
+                                          CFdbBaseObject *obj)
+{
+    fdbMigrateCallback(msg_ref, msg, fn, worker, obj);
 }
 
 void fdbMigrateCallback(CBaseJob::Ptr &msg_ref, CFdbMessage *msg, tDispatcherCallbackFn &fn,
@@ -321,6 +302,6 @@ void fdbMigrateCallback(CBaseJob::Ptr &msg_ref, CFdbMessage *msg, tDispatcherCal
         msg->setCallable(std::bind(fn, std::placeholders::_1, obj));
         worker->sendAsync(msg_ref);
     }
-                               }
-                               }
+}
+}
 }

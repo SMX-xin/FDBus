@@ -572,7 +572,7 @@ void CFdbBaseObject::notifyOnline(CFdbSession *session, bool is_first)
         LOG_I("CFdbBaseObject - server %s online: sid %d, QOS: %d, is first: %d.\n",
                 mName.c_str(), info.mSid, info.mQOS, info.mFirstOrLast);
 
-        CFdbEventDispatcher::tEvtHandleTbl events;
+        tEvtHandleTbl events;
         mEventDispather.dumpEvents(events);
         subscribeEvents(events, 0);
 
@@ -1633,7 +1633,7 @@ void CFdbBaseObject::prepareDestroy()
 class CAFCSubscribeMsg : public CFdbMessage
 {
 public:
-    CAFCSubscribeMsg(CFdbEventDispatcher::tRegistryHandleTbl *reg_handle)
+    CAFCSubscribeMsg(tRegistryHandleTbl *reg_handle)
         : CFdbMessage()
     {
         if (reg_handle)
@@ -1643,7 +1643,7 @@ public:
     }
     CAFCSubscribeMsg(CFdbMessageHeader &head
                      , CBaseSession *session
-                     , CFdbEventDispatcher::tRegistryHandleTbl &reg_handle)
+                     , tRegistryHandleTbl &reg_handle)
         : CFdbMessage(head, session)
         , mRegHandle(reg_handle)
     {
@@ -1653,7 +1653,7 @@ public:
         return FDB_MSG_TYPE_AFC_SUBSCRIBE;
     }
 
-    CFdbEventDispatcher::tRegistryHandleTbl mRegHandle;
+    tRegistryHandleTbl mRegHandle;
 protected:
     CFdbMessage *clone(CFdbMessageHeader &head
                       , CBaseSession *session)
@@ -1857,8 +1857,8 @@ bool CFdbBaseObject::subscribeNoQueue(CFdbMsgSubscribeList &msg_list,
     return msg->subscribeNoQueue(timeout);
 }
 
-bool CFdbBaseObject::subscribeEvents(const CFdbEventDispatcher::tEvtHandleTbl &events,
-                                     CFdbEventDispatcher::tRegistryHandleTbl *reg_handle)
+bool CFdbBaseObject::subscribeEvents(const tEvtHandleTbl &events,
+                                     tRegistryHandleTbl *reg_handle)
 {
     CFdbMsgSubscribeList subscribe_list;
     for (auto it = events.begin(); it != events.end(); ++it)
@@ -1868,10 +1868,10 @@ bool CFdbBaseObject::subscribeEvents(const CFdbEventDispatcher::tEvtHandleTbl &e
     return subscribeNoQueue(subscribe_list, new CAFCSubscribeMsg(reg_handle));
 }
 
-bool CFdbBaseObject::doRegisterEventHandle(const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
-                                           CFdbEventDispatcher::tRegistryHandleTbl *reg_handle)
+bool CFdbBaseObject::doRegisterEventHandle(const CEvtHandleTbl &evt_tbl,
+                                           tRegistryHandleTbl *reg_handle)
 {
-    CFdbEventDispatcher::tRegistryHandleTbl handle_tbl;
+    tRegistryHandleTbl handle_tbl;
     mEventDispather.registerCallback(evt_tbl, &handle_tbl);
     if (reg_handle)
     {
@@ -1903,15 +1903,15 @@ class CRegisterEventHandleJob : public CMethodJob<CFdbBaseObject>
 {
 public:
     CRegisterEventHandleJob(CFdbBaseObject *obj,
-                     const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
-                     CFdbEventDispatcher::tRegistryHandleTbl *reg_handle)
+                     const CEvtHandleTbl &evt_tbl,
+                     tRegistryHandleTbl *reg_handle)
         : CMethodJob<CFdbBaseObject>(obj, &CFdbBaseObject::callRegisterEventHandle, JOB_FORCE_RUN)
         , mEvtTbl(evt_tbl)
         , mRegHandle(reg_handle)
     {
     }
-    const CFdbEventDispatcher::CEvtHandleTbl &mEvtTbl;
-    CFdbEventDispatcher::tRegistryHandleTbl *mRegHandle;
+    const CEvtHandleTbl &mEvtTbl;
+    tRegistryHandleTbl *mRegHandle;
 };
 
 void CFdbBaseObject::callRegisterEventHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
@@ -1920,8 +1920,8 @@ void CFdbBaseObject::callRegisterEventHandle(CBaseWorker *worker, CMethodJob<CFd
     doRegisterEventHandle(the_job->mEvtTbl, the_job->mRegHandle);
 }
 
-bool CFdbBaseObject::registerEventHandle(const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
-                                         CFdbEventDispatcher::tRegistryHandleTbl *reg_handle)
+bool CFdbBaseObject::registerEventHandle(const CEvtHandleTbl &evt_tbl,
+                                         tRegistryHandleTbl *reg_handle)
 {
     auto job = new CRegisterEventHandleJob(this, evt_tbl, reg_handle);
     return mEndpoint->context()->sendSyncEndeavor(job);
@@ -1955,7 +1955,7 @@ bool CFdbBaseObject::registerMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &m
     return mEndpoint->context()->sendSyncEndeavor(job);
 }
 
-bool CFdbBaseObject::doRegisterSetEvtHandle(const CFdbSetEvtDispatcher::CSetEvtHandleTbl &setevt_tbl)
+bool CFdbBaseObject::doRegisterSetEvtHandle(const CEvtHandleTbl &setevt_tbl)
 {
     return mSetEvtDispather.registerCallback(setevt_tbl);
 }
@@ -1963,12 +1963,12 @@ bool CFdbBaseObject::doRegisterSetEvtHandle(const CFdbSetEvtDispatcher::CSetEvtH
 class CRegisterSetEvtHandleJob : public CMethodJob<CFdbBaseObject>
 {
 public:
-    CRegisterSetEvtHandleJob(CFdbBaseObject *obj, const CFdbSetEvtDispatcher::CSetEvtHandleTbl &setevt_tbl)
+    CRegisterSetEvtHandleJob(CFdbBaseObject *obj, const CEvtHandleTbl &setevt_tbl)
         : CMethodJob<CFdbBaseObject>(obj, &CFdbBaseObject::callRegisterSetEvtHandle, JOB_FORCE_RUN)
         , mSetEvtTbl(setevt_tbl)
     {
     }
-    const CFdbSetEvtDispatcher::CSetEvtHandleTbl &mSetEvtTbl;
+    const CEvtHandleTbl &mSetEvtTbl;
 };
 
 void CFdbBaseObject::callRegisterSetEvtHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
@@ -1977,7 +1977,7 @@ void CFdbBaseObject::callRegisterSetEvtHandle(CBaseWorker *worker, CMethodJob<CF
     doRegisterSetEvtHandle(the_job->mSetEvtTbl);
 }
 
-bool CFdbBaseObject::registerSetEvtHandle(const CFdbSetEvtDispatcher::CSetEvtHandleTbl &setevt_tbl)
+bool CFdbBaseObject::registerSetEvtHandle(const CEvtHandleTbl &setevt_tbl)
 {
     auto job = new CRegisterSetEvtHandleJob(this, setevt_tbl);
     return mEndpoint->context()->sendSyncEndeavor(job);
@@ -1985,23 +1985,34 @@ bool CFdbBaseObject::registerSetEvtHandle(const CFdbSetEvtDispatcher::CSetEvtHan
 
 void CFdbBaseObject::onBroadcast(CBaseJob::Ptr &msg_ref)
 {
-    const CFdbEventDispatcher::tRegistryHandleTbl *registered_evt_tbl = 0;
+    const tRegistryHandleTbl *registered_evt_tbl = 0;
     auto *msg = castToMessage<CBaseMessage *>(msg_ref);
     if (msg->isInitialResponse() && (msg->getTypeId() == FDB_MSG_TYPE_AFC_SUBSCRIBE))
     {
         auto afc_msg = castToMessage<CAFCSubscribeMsg *>(msg_ref);
         registered_evt_tbl = &afc_msg->mRegHandle;
     }
+
+    tEvtHandlePtrTbl handles_to_invoke;
     auto code = msg->code();
-    mEventDispather.processMessage(msg_ref, code, this, registered_evt_tbl);
-    mEventDispather.processMessage(msg_ref, fdbMakeGroup(code), this, registered_evt_tbl);
+    mEventDispather.processMessage(msg_ref, code, this, handles_to_invoke, registered_evt_tbl);
+    if (!fdbIsGroup(code))
+    {
+        mEventDispather.processMessage(msg_ref,
+                                       fdbMakeGroup(code),
+                                       this,
+                                       handles_to_invoke,
+                                       registered_evt_tbl);
+    }
     if (!fdbEventInGroup(code, FDB_EVENT_ALL_GROUPS))
     {
         mEventDispather.processMessage(msg_ref,
                                        fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS),
                                        this,
+                                       handles_to_invoke,
                                        registered_evt_tbl);
     }
+    mEventDispather.dispatchEvents(handles_to_invoke, msg_ref, msg, this);
 }
 
 void CFdbBaseObject::onReply(CBaseJob::Ptr &msg_ref)
@@ -2036,7 +2047,22 @@ void CFdbBaseObject::onInvoke(CBaseJob::Ptr &msg_ref)
 
 void CFdbBaseObject::onSetEvent(CBaseJob::Ptr &msg_ref)
 {
-    mSetEvtDispather.processMessage(msg_ref, this);
+    auto *msg = castToMessage<CBaseMessage *>(msg_ref);
+    tEvtHandlePtrTbl handles_to_invoke;
+    auto code = msg->code();
+    mSetEvtDispather.processMessage(msg_ref, code, this, handles_to_invoke);
+    if (!fdbIsGroup(code))
+    {
+        mSetEvtDispather.processMessage(msg_ref, fdbMakeGroup(code), this, handles_to_invoke);
+    }
+    if (!fdbEventInGroup(code, FDB_EVENT_ALL_GROUPS))
+    {
+        mSetEvtDispather.processMessage(msg_ref,
+                                       fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS),
+                                       this,
+                                       handles_to_invoke);
+    }
+    mSetEvtDispather.dispatchEvents(handles_to_invoke, msg_ref, msg, this);
 }
 
 bool CFdbBaseObject::invoke(FdbMsgCode_t code

@@ -653,7 +653,7 @@ void CIntraNameProxy::monitorService(CBaseNotification<FdbMsgAddressList> *notif
 {
     mSvcListNtfCenter.subscribe(notification);
 
-    CFdbEventDispatcher::CEvtHandleTbl evt_tbl;
+    CEvtHandleTbl evt_tbl;
     evt_tbl.add(instance_id, [this](CBaseJob::Ptr &msg_ref, CFdbBaseObject *obj)
         {
             auto msg = castToMessage<CFdbMessage *>(msg_ref);

@@ -51,7 +51,7 @@ public:
     // @evt_tbl - tabe of handles called when associated event:topic is received
     // @connect_callback - handle called when server is connected/disconnected
     CBaseClient *queryService(const char *bus_name,
-                               const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
+                               const CEvtHandleTbl &evt_tbl,
                                CFdbBaseObject::tConnCallbackFn connect_callback = 0,
                                CBaseWorker *worker = 0);
 
@@ -73,7 +73,7 @@ public:
                                CFdbBaseObject::tConnCallbackFn connect_callback = 0,
                                CBaseWorker *worker = 0);
 
-    CFdbEventDispatcher::tRegistryHandleTbl &getEventRegistryTbl()
+    tRegistryHandleTbl &getEventRegistryTbl()
     {
         return mEventRegistryTbl;
     }
@@ -105,7 +105,7 @@ public:
     // code - message code
     // callback  - handle called when broadcast() is called by server 
     // topic - topic of the event
-    bool addEvtHandle(CFdbEventDispatcher::CEvtHandleTbl &hdl_table, FdbMsgCode_t code,
+    bool addEvtHandle(CEvtHandleTbl &hdl_table, FdbMsgCode_t code,
                       tDispatcherCallbackFn callback, const char *topic = 0);
 
     // This method is wrapper of CFdbBaseObject::invoke[9] but the worker is taken
@@ -138,7 +138,7 @@ private:
     typedef std::map<std::string, CBaseClient *> tAFClientTbl;
     typedef std::map<std::string, CBaseServer *> tAFServerTbl;
     typedef std::vector<CFdbBaseObject::tRegEntryId> tConnHandleTbl;
-    CFdbEventDispatcher::tRegistryHandleTbl mEventRegistryTbl;
+    tRegistryHandleTbl mEventRegistryTbl;
     tConnHandleTbl mConnHandleTbl;
     CFdbBaseContext *mContext;
 

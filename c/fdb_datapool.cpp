@@ -83,10 +83,10 @@ fdb_bool_t fdb_dp_create_data_ci(fdb_datapool_t *handle,
                     tDispatcherCallbackFn modify_listener = 0);
     if (!on_data_request_fn)
     {
-        return fdb_datapool->createData(topic, topic_id, init_data, size, 0);
+        return fdb_datapool->createData(topic_id, topic, init_data, size, 0);
     }
 
-    return fdb_datapool->createData(topic, topic_id, init_data, size,
+    return fdb_datapool->createData(topic_id, topic, init_data, size,
                         [on_data_request_fn, handle](CBaseJob::Ptr &msg_ref, CFdbBaseObject *) {
                             auto msg = castToMessage<CFdbMessage *>(msg_ref);
                             fdb_message_t req_msg = {

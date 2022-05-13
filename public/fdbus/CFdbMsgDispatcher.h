@@ -123,92 +123,85 @@ private:
     tRegistryTbl mRegistryTbl;
 };
 
-class CFdbSetEvtDispatcher
+struct CEvtHandleItem
 {
-private:
-    struct CSetEvtHandleItem
-    {
-        FdbMsgCode_t mCode;
-        tDispatcherCallbackFn mCallback;
-        std::string mTopic;
-        CBaseWorker *mWorker;
-    };
-    typedef std::vector<CSetEvtHandleItem> tSetEvtHandleTbl;
-public:
-    typedef std::map<std::string, CSetEvtHandleItem> tTopicList;
-    typedef std::map<FdbMsgCode_t, tTopicList> tRegistryTbl;
+    FdbMsgCode_t mCode;
+    tDispatcherCallbackFn mCallback;
+    std::string mTopic;
+    CBaseWorker *mWorker;
+};
+typedef std::vector<CEvtHandleItem> tEvtHandleTbl;
+typedef std::vector<CEvtHandleItem *>tEvtHandlePtrTbl;
 
-    class CSetEvtHandleTbl
+typedef uint32_t tRegEntryId;
+typedef std::map<tRegEntryId, CEvtHandleItem> tEvtCallbackList;
+typedef std::map<std::string, tEvtCallbackList> tTopicList;
+typedef std::map<FdbMsgCode_t, tTopicList> tRegistryTbl;
+typedef std::vector<tRegEntryId> tRegistryHandleTbl;
+class CEvtHandleTbl
+{
+public:
+    bool add(FdbMsgCode_t code, tDispatcherCallbackFn callback,
+             CBaseWorker *worker = 0, const char *topic = "");
+    bool addGroup(FdbMsgCode_t group, tDispatcherCallbackFn callback,
+             CBaseWorker *worker = 0, const char *topic = "");
+    const tEvtHandleTbl &getEvtHandleTbl() const
     {
-    public:
-        bool add(FdbMsgCode_t code, tDispatcherCallbackFn callback,
-                 CBaseWorker *worker = 0, const char *topic = "");
-        const tSetEvtHandleTbl &getSetEvtHandleTbl() const
-        {
-            return mTable;
-        }
-    private:
-        tSetEvtHandleTbl mTable;
-    friend class CFdbSetEvtDispatcher;
-    };
-    bool registerCallback(const CSetEvtHandleTbl &handle_tbl);
-    bool unregisterCallback(FdbMsgCode_t code, const char *topic)
-    {return true;}
-    bool processMessage(CBaseJob::Ptr &msg_ref, CFdbBaseObject *obj);
-private:
-    CSetEvtHandleItem *findHandle(FdbMsgCode_t msg_code, const char *topic);
-    tRegistryTbl mRegistryTbl;
+        return mTable;
+    }
+    tEvtHandleTbl mTable;
 };
 
-class CFdbEventDispatcher
+class CBaseEventDispatcher 
 {
-private:
-    struct CEvtHandleItem
-    {
-        FdbMsgCode_t mCode;
-        tDispatcherCallbackFn mCallback;
-        std::string mTopic;
-        CBaseWorker *mWorker;
-    };
 public:
-    typedef uint32_t tRegEntryId;
-    typedef std::map<tRegEntryId, CEvtHandleItem> tEvtCallbackList;
-    typedef std::map<std::string, tEvtCallbackList> tTopicList;
-    typedef std::map<FdbMsgCode_t, tTopicList> tRegistryTbl;
-    typedef std::vector<CEvtHandleItem> tEvtHandleTbl;
-    typedef std::vector<CEvtHandleItem *>tEvtHandlePtrTbl;
-
-    class CEvtHandleTbl
-    {
-    public:
-        bool add(FdbMsgCode_t code, tDispatcherCallbackFn callback,
-                 CBaseWorker *worker = 0, const char *topic = "");
-        bool addGroup(FdbMsgCode_t group, tDispatcherCallbackFn callback,
-                 CBaseWorker *worker = 0, const char *topic = "");
-        const tEvtHandleTbl &getEvtHandleTbl() const
-        {
-            return mTable;
-        }
-    private:
-        tEvtHandleTbl mTable;
-        friend class CFdbEventDispatcher;
-    };
-    typedef std::vector<tRegEntryId> tRegistryHandleTbl;
-    CFdbEventDispatcher()
+    CBaseEventDispatcher()
         : mRegIdAllocator(0)
     {}
-    void registerCallback(const CEvtHandleTbl &evt_tbl, tRegistryHandleTbl *registered_evt_tbl);
-    bool unregisterCallback(tRegEntryId id)
+    bool registerCallback(const CEvtHandleTbl &evt_tbl,
+                          tRegistryHandleTbl *registered_evt_tbl = 0);
+    bool unregisterCallback(tRegEntryId reg_id)
     {return true;}
-    bool processMessage(CBaseJob::Ptr &msg_ref, FdbMsgCode_t code, CFdbBaseObject *obj, 
+    bool processMessage(CBaseJob::Ptr &msg_ref,
+                        FdbMsgCode_t code,
+                        CFdbBaseObject *obj,
+                        tEvtHandlePtrTbl &handles_to_invoke,
                         const tRegistryHandleTbl *registered_evt_tbl = 0);
+    void dispatchEvents(tEvtHandlePtrTbl &handles_to_invoke,
+                        CBaseJob::Ptr &msg_ref, CFdbMessage *msg,
+                        CFdbBaseObject *obj);
     void dumpEvents(tEvtHandleTbl &event_table);
-
+    void dumpEventDetails(tEvtHandleTbl &event_table);
+protected:
+    virtual void migrateCallback(CBaseJob::Ptr &msg_ref,
+                                 CFdbMessage *msg,
+                                 tDispatcherCallbackFn &fn,
+                                 CBaseWorker *worker,
+                                 CFdbBaseObject *obj) = 0;
 private:
     tRegistryTbl mRegistryTbl;
     tRegEntryId mRegIdAllocator;
 };
 
+class CFdbSetEvtDispatcher : public CBaseEventDispatcher 
+{
+public:
+    void migrateCallback(CBaseJob::Ptr &msg_ref,
+                         CFdbMessage *msg,
+                         tDispatcherCallbackFn &fn,
+                         CBaseWorker *worker,
+                         CFdbBaseObject *obj);
+};
+
+class CFdbEventDispatcher : public CBaseEventDispatcher 
+{
+public:
+    void migrateCallback(CBaseJob::Ptr &msg_ref,
+                         CFdbMessage *msg,
+                         tDispatcherCallbackFn &fn,
+                         CBaseWorker *worker,
+                         CFdbBaseObject *obj);
+};
 }
 }
 #endif

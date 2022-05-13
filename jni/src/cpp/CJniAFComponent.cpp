@@ -96,7 +96,7 @@ JNIEXPORT jlong JNICALL Java_ipc_fdbus_FdbusAFComponent_fdb_1query_1service
     CGlobalParam::tSubscriptionTbl sub_tbl;
     CGlobalParam::getSubscriptionList(env, evt_handle_tbl, sub_tbl);
     
-    CFdbEventDispatcher::CEvtHandleTbl evt_tbl;
+    CEvtHandleTbl evt_tbl;
     for (uint32_t i = 0; i < (uint32_t)sub_tbl.size(); ++i)
     {
         jobject j_callback = sub_tbl[i].mCallback;

@@ -107,7 +107,7 @@ public:
         CFdbBaseObject::tConnCallbackFn cb = std::bind(&MyComponent::onRadioClientOnline,
                                                        this, _1, _2, _3);
         // a list of callbacks that will be called when associated event is broadcasted
-        CFdbEventDispatcher::CEvtHandleTbl evt_tbl;
+        CEvtHandleTbl evt_tbl;
         tDispatcherCallbackFn cb1 = std::bind(&MyComponent::onRadioClientBroadcast1,
                                                             this, _1, _2);
         tDispatcherCallbackFn cb2 = std::bind(&MyComponent::onRadioClientBroadcast2,

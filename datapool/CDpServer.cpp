@@ -91,23 +91,9 @@ void CDpServer::populateTopicList(FdbMsgTopics &topic_list)
     topic_list.fromTopicInfo(mTopicTbl);
 }
 
-bool CDpServer::topicCreated(FdbMsgCode_t topic_id, const char *topic)
-{
-    auto it_id = mTopicTbl.find(topic);
-    if (it_id != mTopicTbl.end())
-    {
-        auto it_subscribed = it_id->second.find(topic_id);
-        if (it_subscribed != it_id->second.end())
-        {
-            return true;
-        }
-    }
-    return false;
-}
-
 bool CDpServer::publishData(CFdbMessage *msg)
 {
-    if (!topicCreated(msg->code(), msg->topic().c_str()))
+    if (!mPool->topicCreated(msg->topic().c_str(), msg->code(), mTopicTbl))
     {
         return false;
     }
@@ -122,7 +108,7 @@ bool CDpServer::createData(FdbMsgCode_t topic_id,
                            int32_t size,
                            tDispatcherCallbackFn modify_listener)
 {
-    if (topicCreated(topic_id, topic))
+    if (mPool->topicCreated(topic, topic_id, mTopicTbl))
     {
         return true;
     }
@@ -133,9 +119,12 @@ bool CDpServer::createData(FdbMsgCode_t topic_id,
     topic_info.mPoolName = name();
     topic_info.mDomainId = mPool->domainId();
 
-    CFdbSetEvtDispatcher::CSetEvtHandleTbl setevt_tbl;
-    setevt_tbl.add(topic_id, modify_listener, worker(), topic);
-    doRegisterSetEvtHandle(setevt_tbl);
+    if (modify_listener)
+    {
+        CEvtHandleTbl evt_tbl;
+        evt_tbl.add(topic_id, modify_listener, worker(), topic);
+        doRegisterSetEvtHandle(evt_tbl);
+    }
 
     bool allow_event_route = !modify_listener;
     replaceEventCache(topic_id, topic, data, size, allow_event_route);
@@ -150,6 +139,7 @@ bool CDpServer::createData(FdbMsgCode_t topic_id,
 
 void CDpServer::destroyData(FdbMsgCode_t topic_id, const char *topic)
 {
+    bool destroyed = false;
     auto it_id = mTopicTbl.find(topic);
     if (it_id != mTopicTbl.end())
     {
@@ -161,10 +151,19 @@ void CDpServer::destroyData(FdbMsgCode_t topic_id, const char *topic)
         if (it_id->second.empty())
         {
             mTopicTbl.erase(it_id);
+            destroyed = true;
         }
     }
-}
 
+    if (destroyed)
+    {
+        // broadcast updated topic table
+        FdbMsgTopics topic_list;
+        populateTopicList(topic_list);
+        CFdbParcelableBuilder builder(topic_list);
+        mCtrlChannel.broadcast(NTF_TOPIC_CREATED, builder);
+    }
+}
 }
 }
 

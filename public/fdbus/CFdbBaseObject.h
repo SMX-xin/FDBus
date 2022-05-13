@@ -863,11 +863,11 @@ public:
 
     tRegEntryId registerConnNotification(tConnCallbackFn callback, CBaseWorker *worker);
 
-    bool registerEventHandle(const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
-                             CFdbEventDispatcher::tRegistryHandleTbl *reg_handle = 0);
+    bool registerEventHandle(const CEvtHandleTbl &evt_tbl,
+                             tRegistryHandleTbl *reg_handle = 0);
 
     bool registerMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
-    bool registerSetEvtHandle(const CFdbSetEvtDispatcher::CSetEvtHandleTbl &setevt_tbl);
+    bool registerSetEvtHandle(const CEvtHandleTbl &setevt_tbl);
 protected:
     std::string mName;
     CBaseEndpoint *mEndpoint; // Which endpoint the object belongs to
@@ -1109,13 +1109,13 @@ private:
     void callWatchdogAction(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
 
     tRegEntryId doRegisterConnNotification(tConnCallbackFn callback, CBaseWorker *worker);
-    bool doRegisterEventHandle(const CFdbEventDispatcher::CEvtHandleTbl &evt_tbl,
-                               CFdbEventDispatcher::tRegistryHandleTbl *reg_handle);
-    bool subscribeEvents(const CFdbEventDispatcher::tEvtHandleTbl &events,
-                         CFdbEventDispatcher::tRegistryHandleTbl *reg_handle);
+    bool doRegisterEventHandle(const CEvtHandleTbl &evt_tbl,
+                               tRegistryHandleTbl *reg_handle);
+    bool subscribeEvents(const tEvtHandleTbl &events,
+                         tRegistryHandleTbl *reg_handle);
 
     bool doRegisterMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
-    bool doRegisterSetEvtHandle(const CFdbSetEvtDispatcher::CSetEvtHandleTbl &setevt_tbl);
+    bool doRegisterSetEvtHandle(const CEvtHandleTbl &setevt_tbl);
 
     void callRegisterConnNotification(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
     void callRegisterMsgHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);

@@ -44,6 +44,10 @@ public:
         return mHostName;
     }
     bool topicCreated(const char *topic, FdbMsgCode_t topic_id);
+    tTopicTbl &getCreatedTopicList()
+    {
+        return mTopicTbl;
+    }
 private:
     class CCtrlChannel : public CFdbBaseObject
     {

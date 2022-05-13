@@ -71,7 +71,7 @@ fdb_client_t *fdb_afcomponent_query_service(void *component_handle,
     }
 
     CFdbAFComponent *component = (CFdbAFComponent *)component_handle;
-    CFdbEventDispatcher::CEvtHandleTbl evt_tbl;
+    CEvtHandleTbl evt_tbl;
     if (handle_tbl)
     {
         for (int32_t i = 0; i < tbl_size; ++i)

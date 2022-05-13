@@ -113,35 +113,39 @@ void CDataPool::connect(FdbMsgAddressList &msg_addr_list)
     }
 
     auto dp_client = findClient(host_name, svc_name, instance_id);
+    if (dp_client)
+    {
+        dp_client->doDisconnect();
+    }
     if (disconnect)
     {
-        if (dp_client)
+        return;
+    }
+
+    if (!dp_client)
+    {
+        dp_client = new CDpClient(this, host_name, mName.c_str(), mHandleWorker, mContext);
+        dp_client->setInstanceId(instance_id);
+        dp_client->setNsName(FDB_DATAPOOL_SERVER_NAME);
+    }
+
+    // TODO: get UDP from name server!!!
+    // This is just a workaround since we are not able to get UDP from NS monitor.
+    auto &addr_list = msg_addr_list.address_list();
+    for (auto it = addr_list.vpool().begin(); it != addr_list.vpool().end(); ++it)
+    {
+        if (it->has_udp_port())
         {
-            dp_client->doDisconnect();
+            it->set_udp_port(FDB_INET_PORT_AUTO);
         }
     }
-    else if (!dp_client)
+    bool udp_failure = false;
+    bool udp_success = false;
+    bool tcp_failure = false;
+    CIntraNameProxy::doConnectToAddress(dp_client, msg_addr_list, udp_failure, udp_success, tcp_failure);
+    if (!tcp_failure)
     {
-        auto dp_client = new CDpClient(this, host_name, mName.c_str(), mHandleWorker, mContext);
-
-        // TODO: get UDP from name server!!!
-        // This is just a workaround since we are not able to get UDP from NS monitor.
-        auto &addr_list = msg_addr_list.address_list();
-        for (auto it = addr_list.vpool().begin(); it != addr_list.vpool().end(); ++it)
-        {
-            if (it->has_udp_port())
-            {
-                it->set_udp_port(FDB_INET_PORT_AUTO);
-            }
-        }
-        bool udp_failure = false;
-        bool udp_success = false;
-        bool tcp_failure = false;
-        CIntraNameProxy::doConnectToAddress(dp_client, msg_addr_list, udp_failure, udp_success, tcp_failure);
-        if (!tcp_failure)
-        {
-            mDpClientTbl.push_back(dp_client);
-        }
+        mDpClientTbl.push_back(dp_client);
     }
 }
 
@@ -211,8 +215,8 @@ void CDataPool::callCreateData(CBaseWorker *worker, CMethodJob<CDataPool> *job, 
                           the_job->mModifyListener);
 }
 
-bool CDataPool::createData(const char *topic,
-                           FdbMsgCode_t topic_id,
+bool CDataPool::createData(FdbMsgCode_t topic_id,
+                           const char *topic,
                            IFdbMsgBuilder &data,
                            tDispatcherCallbackFn modify_listener)
 {
@@ -252,8 +256,8 @@ bool CDataPool::createData(const char *topic,
     return mContext->sendAsyncEndeavor(new createDataJob(this, topic_id, topic, raw_data, size, modify_listener));
 }
 
-bool CDataPool::createData(const char *topic,
-                           FdbMsgCode_t topic_id,
+bool CDataPool::createData(FdbMsgCode_t topic_id,
+                           const char *topic,
                            const uint8_t *data,
                            int32_t size,
                            tDispatcherCallbackFn modify_listener)
@@ -403,52 +407,88 @@ public:
     tDispatcherCallbackFn mPublishListener;
 };
 
-void CDataPool::callSubscribeData(CBaseWorker *worker, CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref)
+void CDataPool::doSubscribeData(FdbMsgCode_t topic_id, const char *topic, tDispatcherCallbackFn publish_listener)
 {
-    auto the_job = fdb_dynamic_cast_if_available<subscribeDataJob *>(job);
     bool subscribed = false;
-    for (auto it = this->mDpClientTbl.begin(); it != this->mDpClientTbl.end(); ++it)
+    for (auto it = mDpClientTbl.begin(); it != mDpClientTbl.end(); ++it)
     {
         auto client = *it;
-        if (client->subscribeData(the_job->mTopicId, the_job->mTopic.c_str(), the_job->mPublishListener))
+        if (client->subscribeData(topic_id, topic, publish_listener))
         {
             subscribed = true;
             break;
         }
     }
-    
+
     if (!subscribed)
     {
-        this->mPendingHandle[the_job->mTopic.c_str()][the_job->mTopicId] = the_job->mPublishListener;
+        mSubscriptionHandle[topic_id][topic].push_back(publish_listener);
     }
+}
+
+void CDataPool::callSubscribeData(CBaseWorker *worker, CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref)
+{
+    auto the_job = fdb_dynamic_cast_if_available<subscribeDataJob *>(job);
+    doSubscribeData(the_job->mTopicId, the_job->mTopic.c_str(), the_job->mPublishListener);
 }
 
 void CDataPool::onTopicCreated(FdbMsgCode_t topic_id, const char *topic, CDpClient *client)
 {
-    auto it_topic = mPendingHandle.find(topic);
-    if (it_topic != mPendingHandle.end())
+    for (auto it_id = mSubscriptionHandle.begin(); it_id != mSubscriptionHandle.end();)
     {
-        auto &listener_list = it_topic->second;
-        auto it_listener = listener_list.find(topic_id);
-        if (it_listener != listener_list.end())
+        auto the_it_id = it_id;
+        ++it_id;
+        auto subs_id = the_it_id->first;
+        if (subs_id == topic_id)
         {
-            client->subscribeData(topic_id, topic, it_listener->second);
-            listener_list.erase(it_listener);
+            goto _id_match;
         }
-        if (listener_list.empty())
+        if (fdbIsGroup(topic_id) || fdbIsGroup(subs_id))
         {
-            mPendingHandle.erase(it_topic);
+            if (fdbEventInGroup(topic_id, FDB_EVENT_ALL_GROUPS) ||
+                    fdbEventInGroup(subs_id, FDB_EVENT_ALL_GROUPS))
+            {
+                goto _id_match;
+            }
+            if (fdbSameGroup(topic_id, subs_id))
+            {
+                goto _id_match;
+            }
+        }
+        continue;
+
+_id_match:
+        auto &id_list = the_it_id->second;
+        for (auto it_topic = id_list.begin(); it_topic != id_list.end();)
+        {
+            auto the_it_topic = it_topic;
+            ++it_topic;
+            auto &subs_topic = the_it_topic->first;
+            if (subs_topic == topic)
+            {
+                goto _topic_match;
+            }
+            if (subs_topic.empty() || (topic[0] == '\0'))
+            {
+                goto _topic_match;
+            }
+            continue;
+
+_topic_match:
+            for (auto it_func = the_it_topic->second.begin();
+                    it_func != the_it_topic->second.end(); ++it_func)
+            {
+                client->subscribeData(subs_id, subs_topic.c_str(), *it_func);
+            }
+            id_list.erase(the_it_topic);
+        }
+        if (id_list.empty())
+        {
+            mSubscriptionHandle.erase(the_it_id);
         }
     }
 
-    CTopicAvailableInfo available_data = {topic, topic_id, this, true};
-    mTopicAvailableNtfCenter.notify(available_data);
-}
-
-void CDataPool::onTopicDestroyed(FdbMsgCode_t topic_id, const char *topic, CDpClient *client)
-{
-    CTopicAvailableInfo available_data = {topic, topic_id, this, false};
-    mTopicAvailableNtfCenter.notify(available_data);
+    notifyTopicCreated(topic, topic_id, true);
 }
 
 bool CDataPool::subscribeData(FdbMsgCode_t topic_id, const char *topic, tDispatcherCallbackFn publish_listener)
@@ -513,7 +553,7 @@ bool CDataPool::createData(const char *topic,
                            IFdbMsgBuilder &data,
                            tDispatcherCallbackFn modify_listener)
 {
-    return createData(topic, FDB_DP_DEFAULT_TOPIC_ID, data, modify_listener);
+    return createData(FDB_DP_DEFAULT_TOPIC_ID, topic, data, modify_listener);
 }
 
 bool CDataPool::createData(const char *topic,
@@ -521,7 +561,7 @@ bool CDataPool::createData(const char *topic,
                            int32_t size,
                            tDispatcherCallbackFn modify_listener)
 {
-    return createData(topic, FDB_DP_DEFAULT_TOPIC_ID, data, size, modify_listener);
+    return createData(FDB_DP_DEFAULT_TOPIC_ID, topic, data, size, modify_listener);
 }
 
 bool CDataPool::destroyData(const char *topic)
@@ -550,7 +590,7 @@ bool CDataPool::createData(FdbMsgCode_t topic_id,
                            IFdbMsgBuilder &data,
                            tDispatcherCallbackFn modify_listener)
 {
-    return createData(FDB_DP_DEFAULT_TOPIC_STR, topic_id, data, modify_listener);
+    return createData(topic_id, FDB_DP_DEFAULT_TOPIC_STR, data, modify_listener);
 }
 
 bool CDataPool::createData(FdbMsgCode_t topic_id,
@@ -558,7 +598,7 @@ bool CDataPool::createData(FdbMsgCode_t topic_id,
                            int32_t size,
                            tDispatcherCallbackFn modify_listener)
 {
-    return createData(FDB_DP_DEFAULT_TOPIC_STR, topic_id, data, size, modify_listener);
+    return createData(topic_id, FDB_DP_DEFAULT_TOPIC_STR, data, size, modify_listener);
 }
 
 bool CDataPool::destroyData(FdbMsgCode_t topic_id)
@@ -608,40 +648,92 @@ private:
     bool mAlreadyAvailable;
 };
 
-tTopicAvailableHandler CDataPool::registerTopicAvailableListener(const char *topic,
-                                                                 tTopicAvailableFn listener)
+void CDataPool::notifyTopicCreated(const char *topic, FdbMsgCode_t topic_id, bool created)
 {
-    return registerTopicAvailableListener(topic, FDB_DP_DEFAULT_TOPIC_ID, listener);
+    CTopicAvailableInfo available_data = {topic, topic_id, this, created};
+    mTopicAvailableNtfCenter.notify(available_data);
 }
 
-tTopicAvailableHandler CDataPool::registerTopicAvailableListener(FdbMsgCode_t topic_id,
-                                                                 tTopicAvailableFn listener)
-{
-    return registerTopicAvailableListener(FDB_DP_DEFAULT_TOPIC_STR, topic_id, listener);
-}
-
-tTopicAvailableHandler CDataPool::registerTopicAvailableListener( const char *topic,
-                                                                 FdbMsgCode_t topic_id,
-                                                                 tTopicAvailableFn listener)
+tTopicAvailableHandler CDataPool::registerTopicAvailableListener(tTopicAvailableFn listener)
 {
     auto notification = new CTopicAvailableListener(mHandleWorker, listener);
-    mContext->sendAsyncEndeavor([this, topic_id, topic, notification]()
+    mContext->sendAsyncEndeavor([this, notification]()
         {
             CBaseNotification<CTopicAvailableInfo>::Ptr ntf(notification);
             this->mTopicAvailableNtfCenter.subscribe(ntf);
             for (auto it = this->mDpClientTbl.begin(); it != this->mDpClientTbl.end(); ++it)
             {
                 auto client = *it;
-                if (client->topicCreated(topic, topic_id))
+                auto &topic_tbl = client->getCreatedTopicList();
+                for (auto it_id = topic_tbl.begin(); it_id != topic_tbl.end(); ++it_id)
                 {
-                    CTopicAvailableInfo available_data = {topic, topic_id, this, true};
-                    this->mTopicAvailableNtfCenter.notify(available_data, ntf);
-                    break;
+                    for (auto it_info = it_id->second.begin(); it_info != it_id->second.end(); ++it_info)
+                    {
+                        auto &topic_info = it_info->second;
+                        CTopicAvailableInfo available_data =
+                                    {topic_info.mTopic.c_str(), topic_info.mTopicId, this, true};
+                        mTopicAvailableNtfCenter.notify(available_data, ntf);
+                    }
                 }
             }
         }, false, JOB_FORCE_RUN);
 
     return (tTopicAvailableHandler)notification;
+}
+
+bool CDataPool::topicCreated(const char *topic, FdbMsgCode_t topic_id, tTopicTbl &topic_tbl)
+{
+    auto it_id = topic_tbl.find(topic);
+    if (it_id != topic_tbl.end())
+    {
+        auto it_subscribed = it_id->second.find(topic_id);
+        if (it_subscribed != it_id->second.end())
+        {
+            return true;
+        }
+    }
+    for (auto it_id = topic_tbl.begin(); it_id != topic_tbl.end(); ++it_id)
+    {
+        for (auto it_subscribed = it_id->second.begin(); it_subscribed != it_id->second.end(); ++it_subscribed)
+        {
+            std::string &topic_created = it_subscribed->second.mTopic;
+            FdbMsgCode_t topic_id_created = it_subscribed->second.mTopicId;
+            if (topic_created.empty() || (topic_created == topic))
+            {
+                if (topic_id_created == topic_id)
+                {
+                    return true;
+                }
+                if (fdbIsGroup(topic_id_created))
+                {
+                    if (fdbEventInGroup(topic_id_created, FDB_EVENT_ALL_GROUPS))
+                    {
+                        return true;
+                    }
+                    if (fdbSameGroup(topic_id_created, topic_id))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    return false;
+}
+
+bool CDataPool::subscribeData(tDispatcherCallbackFn publish_listener)
+{
+    return subscribeData(fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS), 0, publish_listener);
+}
+
+bool CDataPool::createData(tDispatcherCallbackFn modify_listener)
+{
+    return createData(fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS), 0, 0, 0, modify_listener);
+}
+
+bool CDataPool::destroyData()
+{
+    return destroyData();
 }
 
 }
