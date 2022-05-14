@@ -67,5 +67,7 @@
 #include "CBaseNameProxy.h"
 #include "CFdbIfMsgTokens.h"
 #include "CFdbIfNameServer.h"
+#include "CFdbMsgDispatcher.h"
+#include "CFdbCJsonMsgBuilder.h"
 #include "CDataPool.h"
 #endif

@@ -862,7 +862,7 @@ public:
         return mFixedSid;
     }
 
-    tRegEntryId registerConnNotification(tConnCallbackFn callback, CBaseWorker *worker);
+    tRegEntryId registerConnNotification(tConnCallbackFn callback, CBaseWorker *worker = 0);
 
     bool registerEventHandle(const CEvtHandleTbl &evt_tbl,
                              tRegistryHandleTbl *reg_handle = 0);
