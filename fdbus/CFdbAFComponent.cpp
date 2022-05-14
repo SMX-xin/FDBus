@@ -181,7 +181,7 @@ class COfferServiceJob : public CMethodJob<CFdbAFComponent>
 public:
     COfferServiceJob(CFdbAFComponent *comp,
                      const char *bus_name,
-                     const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl,
+                     const CMsgHandleTbl &msg_tbl,
                      CFdbBaseObject::tConnCallbackFn &connect_callback,
                      CBaseServer *&server,
                      CBaseWorker *worker)
@@ -194,7 +194,7 @@ public:
     {
     }
     const char *mBusName;
-    const CFdbMsgDispatcher::CMsgHandleTbl &mMsgTbl;
+    const CMsgHandleTbl &mMsgTbl;
     CFdbBaseObject::tConnCallbackFn &mConnCallback;
     CBaseServer *&mServer;
     CBaseWorker *mWorker;
@@ -227,7 +227,7 @@ void CFdbAFComponent::callOfferService(CBaseWorker *worker, CMethodJob<CFdbAFCom
 }
 
 CBaseServer *CFdbAFComponent::offerService(const char *bus_name,
-                                            const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl,
+                                            const CMsgHandleTbl &msg_tbl,
                                             CFdbBaseObject::tConnCallbackFn connect_callback,
                                             CBaseWorker *worker)
 {
@@ -245,11 +245,11 @@ CBaseServer *CFdbAFComponent::offerService(const char *bus_name,
                                             CFdbBaseObject::tConnCallbackFn connect_callback,
                                             CBaseWorker *worker)
 {
-    CFdbMsgDispatcher::CMsgHandleTbl dummy_msg_tbl;
+    CMsgHandleTbl dummy_msg_tbl;
     return offerService(bus_name, dummy_msg_tbl, connect_callback, worker);
 }
 
-bool CFdbAFComponent::addMsgHandle(CFdbMsgDispatcher::CMsgHandleTbl &hdl_table, FdbMsgCode_t code,
+bool CFdbAFComponent::addMsgHandle(CMsgHandleTbl &hdl_table, FdbMsgCode_t code,
                                    tDispatcherCallbackFn callback)
 {
     return hdl_table.add(code, callback, mWorker);

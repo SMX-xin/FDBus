@@ -2023,7 +2023,7 @@ bool CFdbBaseObject::registerEventHandle(const CEvtHandleTbl &evt_tbl,
     return mEndpoint->context()->sendSyncEndeavor(job);
 }
 
-bool CFdbBaseObject::doRegisterMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl)
+bool CFdbBaseObject::doRegisterMsgHandle(const CMsgHandleTbl &msg_tbl)
 {
     return mMsgDispather.registerCallback(msg_tbl);
 }
@@ -2031,12 +2031,12 @@ bool CFdbBaseObject::doRegisterMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl 
 class CRegisterMsgHandleJob : public CMethodJob<CFdbBaseObject>
 {
 public:
-    CRegisterMsgHandleJob(CFdbBaseObject *obj, const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl)
+    CRegisterMsgHandleJob(CFdbBaseObject *obj, const CMsgHandleTbl &msg_tbl)
         : CMethodJob<CFdbBaseObject>(obj, &CFdbBaseObject::callRegisterMsgHandle, JOB_FORCE_RUN)
         , mMsgTbl(msg_tbl)
     {
     }
-    const CFdbMsgDispatcher::CMsgHandleTbl &mMsgTbl;
+    const CMsgHandleTbl &mMsgTbl;
 };
 
 void CFdbBaseObject::callRegisterMsgHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
@@ -2045,7 +2045,7 @@ void CFdbBaseObject::callRegisterMsgHandle(CBaseWorker *worker, CMethodJob<CFdbB
     doRegisterMsgHandle(the_job->mMsgTbl);
 }
 
-bool CFdbBaseObject::registerMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl)
+bool CFdbBaseObject::registerMsgHandle(const CMsgHandleTbl &msg_tbl)
 {
     auto job = new CRegisterMsgHandleJob(this, msg_tbl);
     return mEndpoint->context()->sendSyncEndeavor(job);

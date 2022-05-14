@@ -68,8 +68,8 @@ bool CFdbMsgDispatcher::processMessage(CBaseJob::Ptr &msg_ref, CFdbBaseObject *o
     return true;
 }
 
-bool CFdbMsgDispatcher::CMsgHandleTbl::add(FdbMsgCode_t code, tDispatcherCallbackFn callback,
-                                CBaseWorker *worker)
+bool CMsgHandleTbl::add(FdbMsgCode_t code, tDispatcherCallbackFn callback,
+                        CBaseWorker *worker)
 {
     if (!callback)
     {

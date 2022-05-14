@@ -90,9 +90,9 @@ private:
     tRegistryTbl mRegistryTbl;
 };
 
-class CFdbMsgDispatcher
+class CMsgHandleTbl
 {
-private:
+public:
     struct CMsgHandleItem
     {
         FdbMsgCode_t mCode;
@@ -100,21 +100,19 @@ private:
         CBaseWorker *mWorker;
     };
     typedef std::vector<CMsgHandleItem> tMsgHandleTbl;
-public:
-    typedef std::map<FdbMsgCode_t, CMsgHandleItem> tRegistryTbl;
-
-    class CMsgHandleTbl
+    bool add(FdbMsgCode_t code, tDispatcherCallbackFn callback, CBaseWorker *worker = 0);
+    const tMsgHandleTbl &getMsgHandleTbl() const
     {
-    public:
-        bool add(FdbMsgCode_t code, tDispatcherCallbackFn callback, CBaseWorker *worker = 0);
-        const tMsgHandleTbl &getMsgHandleTbl() const
-        {
-            return mTable;
-        }
-    private:
-        tMsgHandleTbl mTable;
-    friend class CFdbMsgDispatcher;
-    };
+        return mTable;
+    }
+
+    tMsgHandleTbl mTable;
+};
+class CFdbMsgDispatcher
+{
+public:
+    typedef std::map<FdbMsgCode_t, CMsgHandleTbl::CMsgHandleItem> tRegistryTbl;
+
     bool registerCallback(const CMsgHandleTbl &msg_tbl);
     bool unregisterCallback(FdbMsgCode_t code)
     {return true;}

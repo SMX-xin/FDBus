@@ -157,7 +157,7 @@ JNIEXPORT jlong JNICALL Java_ipc_fdbus_FdbusAFComponent_fdb_1offer_1service
     CGlobalParam::tSubscriptionTbl sub_tbl;
     CGlobalParam::getSubscriptionList(env, msg_handle_tbl, sub_tbl);
 
-    CFdbMsgDispatcher::CMsgHandleTbl msg_tbl;
+    CMsgHandleTbl msg_tbl;
     for (uint32_t i = 0; i < (uint32_t)sub_tbl.size(); ++i)
     {
         jobject j_callback = sub_tbl[i].mCallback;

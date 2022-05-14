@@ -131,7 +131,7 @@ public:
         CFdbBaseObject::tConnCallbackFn cb = std::bind(&MyComponent::onRadioServerOnline,
                                                       this, _1, _2, _3);
         // list of callbacks that will be called when associated method is invoked
-        CFdbMsgDispatcher::CMsgHandleTbl msg_tbl;
+        CMsgHandleTbl msg_tbl;
         tDispatcherCallbackFn cb1 = std::bind(&MyComponent::onRadioServerInvoke1,
                                                           this, _1, _2);
         tDispatcherCallbackFn cb2 = std::bind(&MyComponent::onRadioServerInvoke2,

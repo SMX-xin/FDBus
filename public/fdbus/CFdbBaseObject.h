@@ -867,7 +867,7 @@ public:
     bool registerEventHandle(const CEvtHandleTbl &evt_tbl,
                              tRegistryHandleTbl *reg_handle = 0);
 
-    bool registerMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
+    bool registerMsgHandle(const CMsgHandleTbl &msg_tbl);
     bool registerSetEvtHandle(const CEvtHandleTbl &setevt_tbl);
 protected:
     std::string mName;
@@ -1130,7 +1130,7 @@ private:
     bool subscribeEvents(const tEvtHandleTbl &events,
                          tRegistryHandleTbl *reg_handle);
 
-    bool doRegisterMsgHandle(const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl);
+    bool doRegisterMsgHandle(const CMsgHandleTbl &msg_tbl);
     bool doRegisterSetEvtHandle(const CEvtHandleTbl &setevt_tbl);
 
     void callRegisterConnNotification(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);

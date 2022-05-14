@@ -65,7 +65,7 @@ public:
     // @msg_tbl - table of handles called when associated method is invoked
     // @connect_callback - handle called when client is connected/disconnected
     CBaseServer *offerService(const char *bus_name,
-                               const CFdbMsgDispatcher::CMsgHandleTbl &msg_tbl,
+                               const CMsgHandleTbl &msg_tbl,
                                CFdbBaseObject::tConnCallbackFn connect_callback = 0,
                                CBaseWorker *worker = 0);
 
@@ -98,7 +98,7 @@ public:
     // hdl_table - table of message handle
     // code - message code
     // callback  - handle called when invoke() is called by clients
-    bool addMsgHandle(CFdbMsgDispatcher::CMsgHandleTbl &hdl_table, FdbMsgCode_t code,
+    bool addMsgHandle(CMsgHandleTbl &hdl_table, FdbMsgCode_t code,
                       tDispatcherCallbackFn callback);
     // the method is called by client to register event handle
     // hdl_table - table of message handle

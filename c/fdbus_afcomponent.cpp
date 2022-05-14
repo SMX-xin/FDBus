@@ -129,7 +129,7 @@ fdb_server_t *fdb_afcomponent_offer_service(void *component_handle,
     }
 
     CFdbAFComponent *component = (CFdbAFComponent *)component_handle;
-    CFdbMsgDispatcher::CMsgHandleTbl msg_tbl;
+    CMsgHandleTbl msg_tbl;
     if (handle_tbl)
     {
         for (int32_t i = 0; i < tbl_size; ++i)
