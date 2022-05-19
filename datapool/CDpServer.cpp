@@ -106,7 +106,7 @@ bool CDpServer::createData(FdbMsgCode_t topic_id,
                            const char *topic,
                            const uint8_t *data,
                            int32_t size,
-                           tDispatcherCallbackFn modify_listener)
+                           tDataPoolCallbackFn modify_listener)
 {
     if (mPool->topicCreated(topic, topic_id, mTopicTbl))
     {
@@ -122,7 +122,10 @@ bool CDpServer::createData(FdbMsgCode_t topic_id,
     if (modify_listener)
     {
         CEvtHandleTbl evt_tbl;
-        evt_tbl.add(topic_id, modify_listener, worker(), topic);
+        auto pool = mPool;
+        evt_tbl.add(topic_id, [pool, modify_listener](CBaseJob::Ptr &msg_ref, CFdbBaseObject *obj){
+             modify_listener(msg_ref, pool);
+             }, worker(), topic);
         doRegisterSetEvtHandle(evt_tbl);
     }
 

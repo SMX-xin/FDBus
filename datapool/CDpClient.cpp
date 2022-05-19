@@ -41,7 +41,6 @@ void CDpClient::CCtrlChannel::onOnline(const CFdbOnlineInfo &info)
 
 void CDpClient::CCtrlChannel::onBroadcast(CBaseJob::Ptr &msg_ref)
 {
-    
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
     switch (msg->code())
     {
@@ -75,13 +74,6 @@ CDpClient::CDpClient(CDataPool *pool, const char *host_name, const char *ep_name
 CDpClient::~CDpClient()
 {
     mPool->unregister(this);
-    tEvtHandleTbl evt_tbl;
-    mEventDispather.dumpEventDetails(evt_tbl);
-    for (auto it = evt_tbl.begin(); it != evt_tbl.end(); ++it)
-    {
-        // if client die, try to subscribe again
-        mPool->doSubscribeData(it->mCode, it->mTopic.c_str(), it->mCallback);
-    }
 
     for (auto it_id = mTopicTbl.begin(); it_id != mTopicTbl.end(); ++it_id)
     {
@@ -109,15 +101,19 @@ bool CDpClient::publishData(CFdbMessage *msg)
     return true;
 }
 
-bool CDpClient::subscribeData(FdbMsgCode_t topic_id, const char *topic, tDispatcherCallbackFn publish_listener)
+bool CDpClient::subscribeData(FdbMsgCode_t topic_id, const char *topic, tDataPoolCallbackFn publish_listener)
 {
     if (!topicCreated(topic, topic_id))
     {
         return false;
     }
     CEvtHandleTbl evt_tbl;
-    evt_tbl.add(topic_id, publish_listener, worker(), topic);
+    auto pool = mPool;
+    evt_tbl.add(topic_id, [pool, publish_listener](CBaseJob::Ptr &msg_ref, CFdbBaseObject *obj){
+            publish_listener(msg_ref, pool);
+            }, worker(), topic);
     doRegisterEventHandle(evt_tbl, 0);
+    mPool->saveSubscribeHandleForClient(this, topic_id, topic, publish_listener);
     return true;
 }
 

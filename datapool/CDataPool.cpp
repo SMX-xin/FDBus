@@ -174,6 +174,23 @@ void CDataPool::unregister(CDpClient *client)
             break;
         }
     }
+    auto it_subscribed = mClientSubscriptionHandle.find(client);
+    if (it_subscribed == mClientSubscriptionHandle.end())
+    {
+        return;
+    }
+
+    for (auto it_id = it_subscribed->second.begin(); it_id != it_subscribed->second.end(); ++it_id)
+    {
+        for (auto it_topic = it_id->second.begin(); it_topic != it_id->second.end(); ++it_topic)
+        {
+            for (auto it_fn = it_topic->second.begin(); it_fn != it_topic->second.end(); ++it_fn)
+            {
+                doSubscribeData(it_id->first, it_topic->first.c_str(), *it_fn);
+            }
+        }
+    }
+    mClientSubscriptionHandle.erase(it_subscribed);
 }
 
 class createDataJob : public CMethodJob<CDataPool>
@@ -184,7 +201,7 @@ public:
                   const char *topic,
                   uint8_t *buffer,
                   int32_t size,
-                  tDispatcherCallbackFn modify_listener)
+                  tDataPoolCallbackFn modify_listener)
         : CMethodJob<CDataPool>(pool, &CDataPool::callCreateData, JOB_FORCE_RUN)
         , mTopicId(topic_id)
         , mTopic(topic)
@@ -197,7 +214,7 @@ public:
     std::string mTopic;
     uint8_t *mBuffer;
     int32_t mSize;
-    tDispatcherCallbackFn mModifyListener;
+    tDataPoolCallbackFn mModifyListener;
 };
 
 void CDataPool::callCreateData(CBaseWorker *worker, CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref)
@@ -218,7 +235,7 @@ void CDataPool::callCreateData(CBaseWorker *worker, CMethodJob<CDataPool> *job, 
 bool CDataPool::createData(FdbMsgCode_t topic_id,
                            const char *topic,
                            IFdbMsgBuilder &data,
-                           tDispatcherCallbackFn modify_listener)
+                           tDataPoolCallbackFn modify_listener)
 {
     if (!mContext)
     {
@@ -260,7 +277,7 @@ bool CDataPool::createData(FdbMsgCode_t topic_id,
                            const char *topic,
                            const uint8_t *data,
                            int32_t size,
-                           tDispatcherCallbackFn modify_listener)
+                           tDataPoolCallbackFn modify_listener)
 {
     if (!mContext)
     {
@@ -395,7 +412,7 @@ public:
     subscribeDataJob(CDataPool *pool,
                   FdbMsgCode_t topic_id,
                   const char *topic,
-                  tDispatcherCallbackFn publish_listener)
+                  tDataPoolCallbackFn publish_listener)
         : CMethodJob<CDataPool>(pool, &CDataPool::callSubscribeData, JOB_FORCE_RUN)
         , mTopicId(topic_id)
         , mTopic(topic)
@@ -404,10 +421,10 @@ public:
     }
     FdbMsgCode_t mTopicId;
     std::string mTopic;
-    tDispatcherCallbackFn mPublishListener;
+    tDataPoolCallbackFn mPublishListener;
 };
 
-void CDataPool::doSubscribeData(FdbMsgCode_t topic_id, const char *topic, tDispatcherCallbackFn publish_listener)
+void CDataPool::doSubscribeData(FdbMsgCode_t topic_id, const char *topic, tDataPoolCallbackFn publish_listener)
 {
     bool subscribed = false;
     for (auto it = mDpClientTbl.begin(); it != mDpClientTbl.end(); ++it)
@@ -422,7 +439,7 @@ void CDataPool::doSubscribeData(FdbMsgCode_t topic_id, const char *topic, tDispa
 
     if (!subscribed)
     {
-        mSubscriptionHandle[topic_id][topic].push_back(publish_listener);
+        mPendingSubscriptionHandle[topic_id][topic].push_back(publish_listener);
     }
 }
 
@@ -434,7 +451,7 @@ void CDataPool::callSubscribeData(CBaseWorker *worker, CMethodJob<CDataPool> *jo
 
 void CDataPool::onTopicCreated(FdbMsgCode_t topic_id, const char *topic, CDpClient *client)
 {
-    for (auto it_id = mSubscriptionHandle.begin(); it_id != mSubscriptionHandle.end();)
+    for (auto it_id = mPendingSubscriptionHandle.begin(); it_id != mPendingSubscriptionHandle.end();)
     {
         auto the_it_id = it_id;
         ++it_id;
@@ -484,14 +501,14 @@ _topic_match:
         }
         if (id_list.empty())
         {
-            mSubscriptionHandle.erase(the_it_id);
+            mPendingSubscriptionHandle.erase(the_it_id);
         }
     }
 
     notifyTopicCreated(topic, topic_id, true);
 }
 
-bool CDataPool::subscribeData(FdbMsgCode_t topic_id, const char *topic, tDispatcherCallbackFn publish_listener)
+bool CDataPool::subscribeData(FdbMsgCode_t topic_id, const char *topic, tDataPoolCallbackFn publish_listener)
 {
     if (!mContext)
     {
@@ -551,7 +568,7 @@ void CDataPool::getTopicList(FdbMsgTopics *owned_topics, FdbMsgTopics *available
 
 bool CDataPool::createData(const char *topic,
                            IFdbMsgBuilder &data,
-                           tDispatcherCallbackFn modify_listener)
+                           tDataPoolCallbackFn modify_listener)
 {
     return createData(FDB_DP_DEFAULT_TOPIC_ID, topic, data, modify_listener);
 }
@@ -559,7 +576,7 @@ bool CDataPool::createData(const char *topic,
 bool CDataPool::createData(const char *topic,
                            const uint8_t *data,
                            int32_t size,
-                           tDispatcherCallbackFn modify_listener)
+                           tDataPoolCallbackFn modify_listener)
 {
     return createData(FDB_DP_DEFAULT_TOPIC_ID, topic, data, size, modify_listener);
 }
@@ -581,14 +598,14 @@ bool CDataPool::publishData(const char *topic, const void *data, int32_t size,
     return publishData(FDB_DP_DEFAULT_TOPIC_ID, topic, data, size, force_update, qos);
 }
 
-bool CDataPool::subscribeData(const char *topic, tDispatcherCallbackFn publish_listener)
+bool CDataPool::subscribeData(const char *topic, tDataPoolCallbackFn publish_listener)
 {
     return subscribeData(FDB_DP_DEFAULT_TOPIC_ID, topic, publish_listener);
 }
 
 bool CDataPool::createData(FdbMsgCode_t topic_id,
                            IFdbMsgBuilder &data,
-                           tDispatcherCallbackFn modify_listener)
+                           tDataPoolCallbackFn modify_listener)
 {
     return createData(topic_id, FDB_DP_DEFAULT_TOPIC_STR, data, modify_listener);
 }
@@ -596,7 +613,7 @@ bool CDataPool::createData(FdbMsgCode_t topic_id,
 bool CDataPool::createData(FdbMsgCode_t topic_id,
                            const uint8_t *data,
                            int32_t size,
-                           tDispatcherCallbackFn modify_listener)
+                           tDataPoolCallbackFn modify_listener)
 {
     return createData(topic_id, FDB_DP_DEFAULT_TOPIC_STR, data, size, modify_listener);
 }
@@ -618,7 +635,7 @@ bool CDataPool::publishData(FdbMsgCode_t topic_id, const void *data, int32_t siz
     return publishData(topic_id, FDB_DP_DEFAULT_TOPIC_STR, data, size, force_update, qos);
 }
 
-bool CDataPool::subscribeData(FdbMsgCode_t topic_id, tDispatcherCallbackFn publish_listener)
+bool CDataPool::subscribeData(FdbMsgCode_t topic_id, tDataPoolCallbackFn publish_listener)
 {
     return subscribeData(topic_id, FDB_DP_DEFAULT_TOPIC_STR, publish_listener);
 }
@@ -694,7 +711,8 @@ bool CDataPool::topicCreated(const char *topic, FdbMsgCode_t topic_id, tTopicTbl
     }
     for (auto it_id = topic_tbl.begin(); it_id != topic_tbl.end(); ++it_id)
     {
-        for (auto it_subscribed = it_id->second.begin(); it_subscribed != it_id->second.end(); ++it_subscribed)
+        for (auto it_subscribed = it_id->second.begin();
+                it_subscribed != it_id->second.end(); ++it_subscribed)
         {
             std::string &topic_created = it_subscribed->second.mTopic;
             FdbMsgCode_t topic_id_created = it_subscribed->second.mTopicId;
@@ -721,12 +739,12 @@ bool CDataPool::topicCreated(const char *topic, FdbMsgCode_t topic_id, tTopicTbl
     return false;
 }
 
-bool CDataPool::subscribeData(tDispatcherCallbackFn publish_listener)
+bool CDataPool::subscribeData(tDataPoolCallbackFn publish_listener)
 {
     return subscribeData(fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS), 0, publish_listener);
 }
 
-bool CDataPool::createData(tDispatcherCallbackFn modify_listener)
+bool CDataPool::createData(tDataPoolCallbackFn modify_listener)
 {
     return createData(fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS), 0, 0, 0, modify_listener);
 }
@@ -734,6 +752,14 @@ bool CDataPool::createData(tDispatcherCallbackFn modify_listener)
 bool CDataPool::destroyData()
 {
     return destroyData();
+}
+
+void CDataPool::saveSubscribeHandleForClient(CDpClient *client,
+                                             FdbMsgCode_t topic_id,
+                                             const char *topic,
+                                             tDataPoolCallbackFn publish_listener)
+{
+    mClientSubscriptionHandle[client][topic_id][topic].push_back(publish_listener); 
 }
 
 }

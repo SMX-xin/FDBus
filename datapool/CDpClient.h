@@ -37,7 +37,7 @@ public:
                      CBaseWorker *handle_worker = 0, CFdbBaseContext *context = 0);
     ~CDpClient();
     bool publishData(CFdbMessage *msg);
-    bool subscribeData(FdbMsgCode_t topic_id, const char *topic, tDispatcherCallbackFn publish_listener);
+    bool subscribeData(FdbMsgCode_t topic_id, const char *topic, tDataPoolCallbackFn publish_listener);
     void populateTopicList(FdbMsgTopics &topic_list);
     const std::string &hostName() const
     {

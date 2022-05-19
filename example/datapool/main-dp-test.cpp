@@ -114,7 +114,7 @@ int main(int argc, char **argv)
     for (auto it = data_pool_table.begin(); it < data_pool_table.end(); ++it)
     {
         CDataPool *pool = *it;
-        tDispatcherCallbackFn fn = [pool](CBaseJob::Ptr &msg_ref, CFdbBaseObject *)
+        tDataPoolCallbackFn fn = [](CBaseJob::Ptr &msg_ref, CDataPool *pool)
                     {
                         auto msg = castToMessage<CFdbMessage *>(msg_ref);
                         printf("server receive data modification request - id: %d, topic: %s, data: %s\n",
@@ -169,7 +169,7 @@ int main(int argc, char **argv)
                             info.mTopicId, info.mTopic.c_str());
                 }
             });
-        tDispatcherCallbackFn fn = [pool](CBaseJob::Ptr &msg_ref, CFdbBaseObject *) {
+        tDataPoolCallbackFn fn = [](CBaseJob::Ptr &msg_ref, CDataPool *pool) {
                             auto msg = castToMessage<CFdbMessage *>(msg_ref);
                             if (msg->getPayloadSize())
                             {

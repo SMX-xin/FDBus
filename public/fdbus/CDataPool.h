@@ -48,6 +48,7 @@ struct CTopicAvailableInfo
 };
 
 typedef std::function<void(CTopicAvailableInfo &)> tTopicAvailableFn;
+typedef std::function<void(CBaseJob::Ptr &, CDataPool *)> tDataPoolCallbackFn;
 typedef void *tTopicAvailableHandler;
 
 class CDataPool
@@ -61,55 +62,55 @@ public:
     tTopicAvailableHandler registerTopicAvailableListener(tTopicAvailableFn listener);
     bool createData(const char *topic,
                     IFdbMsgBuilder &data,
-                    tDispatcherCallbackFn modify_listener = 0);
+                    tDataPoolCallbackFn modify_listener = 0);
     bool createData(const char *topic,
                     const uint8_t *data = 0,
                     int32_t size = 0,
-                    tDispatcherCallbackFn modify_listener = 0);
+                    tDataPoolCallbackFn modify_listener = 0);
     bool destroyData(const char *topic);
     bool publishData(const char *topic, IFdbMsgBuilder &data,
                      bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
     bool publishData(const char *topic, const void *data = 0, int32_t size = 0,
                      bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
-    bool subscribeData(const char *topic, tDispatcherCallbackFn publish_listener);
+    bool subscribeData(const char *topic, tDataPoolCallbackFn publish_listener);
 
     bool createData(FdbMsgCode_t topic_id,
                     IFdbMsgBuilder &data,
-                    tDispatcherCallbackFn modify_listener = 0);
+                    tDataPoolCallbackFn modify_listener = 0);
     bool createData(FdbMsgCode_t topic_id,
                     const uint8_t *data = 0,
                     int32_t size = 0,
-                    tDispatcherCallbackFn modify_listener = 0);
+                    tDataPoolCallbackFn modify_listener = 0);
     bool destroyData(FdbMsgCode_t topic_id);
     bool publishData(FdbMsgCode_t topic_id, IFdbMsgBuilder &data,
                      bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
     bool publishData(FdbMsgCode_t topic_id, const void *data = 0, int32_t size = 0,
                      bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
-    bool subscribeData(FdbMsgCode_t topic_id, tDispatcherCallbackFn publish_listener);
+    bool subscribeData(FdbMsgCode_t topic_id, tDataPoolCallbackFn publish_listener);
 
     bool createData(FdbMsgCode_t topic_id,
                     const char *topic,
                     IFdbMsgBuilder &data,
-                    tDispatcherCallbackFn modify_listener = 0);
+                    tDataPoolCallbackFn modify_listener = 0);
     bool createData(FdbMsgCode_t topic_id,
                     const char *topic,
                     const uint8_t *data = 0,
                     int32_t size = 0,
-                    tDispatcherCallbackFn modify_listener = 0);
+                    tDataPoolCallbackFn modify_listener = 0);
     bool destroyData(FdbMsgCode_t topic_id, const char *topic);
     bool publishData(FdbMsgCode_t topic_id, const char *topic, IFdbMsgBuilder &data,
                      bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
     bool publishData(FdbMsgCode_t topic_id, const char *topic, const void *data = 0, int32_t size = 0,
                      bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
-    bool subscribeData(FdbMsgCode_t topic_id, const char *topic, tDispatcherCallbackFn publish_listener);
+    bool subscribeData(FdbMsgCode_t topic_id, const char *topic, tDataPoolCallbackFn publish_listener);
     /*
      * subscribe all data from the pool without specifying one by one
      */
-    bool subscribeData(tDispatcherCallbackFn publish_listener);
+    bool subscribeData(tDataPoolCallbackFn publish_listener);
     /*
      * create all data from the pool without specifying one by one
      */
-    bool createData(tDispatcherCallbackFn modify_listener = 0);
+    bool createData(tDataPoolCallbackFn modify_listener = 0);
     bool destroyData();
 
     CBaseWorker *getHandleWorker() const
@@ -144,13 +145,15 @@ public:
 private:
     typedef void (CDataPool::*tRemoteCallback)(CBaseJob::Ptr &msg_ref);
     typedef std::list<CDpClient *> tDpClientTbl;
-    typedef std::map<FdbInstanceId_t, std::map<std::string, std::vector<tDispatcherCallbackFn> > > tSubscriptionHandleTbl;
+    typedef std::map<FdbInstanceId_t, std::map<std::string, std::vector<tDataPoolCallbackFn> > > tSubscriptionHandleTbl;
+    typedef std::map<CDpClient *, tSubscriptionHandleTbl> tClientSubscriptionHandleTbl;
 
     std::string mName;
     FdbDomainId_t mDomainId;
     tDpClientTbl mDpClientTbl;
     CDpServer *mDpServer;
-    tSubscriptionHandleTbl mSubscriptionHandle;
+    tSubscriptionHandleTbl mPendingSubscriptionHandle;
+    tClientSubscriptionHandleTbl mClientSubscriptionHandle;
     CBaseWorker *mHandleWorker;
     CFdbBaseContext *mContext;
     CBaseNotificationCenter<CTopicAvailableInfo> mTopicAvailableNtfCenter;
@@ -170,7 +173,11 @@ private:
     bool doPublishData(CFdbMessage *msg);
     void doGetTopicList(FdbMsgTopics *owned_topics, FdbMsgTopics *available_topics);
     static bool topicCreated(const char *topic, FdbMsgCode_t topic_id, tTopicTbl &topic_tbl);
-    void doSubscribeData(FdbMsgCode_t topic_id, const char *topic, tDispatcherCallbackFn publish_listener);
+    void doSubscribeData(FdbMsgCode_t topic_id, const char *topic, tDataPoolCallbackFn publish_listener);
+    void saveSubscribeHandleForClient(CDpClient *client,
+                                      FdbMsgCode_t topic_id,
+                                      const char *topic,
+                                      tDataPoolCallbackFn publish_listener);
 
     friend class CServiceMonitor;
     friend class CDpClient;

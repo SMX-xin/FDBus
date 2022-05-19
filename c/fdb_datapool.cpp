@@ -87,7 +87,7 @@ fdb_bool_t fdb_dp_create_data_ci(fdb_datapool_t *handle,
     }
 
     return fdb_datapool->createData(topic_id, topic, init_data, size,
-                        [on_data_request_fn, handle](CBaseJob::Ptr &msg_ref, CFdbBaseObject *) {
+                        [on_data_request_fn, handle](CBaseJob::Ptr &msg_ref, CDataPool *) {
                             auto msg = castToMessage<CFdbMessage *>(msg_ref);
                             fdb_message_t req_msg = {
                                      msg->session(),              //sid
@@ -144,7 +144,7 @@ fdb_bool_t fdb_dp_subscribe_data_ci(fdb_datapool_t *handle,
 
     bool subscribeData(FdbMsgCode_t topic_id, const char *topic, tDispatcherCallbackFn publish_listener);
     return fdb_datapool->subscribeData(topic_id, topic,
-                        [on_data_publish_fn, handle](CBaseJob::Ptr &msg_ref, CFdbBaseObject *){
+                        [on_data_publish_fn, handle](CBaseJob::Ptr &msg_ref, CDataPool *){
                             auto msg = castToMessage<CFdbMessage *>(msg_ref);
                             fdb_message_t req_msg = {
                                      msg->session(),              //sid

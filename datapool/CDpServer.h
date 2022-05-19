@@ -40,7 +40,7 @@ public:
                     const char *topic,
                     const uint8_t *data,
                     int32_t size,
-                    tDispatcherCallbackFn modify_listener);
+                    tDataPoolCallbackFn modify_listener);
     void destroyData(FdbMsgCode_t topic_id, const char *topic);
     void populateTopicList(FdbMsgTopics &topic_list);
     bool topicCreated(const char *topic, FdbMsgCode_t topic_id);
