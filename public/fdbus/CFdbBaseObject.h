@@ -130,7 +130,6 @@ public:
 #define FDB_OBJ_ENABLE_WATCHDOG         (1 << 5)
 #define FDB_OBJ_AUTO_REMOVE             (1 << 6)
 #define FDB_OBJ_ONLINE_SEPARATE_CHANNEL (1 << 7)
-#define FDB_OBJ_ENABLE_BUILTIN_HANDLER  (1 << 8)
 
     typedef uint32_t tRegEntryId;
     typedef std::function<void(CFdbBaseObject *obj, const CFdbOnlineInfo &info, bool is_online)> tConnCallbackFn;
@@ -781,22 +780,6 @@ public:
         return !!(mFlag & FDB_OBJ_ONLINE_SEPARATE_CHANNEL);
     }
 
-    void enableBuiltinHandler(bool enable)
-    {
-        if (enable)
-        {
-            mFlag |= FDB_OBJ_ENABLE_BUILTIN_HANDLER;
-        }
-        else
-        {
-            mFlag &= ~FDB_OBJ_ENABLE_BUILTIN_HANDLER;
-        }
-    }
-    bool builtinHandlerEnabled() const
-    {
-        return !!(mFlag & FDB_OBJ_ENABLE_BUILTIN_HANDLER);
-    }
-
     void initEventCache(FdbMsgCode_t event
                         , const char *topic
                         , IFdbMsgBuilder &data
@@ -1059,8 +1042,8 @@ private:
     void unsubscribe(FdbObjectId_t obj_id);
 
     int32_t updateEventCache(CFdbMessage *msg);
-    void broadcastMsg(CFdbMessage *msg);
-    void broadcast(CFdbMessage *msg);
+    bool broadcastMsg(CFdbMessage *msg);
+    bool broadcast(CFdbMessage *msg);
 
     void getSubscribeTable(FdbMsgCode_t code, CFdbSession *session, tFdbFilterSets &filter_tbl);
 

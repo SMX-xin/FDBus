@@ -82,7 +82,6 @@ CDpServer::CDpServer(CDataPool *pool, const char *ep_name, CBaseWorker *handle_w
     , mPool(pool)
 {
     enableEventCache(true);
-    enableBuiltinHandler(true);
     mCtrlChannel.bindToDpServer();
 }
 
@@ -113,7 +112,7 @@ bool CDpServer::createData(FdbMsgCode_t topic_id,
         return true;
     }
 
-    auto &topic_info = mTopicTbl[topic][topic_id];
+    auto &topic_info = mTopicTbl[topic_id][topic];
     topic_info.mTopic = topic;
     topic_info.mTopicId = topic_id;
     topic_info.mPoolName = name();
@@ -130,7 +129,14 @@ bool CDpServer::createData(FdbMsgCode_t topic_id,
     }
 
     bool allow_event_route = !modify_listener;
-    replaceEventCache(topic_id, topic, data, size, allow_event_route);
+    if ((topic_id == fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS)) && (topic[0] == '\0'))
+    {
+        enableEventRoute(allow_event_route);
+    }
+    else
+    {
+        replaceEventCache(topic_id, topic, data, size, allow_event_route);
+    }
 
     // broadcast updated topic table
     FdbMsgTopics topic_list;
@@ -143,13 +149,13 @@ bool CDpServer::createData(FdbMsgCode_t topic_id,
 void CDpServer::destroyData(FdbMsgCode_t topic_id, const char *topic)
 {
     bool destroyed = false;
-    auto it_id = mTopicTbl.find(topic);
+    auto it_id = mTopicTbl.find(topic_id);
     if (it_id != mTopicTbl.end())
     {
-        auto it_subscribed = it_id->second.find(topic_id);
-        if (it_subscribed != it_id->second.end())
+        auto it_topic = it_id->second.find(topic);
+        if (it_topic != it_id->second.end())
         {
-            it_id->second.erase(it_subscribed);
+            it_id->second.erase(it_topic);
         }
         if (it_id->second.empty())
         {

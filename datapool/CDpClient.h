@@ -18,6 +18,7 @@
 #define __CDPCLIENT_H__
 
 #include <map>
+#include <vector>
 #include <fdbus/CBaseClient.h>
 #include <fdbus/CFdbMsgDispatcher.h>
 #include <fdbus/dp_common.h>
@@ -37,7 +38,7 @@ public:
                      CBaseWorker *handle_worker = 0, CFdbBaseContext *context = 0);
     ~CDpClient();
     bool publishData(CFdbMessage *msg);
-    bool subscribeData(FdbMsgCode_t topic_id, const char *topic, tDataPoolCallbackFn publish_listener);
+    bool subscribeData(FdbMsgCode_t topic_id, const char *topic, std::vector<tDataPoolCallbackFn> &publish_listeners);
     void populateTopicList(FdbMsgTopics &topic_list);
     const std::string &hostName() const
     {

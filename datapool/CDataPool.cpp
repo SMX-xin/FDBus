@@ -427,10 +427,12 @@ public:
 void CDataPool::doSubscribeData(FdbMsgCode_t topic_id, const char *topic, tDataPoolCallbackFn publish_listener)
 {
     bool subscribed = false;
+    std::vector<tDataPoolCallbackFn> listeners;
+    listeners.push_back(publish_listener);
     for (auto it = mDpClientTbl.begin(); it != mDpClientTbl.end(); ++it)
     {
         auto client = *it;
-        if (client->subscribeData(topic_id, topic, publish_listener))
+        if (client->subscribeData(topic_id, topic, listeners))
         {
             subscribed = true;
             break;
@@ -449,55 +451,71 @@ void CDataPool::callSubscribeData(CBaseWorker *worker, CMethodJob<CDataPool> *jo
     doSubscribeData(the_job->mTopicId, the_job->mTopic.c_str(), the_job->mPublishListener);
 }
 
+bool CDataPool::topicMatched(FdbMsgCode_t id_intended, FdbMsgCode_t it_stored)
+{
+    if (it_stored == id_intended)
+    {
+        return true;
+    }
+    if (fdbIsGroup(id_intended) || fdbIsGroup(it_stored))
+    {
+        if (fdbEventInGroup(id_intended, FDB_EVENT_ALL_GROUPS) ||
+                fdbEventInGroup(it_stored, FDB_EVENT_ALL_GROUPS))
+        {
+            return true;
+        }
+        if (fdbSameGroup(id_intended, it_stored))
+        {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool CDataPool::topicMatched(const char *topic_intended, const std::string &topic_stored)
+{
+    if (topic_stored == topic_intended)
+    {
+        return true;
+    }
+    if (topic_stored.empty() || (topic_intended[0] == '\0'))
+    {
+        return true;
+    }
+
+    return false;
+}
+
 void CDataPool::onTopicCreated(FdbMsgCode_t topic_id, const char *topic, CDpClient *client)
 {
     for (auto it_id = mPendingSubscriptionHandle.begin(); it_id != mPendingSubscriptionHandle.end();)
     {
         auto the_it_id = it_id;
         ++it_id;
-        auto subs_id = the_it_id->first;
-        if (subs_id == topic_id)
-        {
-            goto _id_match;
-        }
-        if (fdbIsGroup(topic_id) || fdbIsGroup(subs_id))
-        {
-            if (fdbEventInGroup(topic_id, FDB_EVENT_ALL_GROUPS) ||
-                    fdbEventInGroup(subs_id, FDB_EVENT_ALL_GROUPS))
-            {
-                goto _id_match;
-            }
-            if (fdbSameGroup(topic_id, subs_id))
-            {
-                goto _id_match;
-            }
-        }
-        continue;
 
-_id_match:
+        auto subs_id = the_it_id->first;
+        if (!topicMatched(topic_id, subs_id))
+        {
+            continue;
+        }
+
         auto &id_list = the_it_id->second;
         for (auto it_topic = id_list.begin(); it_topic != id_list.end();)
         {
             auto the_it_topic = it_topic;
             ++it_topic;
-            auto &subs_topic = the_it_topic->first;
-            if (subs_topic == topic)
-            {
-                goto _topic_match;
-            }
-            if (subs_topic.empty() || (topic[0] == '\0'))
-            {
-                goto _topic_match;
-            }
-            continue;
 
-_topic_match:
-            for (auto it_func = the_it_topic->second.begin();
-                    it_func != the_it_topic->second.end(); ++it_func)
+            auto &subs_topic = the_it_topic->first;
+            if (!topicMatched(topic, subs_topic))
             {
-                client->subscribeData(subs_id, subs_topic.c_str(), *it_func);
+                continue;
             }
-            id_list.erase(the_it_topic);
+
+            if (client->subscribeData(subs_id, subs_topic.c_str(), the_it_topic->second))
+            {
+                id_list.erase(the_it_topic);
+            }
         }
         if (id_list.empty())
         {
@@ -700,22 +718,22 @@ tTopicAvailableHandler CDataPool::registerTopicAvailableListener(tTopicAvailable
 
 bool CDataPool::topicCreated(const char *topic, FdbMsgCode_t topic_id, tTopicTbl &topic_tbl)
 {
-    auto it_id = topic_tbl.find(topic);
+    auto it_id = topic_tbl.find(topic_id);
     if (it_id != topic_tbl.end())
     {
-        auto it_subscribed = it_id->second.find(topic_id);
-        if (it_subscribed != it_id->second.end())
+        auto it_topic = it_id->second.find(topic);
+        if (it_topic != it_id->second.end())
         {
             return true;
         }
     }
     for (auto it_id = topic_tbl.begin(); it_id != topic_tbl.end(); ++it_id)
     {
-        for (auto it_subscribed = it_id->second.begin();
-                it_subscribed != it_id->second.end(); ++it_subscribed)
+        for (auto it_topic = it_id->second.begin();
+                it_topic != it_id->second.end(); ++it_topic)
         {
-            std::string &topic_created = it_subscribed->second.mTopic;
-            FdbMsgCode_t topic_id_created = it_subscribed->second.mTopicId;
+            std::string &topic_created = it_topic->second.mTopic;
+            FdbMsgCode_t topic_id_created = it_topic->second.mTopicId;
             if (topic_created.empty() || (topic_created == topic))
             {
                 if (topic_id_created == topic_id)

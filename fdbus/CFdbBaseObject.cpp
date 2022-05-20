@@ -710,7 +710,7 @@ void CFdbBaseObject::doBroadcast(CBaseJob::Ptr &msg_ref)
     auto msg = castToMessage<CFdbMessage *>(msg_ref);
     if (updateEventCache(msg))
     {
-        if (mFlag & FDB_OBJ_ENABLE_BUILTIN_HANDLER)
+        if (mEventDispather.enabled())
         {
             callBroadcast(msg_ref);
         }
@@ -745,7 +745,7 @@ void CFdbBaseObject::doGetEvent(CBaseJob::Ptr &msg_ref)
 
 void CFdbBaseObject::doSetEvent(CBaseJob::Ptr &msg_ref)
 {
-    if (mFlag & FDB_OBJ_ENABLE_BUILTIN_HANDLER)
+    if (mSetEvtDispather.enabled())
     {
         callSetEvent(msg_ref);
     }
@@ -757,7 +757,7 @@ void CFdbBaseObject::doSetEvent(CBaseJob::Ptr &msg_ref)
 
 void CFdbBaseObject::doInvoke(CBaseJob::Ptr &msg_ref)
 {
-    if (mFlag & FDB_OBJ_ENABLE_BUILTIN_HANDLER)
+    if (mMsgDispather.enabled())
     {
         callInvoke(msg_ref);
     }
@@ -784,24 +784,26 @@ void CFdbBaseObject::doStatus(CBaseJob::Ptr &msg_ref)
 
 void CFdbBaseObject::doPublish(CBaseJob::Ptr &msg_ref)
 {
+    bool published = false;
     auto msg = castToMessage<CBaseMessage *>(msg_ref);
-    auto action = updateEventCache(msg);
 
+    auto action = updateEventCache(msg);
     if (action == 1)
     {
-        CFdbMessage broadcast_msg(msg->code(), this, msg->topic().c_str(),
-                                  FDB_INVALID_ID, FDB_INVALID_ID, msg->qos());
-        if (broadcast_msg.serialize(msg->getPayloadBuffer(), msg->getPayloadSize(), this))
+        CFdbMessage out_msg(msg->code(), this, msg->topic().c_str(),
+                            FDB_INVALID_ID, FDB_INVALID_ID, msg->qos());
+        if (out_msg.serialize(msg->getPayloadBuffer(), msg->getPayloadSize(), this))
         {
-            broadcast_msg.forceUpdate(msg->isForceUpdate());
-            broadcast_msg.type(FDB_MT_PUBLISH);
-            broadcastMsg(&broadcast_msg);
+            out_msg.forceUpdate(msg->isForceUpdate());
+            out_msg.type(FDB_MT_PUBLISH);
+            published = broadcastMsg(&out_msg);
         }
 
         // check if auto-reply is required
         CFdbMessage::autoReply(msg_ref, FDB_ST_AUTO_REPLY_OK, "Automatically reply to publish request.");
     }
-    else if (action == -1)
+
+    if (action && !published)
     {
         // The publish action is not allowed to forward the event to subscribers, which means
         // the framework is not able to handle the publishment. Thereby, we give a chance to
@@ -1125,6 +1127,7 @@ int32_t CFdbBaseObject::CEventCache::update(CFdbMessage *msg, bool allow_event_r
         if (it_data != it_filters->second.end())
         {
             cached_event = &it_data->second;
+            allow_event_route = cached_event->mAllowRoute;
         }
     }
 
@@ -1140,11 +1143,6 @@ int32_t CFdbBaseObject::CEventCache::update(CFdbMessage *msg, bool allow_event_r
         cached_event->mAllowRoute = allow_event_route;
     }
 
-    if ((role != FDB_OBJECT_ROLE_CLIENT) &&
-            ((msg->type() == FDB_MT_PUBLISH) && !cached_event->mAllowRoute))
-    {
-        return -1;
-    }
     auto updated = cached_event->setEventCache(msg->getPayloadBuffer(),
                                                msg->getPayloadSize());
     if (!updated && !msg->isForceUpdate())
@@ -1171,24 +1169,22 @@ int32_t CFdbBaseObject::updateEventCache(CFdbMessage *msg)
 }
 
 
-void CFdbBaseObject::broadcastMsg(CFdbMessage *msg)
+bool CFdbBaseObject::broadcastMsg(CFdbMessage *msg)
 {
     msg->type(FDB_MT_BROADCAST);
     auto code = msg->code();
-    mEventSubscribeHandle.broadcast(msg, code);
-    mGroupSubscribeHandle.broadcast(msg, fdbMakeGroup(code));
+    auto sent = mEventSubscribeHandle.broadcast(msg, code);
+    sent |= mGroupSubscribeHandle.broadcast(msg, fdbMakeGroup(code));
     if (!fdbEventInGroup(code, FDB_EVENT_ALL_GROUPS))
     {
-        mGroupSubscribeHandle.broadcast(msg, fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS));
+        sent |= mGroupSubscribeHandle.broadcast(msg, fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS));
     }
+    return sent;
 }
 
-void CFdbBaseObject::broadcast(CFdbMessage *msg)
+bool CFdbBaseObject::broadcast(CFdbMessage *msg)
 {
-    if (updateEventCache(msg))
-    {
-        broadcastMsg(msg);
-    }
+    return updateEventCache(msg) ? broadcastMsg(msg) : false;
 }
 
 bool CFdbBaseObject::broadcast(CFdbMessage *msg, CFdbSession *session)

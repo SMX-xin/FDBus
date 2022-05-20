@@ -146,10 +146,11 @@ void CEventSubscribeHandle::broadcastOneMsg(CFdbSession *session,
     session->sendMessage(msg);
 }
 
-void CEventSubscribeHandle::broadcast(CFdbMessage *msg, FdbMsgCode_t event)
+bool CEventSubscribeHandle::broadcast(CFdbMessage *msg, FdbMsgCode_t event)
 {
     SubscribeTable_t &subscribe_table = mEventSubscribeTable;
 
+    bool sent = false;
     auto it_sessions = subscribe_table.find(event);
     if (it_sessions != subscribe_table.end())
     {
@@ -170,6 +171,7 @@ void CEventSubscribeHandle::broadcast(CFdbMessage *msg, FdbMsgCode_t event)
                 if (it_subitem != subitems.end())
                 {
                     broadcastOneMsg(session, msg, it_subitem->second);
+                    sent = true;
                 }
                 /*
                  * If filter doesn't match, check who registers filter "".
@@ -181,11 +183,14 @@ void CEventSubscribeHandle::broadcast(CFdbMessage *msg, FdbMsgCode_t event)
                     if (it_subitem != subitems.end())
                     {
                         broadcastOneMsg(session, msg, it_subitem->second);
+                        sent = true;
                     }
                 }
             }
         }
     }
+
+    return sent;
 }
 
 bool CEventSubscribeHandle::broadcast(CFdbMessage *msg, CFdbSession *session, FdbMsgCode_t event)

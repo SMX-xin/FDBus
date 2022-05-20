@@ -117,6 +117,10 @@ public:
     bool unregisterCallback(FdbMsgCode_t code)
     {return true;}
     bool processMessage(CBaseJob::Ptr &msg_ref, CFdbBaseObject *obj);
+    bool enabled() const
+    {
+        return !mRegistryTbl.empty();
+    }
 private:
     tRegistryTbl mRegistryTbl;
 };
@@ -170,6 +174,10 @@ public:
                         CFdbBaseObject *obj);
     void dumpEvents(tEvtHandleTbl &event_table);
     void dumpEventDetails(tEvtHandleTbl &event_table);
+    bool enabled() const
+    {
+        return !mRegistryTbl.empty();
+    }
 protected:
     virtual void migrateCallback(CBaseJob::Ptr &msg_ref,
                                  CFdbMessage *msg,

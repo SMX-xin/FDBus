@@ -157,6 +157,10 @@ void CBaseEventDispatcher::dispatchEvents(tEvtHandlePtrTbl &handles_to_invoke,
                                          CBaseJob::Ptr &msg_ref, CFdbMessage *msg,
                                          CFdbBaseObject *obj)
 {
+    if (handles_to_invoke.empty())
+    {
+        return;
+    }
     auto handle = handles_to_invoke.front();
     if (handles_to_invoke.size() == 1)
     {

@@ -43,7 +43,7 @@ struct CTopicInfo
     FdbDomainId_t mDomainId;
 };
 
-typedef std::map<std::string, std::map<FdbMsgCode_t, CTopicInfo> > tTopicTbl;
+typedef std::map<FdbMsgCode_t, std::map<std::string, CTopicInfo> > tTopicTbl;
 
 class FdbMsgTopicItem : public IFdbParcelable
 {
@@ -102,10 +102,10 @@ public:
     {
         for (auto it_id = info_list.begin(); it_id != info_list.end(); ++it_id)
         {
-            for (auto it_info = it_id->second.begin(); it_info != it_id->second.end(); ++it_info)
+            for (auto it_topic = it_id->second.begin(); it_topic != it_id->second.end(); ++it_topic)
             {
                 auto topic_info = mTopicList.Add();
-                topic_info->mTopicInfo = it_info->second;
+                topic_info->mTopicInfo = it_topic->second;
             }
         }
     }
@@ -113,7 +113,7 @@ public:
     {
         for (auto it = mTopicList.vpool().begin(); it != mTopicList.vpool().end(); ++it)
         {
-            info_list[it->topic()][it->topic_id()] = it->topic_info();
+            info_list[it->topic_id()][it->topic()] = it->topic_info();
         }
     }
     void serialize(CFdbSimpleSerializer &serializer) const

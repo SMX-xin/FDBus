@@ -48,7 +48,7 @@ public:
                      const char *filter);
     void unsubscribe(CFdbSession *session);
     void unsubscribe(FdbObjectId_t obj_id);
-    void broadcast(CFdbMessage *msg, FdbMsgCode_t event);
+    bool broadcast(CFdbMessage *msg, FdbMsgCode_t event);
     bool broadcast(CFdbMessage *msg, CFdbSession *session, FdbMsgCode_t event);
     void getSubscribeTable(SessionTable_t &sessions, tFdbFilterSets &filter_tbl);
     void getSubscribeTable(tFdbSubscribeMsgTbl &table);

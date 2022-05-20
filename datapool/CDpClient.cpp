@@ -24,7 +24,6 @@ CDpClient::CCtrlChannel::CCtrlChannel(CDpClient *dp_client)
     : CFdbBaseObject("DP_InfoFetcher")
     , mDpClient(dp_client)
 {
-    enableBuiltinHandler(true);
 }
 
 void CDpClient::CCtrlChannel::connectWithDpClient()
@@ -77,9 +76,9 @@ CDpClient::~CDpClient()
 
     for (auto it_id = mTopicTbl.begin(); it_id != mTopicTbl.end(); ++it_id)
     {
-        for (auto it_info = it_id->second.begin(); it_info != it_id->second.end(); ++it_info)
+        for (auto it_topic = it_id->second.begin(); it_topic != it_id->second.end(); ++it_topic)
         {
-            auto &topic_info = it_info->second;
+            auto &topic_info = it_topic->second;
             mPool->notifyTopicCreated(topic_info.mTopic.c_str(), topic_info.mTopicId, false);
         }
     }
@@ -101,19 +100,24 @@ bool CDpClient::publishData(CFdbMessage *msg)
     return true;
 }
 
-bool CDpClient::subscribeData(FdbMsgCode_t topic_id, const char *topic, tDataPoolCallbackFn publish_listener)
+bool CDpClient::subscribeData(FdbMsgCode_t topic_id, const char *topic,
+                                std::vector<tDataPoolCallbackFn> &publish_listeners)
 {
     if (!topicCreated(topic, topic_id))
     {
         return false;
     }
-    CEvtHandleTbl evt_tbl;
-    auto pool = mPool;
-    evt_tbl.add(topic_id, [pool, publish_listener](CBaseJob::Ptr &msg_ref, CFdbBaseObject *obj){
-            publish_listener(msg_ref, pool);
-            }, worker(), topic);
-    doRegisterEventHandle(evt_tbl, 0);
-    mPool->saveSubscribeHandleForClient(this, topic_id, topic, publish_listener);
+    for (auto it_func = publish_listeners.begin(); it_func != publish_listeners.end(); ++it_func)
+    {
+        CEvtHandleTbl evt_tbl;
+        auto pool = mPool;
+        auto publish_listener = *it_func;
+        evt_tbl.add(topic_id, [pool, publish_listener](CBaseJob::Ptr &msg_ref, CFdbBaseObject *obj){
+                publish_listener(msg_ref, pool);
+                }, worker(), topic);
+        doRegisterEventHandle(evt_tbl, 0);
+        mPool->saveSubscribeHandleForClient(this, topic_id, topic, publish_listener);
+    }
     return true;
 }
 

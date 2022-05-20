@@ -21,6 +21,7 @@
 #include <map>
 #include <functional>
 #include <string>
+#include <vector>
 #include <fdbus/CNotificationCenter.h>
 #include <fdbus/CFdbIfNameServer.h>
 #include <fdbus/CFdbMsgDispatcher.h>
@@ -69,9 +70,9 @@ public:
                     tDataPoolCallbackFn modify_listener = 0);
     bool destroyData(const char *topic);
     bool publishData(const char *topic, IFdbMsgBuilder &data,
-                     bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
+                     bool force_update = true, EFdbQOS qos = FDB_QOS_DEFAULT);
     bool publishData(const char *topic, const void *data = 0, int32_t size = 0,
-                     bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
+                     bool force_update = true, EFdbQOS qos = FDB_QOS_DEFAULT);
     bool subscribeData(const char *topic, tDataPoolCallbackFn publish_listener);
 
     bool createData(FdbMsgCode_t topic_id,
@@ -83,9 +84,9 @@ public:
                     tDataPoolCallbackFn modify_listener = 0);
     bool destroyData(FdbMsgCode_t topic_id);
     bool publishData(FdbMsgCode_t topic_id, IFdbMsgBuilder &data,
-                     bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
+                     bool force_update = true, EFdbQOS qos = FDB_QOS_DEFAULT);
     bool publishData(FdbMsgCode_t topic_id, const void *data = 0, int32_t size = 0,
-                     bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
+                     bool force_update = true, EFdbQOS qos = FDB_QOS_DEFAULT);
     bool subscribeData(FdbMsgCode_t topic_id, tDataPoolCallbackFn publish_listener);
 
     bool createData(FdbMsgCode_t topic_id,
@@ -99,9 +100,9 @@ public:
                     tDataPoolCallbackFn modify_listener = 0);
     bool destroyData(FdbMsgCode_t topic_id, const char *topic);
     bool publishData(FdbMsgCode_t topic_id, const char *topic, IFdbMsgBuilder &data,
-                     bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
+                     bool force_update = true, EFdbQOS qos = FDB_QOS_DEFAULT);
     bool publishData(FdbMsgCode_t topic_id, const char *topic, const void *data = 0, int32_t size = 0,
-                     bool force_update = false, EFdbQOS qos = FDB_QOS_DEFAULT);
+                     bool force_update = true, EFdbQOS qos = FDB_QOS_DEFAULT);
     bool subscribeData(FdbMsgCode_t topic_id, const char *topic, tDataPoolCallbackFn publish_listener);
     /*
      * subscribe all data from the pool without specifying one by one
@@ -178,6 +179,8 @@ private:
                                       FdbMsgCode_t topic_id,
                                       const char *topic,
                                       tDataPoolCallbackFn publish_listener);
+    static bool topicMatched(FdbMsgCode_t id_intended, FdbMsgCode_t it_stored);
+    static bool topicMatched(const char *topic_intended, const std::string &topic_stored);
 
     friend class CServiceMonitor;
     friend class CDpClient;
