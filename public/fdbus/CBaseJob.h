@@ -115,12 +115,13 @@ typedef std::function<void(CBaseJob::Ptr &)> tJobCallable;
 class CFunctionJob : public CBaseJob
 {
 public:
-    CFunctionJob(tJobCallable job_func)
-        : CBaseJob()
+    CFunctionJob(tJobCallable job_func, uint32_t job_flag)
+        : CBaseJob(job_flag)
         , mJobFunc(job_func)
     {
     }
-    CFunctionJob()
+    CFunctionJob(uint32_t flag = 0)
+        : CBaseJob(flag)
     {
     }
     tJobCallable &getCallable()
@@ -148,8 +149,6 @@ protected:
 private:
     tJobCallable mJobFunc;
 };
-
 }
 }
 #endif
-

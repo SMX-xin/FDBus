@@ -32,6 +32,19 @@ CBasePipe::~CBasePipe()
     (void)close();
 }
 
+static void set_nonblock(int32_t fd)
+{
+    auto flags = fcntl(fd, F_GETFL, 0);
+    flags |= O_NONBLOCK;
+    fcntl(fd, F_SETFL, flags);
+}
+
+static void set_cloexec(int32_t fd)
+{
+    auto flags = fcntl(fd, F_GETFD, 0);
+    flags |= FD_CLOEXEC;
+    fcntl(fd, F_SETFD, flags);
+}
 
 bool CBasePipe::open
 (
@@ -40,56 +53,29 @@ bool CBasePipe::open
 )
 {
     int32_t fds[2] = {INVALID_FD, INVALID_FD};
-    bool status(false);
-
     int32_t rc = pipe(fds);
-    if ( 0 == rc )
+    if ((0 == rc) && (fds[0] != INVALID_FD) && (fds[1] != INVALID_FD))
     {
+        set_cloexec(fds[0]);
+        set_cloexec(fds[1]);
         // If reads are non-blocking then ...
         if ( !blockOnRead )
         {
-            rc = fcntl(fds[0], F_SETFL, O_NONBLOCK);
-            if ( 0 > rc )
-            {
-                (void)::close(fds[0]);
-                fds[0] = INVALID_FD;
-            }
+            set_nonblock(fds[0]);
         }
 
         // if writes are non-blocking then ...
         if ( !blockOnWrite )
         {
-            rc = fcntl(fds[1], F_SETFL, O_NONBLOCK);
-            if ( 0 > rc )
-            {
-                (void)::close(fds[1]);
-                fds[1] = INVALID_FD;
-            }
+            set_nonblock(fds[1]);
         }
 
-        if ( (INVALID_FD != fds[0]) && (INVALID_FD != fds[1]) )
-        {
-            status = true;
-            mReadFd = fds[0];
-            mWriteFd = fds[1];
-        }
+        mReadFd = fds[0];
+        mWriteFd = fds[1];
+        return true;
     }
 
-    // Do necessary clean-up if there was a failure opening the pipe.
-    if ( !status )
-    {
-        if ( INVALID_FD != fds[0] )
-        {
-            (void)::close(fds[0]);
-        }
-
-        if ( INVALID_FD != fds[1] )
-        {
-            (void)::close(fds[1]);
-        }
-    }
-
-    return status;
+    return false;
 }
 
 

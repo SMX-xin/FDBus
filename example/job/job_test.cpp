@@ -62,7 +62,7 @@ protected:
         {
             mReceiver.sendSync(new CGreetingJob("sync hello, world!"), 0, mUrgent);
             const char *data = "lambda sync hello, world!";
-            mReceiver.sendSync([data]()
+            mReceiver.sendSync([data](CBaseJob::Ptr &)
                     {
                         printf("%s\n", data);
                     }, 0, mUrgent);
@@ -71,7 +71,7 @@ protected:
         {
             mReceiver.sendAsync(new CGreetingJob("async hello, world!"), mUrgent);
             const char *data = "lambda async hello, world!";
-            mReceiver.sendAsync([data]()
+            mReceiver.sendAsync([data](CBaseJob::Ptr &)
                     {
                         printf("%s\n", data);
                     }, mUrgent);

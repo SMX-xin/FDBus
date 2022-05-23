@@ -956,45 +956,11 @@ bool CBaseWorker::sendSyncEndeavor(CBaseJob *job, int32_t milliseconds, bool urg
     return sendSyncEndeavor(j, milliseconds, urgent);
 }
 
-class CThreadCallableJob : public CBaseJob
+bool CBaseWorker::sendAsync(tJobCallable job_func, bool urgent, uint32_t job_flag)
 {
-public:
-    CThreadCallableJob(tThreadCallable job_func, uint32_t job_flag)
-        : CBaseJob(job_flag)
-        , mCallable(job_func)
-    {
-    }
-    CThreadCallableJob()
-        : CBaseJob()
-    {
-    }
-    void setCallable(tThreadCallable callable)
-    {
-        mCallable = callable;
-    }
-protected:
-    void run(CBaseWorker *worker, Ptr &ref)
-    {
-        if (mCallable)
-        {
-            try // catch exception to avoid missing post processing
-            {
-                mCallable();
-            }
-            catch (...)
-            {
-            }
-        }
-    }
-private:
-    tThreadCallable mCallable;
-};
-
-bool CBaseWorker::sendAsync(tThreadCallable job_func, bool urgent, uint32_t job_flag)
-{
-    return sendAsync(new CThreadCallableJob(job_func, job_flag), urgent);
+    return sendAsync(new CFunctionJob(job_func, job_flag), urgent);
 }
-bool CBaseWorker::sendAsyncEndeavor(tThreadCallable job_func, bool urgent, uint32_t job_flag)
+bool CBaseWorker::sendAsyncEndeavor(tJobCallable job_func, bool urgent, uint32_t job_flag)
 {
     if (isSelf())
     {
@@ -1002,7 +968,8 @@ bool CBaseWorker::sendAsyncEndeavor(tThreadCallable job_func, bool urgent, uint3
         // in the same worker the job is intended to run!!!
         try // catch exception to avoid missing post processing
         {
-            job_func();
+            CBaseJob::Ptr j(new CFunctionJob(job_func, job_flag));
+            job_func(j);
         }
         catch (...)
         {
@@ -1012,14 +979,14 @@ bool CBaseWorker::sendAsyncEndeavor(tThreadCallable job_func, bool urgent, uint3
     return sendAsync(job_func, urgent, job_flag);
 }
 
-bool CBaseWorker::sendSync(tThreadCallable job_func,
+bool CBaseWorker::sendSync(tJobCallable job_func,
                            int32_t milliseconds,
                            bool urgent,
                            uint32_t job_flag)
 {
-    return sendSync(new CThreadCallableJob(job_func, job_flag), milliseconds, urgent);
+    return sendSync(new CFunctionJob(job_func, job_flag), milliseconds, urgent);
 }
-bool CBaseWorker::sendSyncEndeavor(tThreadCallable job_func,
+bool CBaseWorker::sendSyncEndeavor(tJobCallable job_func,
                                    int32_t milliseconds,
                                    bool urgent,
                                    uint32_t job_flag)
@@ -1030,7 +997,8 @@ bool CBaseWorker::sendSyncEndeavor(tThreadCallable job_func,
         // in the same worker the job is intended to run!!!
         try // catch exception to avoid missing post processing
         {
-            job_func();
+            CBaseJob::Ptr j(new CFunctionJob(job_func, job_flag));
+            job_func(j);
         }
         catch (...)
         {

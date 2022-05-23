@@ -692,7 +692,7 @@ void CDataPool::notifyTopicCreated(const char *topic, FdbMsgCode_t topic_id, boo
 tTopicAvailableHandler CDataPool::registerTopicAvailableListener(tTopicAvailableFn listener)
 {
     auto notification = new CTopicAvailableListener(mHandleWorker, listener);
-    mContext->sendAsyncEndeavor([this, notification]()
+    mContext->sendAsyncEndeavor([this, notification](CBaseJob::Ptr &job)
         {
             CBaseNotification<CTopicAvailableInfo>::Ptr ntf(notification);
             this->mTopicAvailableNtfCenter.subscribe(ntf);

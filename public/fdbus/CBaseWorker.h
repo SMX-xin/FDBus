@@ -30,7 +30,6 @@ namespace fdbus {
  */
 #define FDB_WORKER_ENABLE_FD_LOOP   (1 << (FDB_BASE_WORKER_FLAG_SHIFT + 0))
 #define FDB_WORKER_FLAG_SHIFT       (FDB_BASE_WORKER_FLAG_SHIFT + 1)
-typedef std::function<void()> tThreadCallable;
 
 class CBaseEventLoop;
 class CBaseWorker : public CBaseThread
@@ -158,14 +157,14 @@ public:
      *         note that urgent queue has higher priority over normal queue
      * @return true - success; false - fail
      */
-    bool sendAsync(tThreadCallable job_func, bool urgent = false, uint32_t job_flag = 0);
-    bool sendAsyncEndeavor(tThreadCallable job_func, bool urgent = false, uint32_t job_flag = 0);
+    bool sendAsync(tJobCallable job_func, bool urgent = false, uint32_t job_flag = 0);
+    bool sendAsyncEndeavor(tJobCallable job_func, bool urgent = false, uint32_t job_flag = 0);
 
-    bool sendSync(tThreadCallable job_func,
+    bool sendSync(tJobCallable job_func,
                  int32_t milliseconds = 0,
                  bool urgent = false,
                  uint32_t job_flag = 0);
-    bool sendSyncEndeavor(tThreadCallable job_func,
+    bool sendSyncEndeavor(tJobCallable job_func,
                           int32_t milliseconds = 0,
                           bool urgent = false,
                           uint32_t job_flag = 0);
