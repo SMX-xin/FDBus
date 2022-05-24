@@ -65,9 +65,9 @@ FdbDomainId_t fdb_dp_get_domain(fdb_datapool_t *handle)
     return fdb_datapool->domainId();
 }
 
-fdb_bool_t fdb_dp_create_data_ci(fdb_datapool_t *handle,
-                                 const char *topic,
+fdb_bool_t fdb_dp_create_data_ic(fdb_datapool_t *handle,
                                  FdbMsgCode_t topic_id,
+                                 const char *topic,
                                  fdb_data_request_fn_t on_data_request_fn,
                                  const uint8_t *init_data,
                                  int32_t size)
@@ -103,8 +103,9 @@ fdb_bool_t fdb_dp_create_data_ci(fdb_datapool_t *handle,
                         });
 }
 
-fdb_bool_t fdb_dp_destroy_data_ci(fdb_datapool_t *handle, const char *topic,
-                                  FdbMsgCode_t topic_id)
+fdb_bool_t fdb_dp_destroy_data_ic(fdb_datapool_t *handle,
+                                  FdbMsgCode_t topic_id,
+                                  const char *topic)
 {
     if (!handle || !handle->native_handle)
     {
@@ -114,9 +115,9 @@ fdb_bool_t fdb_dp_destroy_data_ci(fdb_datapool_t *handle, const char *topic,
     return fdb_datapool->destroyData(topic_id, topic);
 }
 
-fdb_bool_t fdb_dp_publish_data_ci(fdb_datapool_t *handle,
-                                  const char *topic,
+fdb_bool_t fdb_dp_publish_data_ic(fdb_datapool_t *handle,
                                   FdbMsgCode_t topic_id,
+                                  const char *topic,
                                   const uint8_t *data,
                                   int32_t size,
                                   fdb_bool_t force_update,
@@ -131,9 +132,9 @@ fdb_bool_t fdb_dp_publish_data_ci(fdb_datapool_t *handle,
     return fdb_datapool->publishData(topic_id, topic, data, size, force_update, qos);
 }
 
-fdb_bool_t fdb_dp_subscribe_data_ci(fdb_datapool_t *handle,
-                                   const char *topic,
+fdb_bool_t fdb_dp_subscribe_data_ic(fdb_datapool_t *handle,
                                    FdbMsgCode_t topic_id,
+                                   const char *topic,
                                    fdb_data_publish_notify_fn_t on_data_publish_fn)
 {
     if (!handle || !handle->native_handle)
@@ -166,12 +167,12 @@ fdb_bool_t fdb_dp_create_data_i(fdb_datapool_t *handle,
                                 const uint8_t *init_data,
                                 int32_t size)
 {
-    return fdb_dp_create_data_ci(handle, FDB_DP_DEFAULT_TOPIC_STR, topic_id, on_data_request_fn, init_data, size);
+    return fdb_dp_create_data_ic(handle, topic_id, FDB_DP_DEFAULT_TOPIC_STR, on_data_request_fn, init_data, size);
 }
 
 fdb_bool_t fdb_dp_destroy_data_i(fdb_datapool_t *handle, FdbMsgCode_t topic_id)
 {
-    return fdb_dp_destroy_data_ci(handle, FDB_DP_DEFAULT_TOPIC_STR, topic_id);
+    return fdb_dp_destroy_data_ic(handle, topic_id, FDB_DP_DEFAULT_TOPIC_STR);
 }
 
 fdb_bool_t fdb_dp_publish_data_i(fdb_datapool_t *handle,
@@ -181,14 +182,14 @@ fdb_bool_t fdb_dp_publish_data_i(fdb_datapool_t *handle,
                                  fdb_bool_t force_update,
                                  enum EFdbQOS qos)
 {
-    return fdb_dp_publish_data_ci(handle, FDB_DP_DEFAULT_TOPIC_STR, topic_id, data, size, force_update, qos);
+    return fdb_dp_publish_data_ic(handle, topic_id, FDB_DP_DEFAULT_TOPIC_STR, data, size, force_update, qos);
 }
 
 fdb_bool_t fdb_dp_subscribe_data_i(fdb_datapool_t *handle,
                                    FdbMsgCode_t topic_id,
                                    fdb_data_publish_notify_fn_t on_data_publish_fn)
 {
-    return fdb_dp_subscribe_data_ci(handle, FDB_DP_DEFAULT_TOPIC_STR, topic_id, on_data_publish_fn);
+    return fdb_dp_subscribe_data_ic(handle, topic_id, FDB_DP_DEFAULT_TOPIC_STR, on_data_publish_fn);
 }
 
 fdb_bool_t fdb_dp_create_data_c(fdb_datapool_t *handle,
@@ -197,11 +198,11 @@ fdb_bool_t fdb_dp_create_data_c(fdb_datapool_t *handle,
                                 const uint8_t *init_data,
                                 int32_t size)
 {
-    return fdb_dp_create_data_ci(handle, topic, FDB_DP_DEFAULT_TOPIC_ID, on_data_request_fn, init_data, size);
+    return fdb_dp_create_data_ic(handle, FDB_DP_DEFAULT_TOPIC_ID, topic, on_data_request_fn, init_data, size);
 }
 fdb_bool_t fdb_dp_destroy_data_c(fdb_datapool_t *handle, const char *topic)
 {
-    return fdb_dp_destroy_data_ci(handle, topic, FDB_DP_DEFAULT_TOPIC_ID);
+    return fdb_dp_destroy_data_ic(handle, FDB_DP_DEFAULT_TOPIC_ID, topic);
 }
 fdb_bool_t fdb_dp_publish_data_c(fdb_datapool_t *handle,
                                  const char *topic,
@@ -210,11 +211,23 @@ fdb_bool_t fdb_dp_publish_data_c(fdb_datapool_t *handle,
                                  fdb_bool_t force_update,
                                  enum EFdbQOS qos)
 {
-    return fdb_dp_publish_data_ci(handle, topic, FDB_DP_DEFAULT_TOPIC_ID, data, size, force_update, qos);
+    return fdb_dp_publish_data_ic(handle, FDB_DP_DEFAULT_TOPIC_ID, topic, data, size, force_update, qos);
 }
 fdb_bool_t fdb_dp_subscribe_data_c(fdb_datapool_t *handle,
                                    const char *topic,
                                    fdb_data_publish_notify_fn_t on_data_publish_fn)
 {
-    return fdb_dp_subscribe_data_ci(handle, topic, FDB_DP_DEFAULT_TOPIC_ID, on_data_publish_fn);
+    return fdb_dp_subscribe_data_ic(handle, FDB_DP_DEFAULT_TOPIC_ID, topic, on_data_publish_fn);
+}
+
+fdb_bool_t fdb_dp_create_data(fdb_datapool_t *handle,
+                              fdb_data_request_fn_t on_data_request_fn)
+{
+    return fdb_dp_create_data_ic(handle, fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS), 0, on_data_request_fn, 0, 0);
+}
+
+fdb_bool_t fdb_dp_subscribe_data_c(fdb_datapool_t *handle,
+                                   fdb_data_publish_notify_fn_t on_data_publish_fn)
+{
+    return fdb_dp_subscribe_data_ic(handle, fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS), 0, on_data_publish_fn);
 }

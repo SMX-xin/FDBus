@@ -85,7 +85,6 @@ bool CDataPool::start(CBaseWorker *handle_worker,
                                      FDB_DATAPOOL_SERVER_NAME,
                                      fdbMakeGroupEvent(mDomainId));
         }
-
     }
 
     return true;

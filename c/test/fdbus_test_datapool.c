@@ -31,7 +31,7 @@ static void fdb_on_data_request(struct fdb_datapool_tag *handle, fdb_message_t *
     FDB_LOG_I("fdb_on_data_request: domain: %d, sid: %d, code: %d, topic: %s, data: %s\n",
               fdb_dp_get_domain(handle), msg->sid, msg->msg_code, msg->topic, msg->msg_data);
     const char *data = "owner update and publish";
-    fdb_dp_publish_data_ci(handle, msg->topic, msg->msg_code, (const uint8_t *)data, strlen(data) + 1,
+    fdb_dp_publish_data_ic(handle, msg->msg_code, msg->topic, (const uint8_t *)data, strlen(data) + 1,
                            fdb_true, FDB_QOS_RELIABLE);
 }
 
@@ -64,7 +64,7 @@ int main(int argc, char **argv)
         const char **own_topic_set = fdb_test_mode == 0 ? fdb_topic_set_a : fdb_topic_set_b;
         for (int j = 0; j < Fdb_Num_Elems(fdb_topic_set_ids); ++j)
         {
-            fdb_dp_create_data_ci(data_pools[i], own_topic_set[j], fdb_topic_set_ids[j],
+            fdb_dp_create_data_ic(data_pools[i], fdb_topic_set_ids[j], own_topic_set[j],
                                   fdb_on_data_request, (const uint8_t *)init_data, strlen(init_data) + 1);
         }
     }
@@ -74,7 +74,7 @@ int main(int argc, char **argv)
         const char **borrow_topic_set = fdb_test_mode == 0 ? fdb_topic_set_b : fdb_topic_set_a;
         for (int j = 0; j < Fdb_Num_Elems(fdb_topic_set_ids); ++j)
         {
-            fdb_dp_subscribe_data_ci(data_pools[i], borrow_topic_set[j], fdb_topic_set_ids[j],
+            fdb_dp_subscribe_data_ic(data_pools[i], fdb_topic_set_ids[j], borrow_topic_set[j],
                                      fdb_on_data_publish);
         }
     }
@@ -87,7 +87,7 @@ int main(int argc, char **argv)
             const char **borrow_topic_set = fdb_test_mode == 0 ? fdb_topic_set_b : fdb_topic_set_a;
             for (int j = 0; j < Fdb_Num_Elems(fdb_topic_set_ids); ++j)
             {
-                fdb_dp_publish_data_ci(data_pools[i], borrow_topic_set[j], fdb_topic_set_ids[j] + fdb_domains[i] * 100,
+                fdb_dp_publish_data_ic(data_pools[i], fdb_topic_set_ids[j] + fdb_domains[i] * 100, borrow_topic_set[j],
                                        (const uint8_t *)publish_data, strlen(publish_data) + 1, fdb_true, FDB_QOS_RELIABLE);
             }
         }

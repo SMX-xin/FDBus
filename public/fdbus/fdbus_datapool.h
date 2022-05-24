@@ -44,28 +44,29 @@ LIB_EXPORT
 FdbDomainId_t fdb_dp_get_domain(fdb_datapool_t *handle);
 
 LIB_EXPORT
-fdb_bool_t fdb_dp_create_data_ci(fdb_datapool_t *handle,
-                                 const char *topic,
+fdb_bool_t fdb_dp_create_data_ic(fdb_datapool_t *handle,
                                  FdbMsgCode_t topic_id,
+                                 const char *topic,
                                  fdb_data_request_fn_t on_data_request_fn,
                                  const uint8_t *init_data,
                                  int32_t size);
 LIB_EXPORT
-fdb_bool_t fdb_dp_destroy_data_ci(fdb_datapool_t *handle, const char *topic,
-                                  FdbMsgCode_t topic_id);
-LIB_EXPORT
-fdb_bool_t fdb_dp_publish_data_ci(fdb_datapool_t *handle,
-                                  const char *topic,
+fdb_bool_t fdb_dp_destroy_data_ic(fdb_datapool_t *handle,
                                   FdbMsgCode_t topic_id,
+                                  const char *topic);
+LIB_EXPORT
+fdb_bool_t fdb_dp_publish_data_ic(fdb_datapool_t *handle,
+                                  FdbMsgCode_t topic_id,
+                                  const char *topic,
                                   const uint8_t *data,
                                   int32_t size,
                                   fdb_bool_t force_update,
                                   enum EFdbQOS qos);
 LIB_EXPORT
-fdb_bool_t fdb_dp_subscribe_data_ci(fdb_datapool_t *handle,
-                                   const char *topic,
-                                   FdbMsgCode_t topic_id,
-                                   fdb_data_publish_notify_fn_t on_data_publish_fn);
+fdb_bool_t fdb_dp_subscribe_data_ic(fdb_datapool_t *handle,
+                                    FdbMsgCode_t topic_id,
+                                    const char *topic,
+                                    fdb_data_publish_notify_fn_t on_data_publish_fn);
 
 LIB_EXPORT
 fdb_bool_t fdb_dp_create_data_i(fdb_datapool_t *handle,
@@ -106,6 +107,13 @@ LIB_EXPORT
 fdb_bool_t fdb_dp_subscribe_data_c(fdb_datapool_t *handle,
                                    const char *topic,
                                    fdb_data_publish_notify_fn_t on_data_publish_fn);
+
+LIB_EXPORT
+fdb_bool_t fdb_dp_create_data(fdb_datapool_t *handle,
+                              fdb_data_request_fn_t on_data_request_fn);
+LIB_EXPORT
+fdb_bool_t fdb_dp_subscribe_data(fdb_datapool_t *handle,
+                                 fdb_data_publish_notify_fn_t on_data_publish_fn);
 #ifdef __cplusplus
 }
 #endif
