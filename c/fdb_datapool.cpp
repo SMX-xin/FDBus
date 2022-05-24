@@ -226,8 +226,8 @@ fdb_bool_t fdb_dp_create_data(fdb_datapool_t *handle,
     return fdb_dp_create_data_ic(handle, fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS), 0, on_data_request_fn, 0, 0);
 }
 
-fdb_bool_t fdb_dp_subscribe_data_c(fdb_datapool_t *handle,
-                                   fdb_data_publish_notify_fn_t on_data_publish_fn)
+fdb_bool_t fdb_dp_subscribe_data(fdb_datapool_t *handle,
+                                 fdb_data_publish_notify_fn_t on_data_publish_fn)
 {
     return fdb_dp_subscribe_data_ic(handle, fdbMakeGroupEvent(FDB_EVENT_ALL_GROUPS), 0, on_data_publish_fn);
 }
