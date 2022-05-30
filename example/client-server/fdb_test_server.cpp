@@ -80,9 +80,9 @@ public:
         et.set_hour(1);
         et.set_minute(10);
         et.set_second(35);
-        /* broadcast elapse time; "my_filter" have no mean but test */
+        /* broadcast elapse time; "my_topic" have no mean but test */
         CFdbProtoMsgBuilder builder(et);
-        broadcast(NTF_ELAPSE_TIME, builder, "my_filter");
+        broadcast(NTF_ELAPSE_TIME, builder, "my_topic");
         }
 
         /* another test: broadcast raw data */
@@ -237,39 +237,39 @@ protected:
         FDB_BEGIN_FOREACH_SIGNAL(msg, sub_item)
         {
             FdbMsgCode_t msg_code = sub_item->msg_code();
-            const char *filter = "";
-            if (sub_item->has_filter())
+            const char *topic = "";
+            if (sub_item->has_topic())
             {
-                filter = sub_item->filter().c_str();
+                topic = sub_item->topic().c_str();
             }
             FdbSessionId_t sid = msg->session();
 
             if (fdbIsGroup(msg_code))
             {
-                FDB_LOG_I("group message %d, filter %s of session %d is registered! sender: %s\n\n", msg_code, filter, sid, msg->senderName().c_str());
+                FDB_LOG_I("group message %d, topic %s of session %d is registered! sender: %s\n\n", msg_code, topic, sid, msg->senderName().c_str());
                 msg->broadcast(NTF_GROUP_TEST1);
                 msg->broadcast(NTF_GROUP_TEST2);
                 msg->broadcast(NTF_GROUP_TEST3);
                 return;
             }
-            FDB_LOG_I("single message %d, filter %s of session %d is registered! sender: %s\n\n", msg_code, filter, sid, msg->senderName().c_str());
+            FDB_LOG_I("single message %d, topic %s of session %d is registered! sender: %s\n\n", msg_code, topic, sid, msg->senderName().c_str());
 
             /* reply initial value to the client subscribing the message id */
             switch (msg_code)
             {
                 case NTF_ELAPSE_TIME:
                 {
-                    std::string str_filter(filter);
-                    if (!str_filter.compare("my_filter"))
+                    std::string str_topic(topic);
+                    if (!str_topic.compare("my_topic"))
                     {
                         NFdbExample::ElapseTime et;
                         et.set_hour(1);
                         et.set_minute(10);
                         et.set_second(35);
                         CFdbProtoMsgBuilder builder(et);
-                        msg->broadcast(msg_code, builder, filter);
+                        msg->broadcast(msg_code, builder, topic);
                     }
-                    else if (!str_filter.compare("raw_buffer"))
+                    else if (!str_topic.compare("raw_buffer"))
                     {
                         std::string raw_data = "raw buffer test for broadcast.";
                         msg->broadcast(NTF_ELAPSE_TIME, raw_data.c_str(), raw_data.length() + 1, "raw_buffer");

@@ -175,14 +175,14 @@ void CJniServer::onSubscribe(CBaseJob::Ptr &msg_ref)
         FDB_BEGIN_FOREACH_SIGNAL(msg, sub_item)
         {
             auto msg_code = sub_item->msg_code();
-            const char *c_filter = "";
-            if (sub_item->has_filter())
+            const char *c_topic = "";
+            if (sub_item->has_topic())
             {
-                c_filter = sub_item->filter().c_str();
+                c_topic = sub_item->topic().c_str();
             }
-            jstring filter = c_filter ? env->NewStringUTF(c_filter) : 0;
+            jstring topic = c_topic ? env->NewStringUTF(c_topic) : 0;
             jobject j_sub_item = env->NewObject(CFdbusSubscribeItemParam::mClass,
-                                                constructor, msg_code, filter);
+                                                constructor, msg_code, topic);
             if (!j_sub_item)
             {
                 FDB_LOG_E("onSubscribe: unable to create subscribe item!\n");
@@ -276,7 +276,7 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusServer_fdb_1broadcast
                            jobject,
                            jlong handle,
                            jint msg_code,
-                           jstring filter,
+                           jstring topic,
                            jbyteArray pb_data,
                            jstring log_data,
                            jint qos)
@@ -297,10 +297,10 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusServer_fdb_1broadcast
         c_log_data = env->GetStringUTFChars(log_data, 0);
     }
 
-    const char *c_filter = 0;
-    if (filter)
+    const char *c_topic = 0;
+    if (topic)
     {
-        c_filter = env->GetStringUTFChars(filter, 0);
+        c_topic = env->GetStringUTFChars(topic, 0);
     }
 
     jbyte *c_array = 0;
@@ -311,7 +311,7 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusServer_fdb_1broadcast
         len_arr = env->GetArrayLength(pb_data);
     }
 
-    bool ret = server->broadcast(msg_code, c_array, len_arr, c_filter, (EFdbQOS)qos, c_log_data);
+    bool ret = server->broadcast(msg_code, c_array, len_arr, c_topic, (EFdbQOS)qos, c_log_data);
 
     if (c_log_data)
     {
@@ -321,9 +321,9 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusServer_fdb_1broadcast
     {
         env->ReleaseByteArrayElements(pb_data, c_array, 0);
     }
-    if (c_filter)
+    if (c_topic)
     {
-        env->ReleaseStringUTFChars(filter, c_filter);
+        env->ReleaseStringUTFChars(topic, c_topic);
     }
 
     return ret;

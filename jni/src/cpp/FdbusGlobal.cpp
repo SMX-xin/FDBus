@@ -173,24 +173,24 @@ void CGlobalParam::getSubscriptionList(JNIEnv *env, jobject sub_items, tSubscrip
             }
     
             jint code= env->GetIntField(sub_item_obj , CFdbusSubscribeItemParam::mCode);
-            jobject filter_obj = env->GetObjectField(sub_item_obj , CFdbusSubscribeItemParam::mTopic);
+            jobject topic_obj = env->GetObjectField(sub_item_obj , CFdbusSubscribeItemParam::mTopic);
             jobject callback_obj = env->GetObjectField(sub_item_obj , CFdbusSubscribeItemParam::mCallback);
             jobject global_cb_obj = callback_obj ? env->NewGlobalRef(callback_obj) : 0;
-            const char* c_filter = 0;
-            jstring filter = 0;
-            if (filter_obj)
+            const char* c_topic = 0;
+            jstring topic = 0;
+            if (topic_obj)
             {
-                filter = reinterpret_cast<jstring>(filter_obj);
-                c_filter = env->GetStringUTFChars(filter, 0);
+                topic = reinterpret_cast<jstring>(topic_obj);
+                c_topic = env->GetStringUTFChars(topic, 0);
             }
-            sub_tbl.push_back(CScriptionItem(code, c_filter, global_cb_obj));
-            if (c_filter)
+            sub_tbl.push_back(CScriptionItem(code, c_topic, global_cb_obj));
+            if (c_topic)
             {
-                env->ReleaseStringUTFChars(filter, c_filter);
+                env->ReleaseStringUTFChars(topic, c_topic);
             }
-            if (filter_obj)
+            if (topic_obj)
             {
-                env->DeleteLocalRef(filter_obj);
+                env->DeleteLocalRef(topic_obj);
             }
             if (callback_obj)
             {

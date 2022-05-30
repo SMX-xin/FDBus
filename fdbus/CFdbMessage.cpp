@@ -99,7 +99,7 @@ CFdbMessage::CFdbMessage(FdbMsgCode_t code, CFdbBaseObject *obj, FdbSessionId_t 
     }
 }
 
-CFdbMessage::CFdbMessage(FdbMsgCode_t code, CFdbMessage *msg, const char *filter)
+CFdbMessage::CFdbMessage(FdbMsgCode_t code, CFdbMessage *msg, const char *topic)
     : mType(FDB_MT_BROADCAST)
     , mCode(code)
     , mSn(msg->mSn)
@@ -117,9 +117,9 @@ CFdbMessage::CFdbMessage(FdbMsgCode_t code, CFdbMessage *msg, const char *filter
     , mContext(msg->mContext)
     , mLifeTime(0)
 {
-    if (filter)
+    if (topic)
     {
-        mFilter = filter;
+        mTopic = topic;
     }
     mFlag |= msg->mFlag & (MSG_FLAG_MANUAL_UPDATE | MSG_FLAG_ENABLE_LOG);
 
@@ -150,9 +150,9 @@ CFdbMessage::CFdbMessage(CFdbMessageHeader &head
     , mContext(0)
     , mLifeTime(0)
 {
-    if (head.has_broadcast_filter())
+    if (head.has_broadcast_topic())
     {
-        mFilter = head.broadcast_filter().c_str();
+        mTopic = head.broadcast_topic().c_str();
     }
     if (head.has_reply_time() || head.has_send_or_arrive_time())
     {
@@ -162,7 +162,7 @@ CFdbMessage::CFdbMessage(CFdbMessageHeader &head
 
 CFdbMessage::CFdbMessage(FdbMsgCode_t code
                          , CFdbBaseObject *obj
-                         , const char *filter
+                         , const char *topic
                          , FdbSessionId_t dest_sid
                          , FdbObjectId_t dest_oid
                          , EFdbQOS qos)
@@ -185,9 +185,9 @@ CFdbMessage::CFdbMessage(FdbMsgCode_t code
 {
     setDestination(obj, dest_sid);
 
-    if (filter)
+    if (topic)
     {
-        mFilter = filter;
+        mTopic = topic;
     }
 
     if (fdbValidFdbId(dest_oid))
@@ -510,9 +510,9 @@ bool CFdbMessage::get(int32_t timeout)
 
 bool CFdbMessage::broadcast(FdbMsgCode_t code
                            , IFdbMsgBuilder &data
-                           , const char *filter)
+                           , const char *topic)
 {
-    auto msg = new CFdbMessage(code, this, filter);
+    auto msg = new CFdbMessage(code, this, topic);
     msg->mFlag |= (mFlag & MSG_FLAG_ENABLE_LOG) | MSG_FLAG_INITIAL_RESPONSE | MSG_FLAG_NOREPLY_EXPECTED;
     if (!msg->serialize(data))
     {
@@ -526,10 +526,10 @@ bool CFdbMessage::broadcast(FdbMsgCode_t code
 bool CFdbMessage::broadcast(FdbMsgCode_t code
                            , const void *buffer
                            , int32_t size
-                           , const char *filter
+                           , const char *topic
                            , const char *log_data)
 {
-    auto msg = new CFdbMessage(code, this, filter);
+    auto msg = new CFdbMessage(code, this, topic);
     msg->mFlag |= (mFlag & MSG_FLAG_ENABLE_LOG) | MSG_FLAG_INITIAL_RESPONSE | MSG_FLAG_NOREPLY_EXPECTED;
     if (!msg->serialize(buffer, size))
     {
@@ -615,10 +615,10 @@ bool CFdbMessage::buildHeader(CBaseSession *session)
 
     encodeDebugInfo(msg_hdr);
 
-    auto filter = mFilter.c_str();
-    if (filter[0] != '\0')
+    auto topic = mTopic.c_str();
+    if (topic[0] != '\0')
     {
-        msg_hdr.set_broadcast_filter(filter);
+        msg_hdr.set_broadcast_topic(topic);
     }
 
     CFdbParcelableBuilder builder(msg_hdr);

@@ -443,7 +443,7 @@ private:
 
     bool checkLogEnabledByMessageType(EFdbMessageType type);
     bool checkHostEnabled(const CFdbParcelableArray<std::string> &host_tbl);
-    void populateWhiteList(const CFdbParcelableArray<std::string> &in_filter
+    void populateWhiteList(const CFdbParcelableArray<std::string> &in_topic
                          , tFilterTbl &white_list);
     void callSendLog(CBaseJob::Ptr &msg_ref);
     bool checkCacheEnabled();

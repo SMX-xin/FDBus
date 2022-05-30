@@ -47,36 +47,36 @@ class CFdbMsgProcessList;
 class CFdbMsgSubscribeList : public CFdbMsgTable 
 {
 public:
-    void addNotifyItem(FdbMsgCode_t msg_code, const char *filter = 0)
+    void addNotifyItem(FdbMsgCode_t msg_code, const char *topic = 0)
     {
         auto item = add_subscribe_tbl();
         item->set_msg_code(msg_code);
-        if (filter)
+        if (topic)
         {
-            item->set_filter(filter);
+            item->set_topic(topic);
         }
     }
-    void addNotifyGroup(FdbEventGroup_t event_group, const char *filter = 0)
+    void addNotifyGroup(FdbEventGroup_t event_group, const char *topic = 0)
     {
-        addNotifyItem(fdbMakeGroupEvent(event_group), filter);
+        addNotifyItem(fdbMakeGroupEvent(event_group), topic);
     }
 };
 
 class CFdbMsgTriggerList : public CFdbMsgTable 
 {
 public:
-    void addTriggerItem(FdbMsgCode_t msg_code, const char *filter = 0)
+    void addTriggerItem(FdbMsgCode_t msg_code, const char *topic = 0)
     {
         auto item = add_subscribe_tbl();
         item->set_msg_code(msg_code);
-        if (filter)
+        if (topic)
         {
-            item->set_filter(filter);
+            item->set_topic(topic);
         }
     }
-    void addTriggerGroup(FdbEventGroup_t event_group, const char *filter = 0)
+    void addTriggerGroup(FdbEventGroup_t event_group, const char *topic = 0)
     {
-        addTriggerItem(fdbMakeGroupEvent(event_group), filter);
+        addTriggerItem(fdbMakeGroupEvent(event_group), topic);
     }
 };
 
@@ -416,15 +416,15 @@ public:
      * broadcast[1]
      * broadcast message to all connected clients.
      * The clients should have already registered message 'code' with
-     * optional filter.
+     * optional topic.
      * @iparam code: code of the message to be broadcasted
      * @iparam data: message of protocol buffer
      * @iparam qos:  QOS of transport
-     * @iparam filter: the filter associated with the broadcasting
+     * @iparam topic: the topic associated with the broadcasting
      */
     bool broadcast(FdbMsgCode_t code
                    , IFdbMsgBuilder &data
-                   , const char *filter = 0
+                   , const char *topic = 0
                    , EFdbQOS qos = FDB_QOS_DEFAULT);
     /*
      * broadcast[3]
@@ -432,13 +432,13 @@ public:
      * @iparam buffer: buffer holding raw data
      * @iparam size: size of buffer
      * @iparam qos:  QOS of transport
-     * @iparam filter: the filter associated with the broadcasting
+     * @iparam topic: the topic associated with the broadcasting
      * @iparam log_data: text collected by log service to show the message
      */
     bool broadcast(FdbMsgCode_t code
                    , const void *buffer = 0
                    , int32_t size = 0
-                   , const char *filter = 0
+                   , const char *topic = 0
                    , EFdbQOS qos = FDB_QOS_DEFAULT
                    , const char *log_data = 0);
     /*
@@ -449,11 +449,11 @@ public:
      * @oparam msg_list: the list holding message sending subscribe
      *      request to server
      * @iparam msg_code: The message code to subscribe
-     * @iparam filter: the filter associated with the message.
+     * @iparam topic: the topic associated with the message.
      */
     static void addNotifyItem(CFdbMsgSubscribeList &msg_list
                               , FdbMsgCode_t msg_code
-                              , const char *filter = 0);
+                              , const char *topic = 0);
 
     /*
      * Build subscribe list before calling subscribe().
@@ -465,11 +465,11 @@ public:
      * @oparam msg_list: the list holding message sending subscribe
      *      request to server
      * @iparam event_group: The event group to subscribe
-     * @iparam filter: the filter associated with the message.
+     * @iparam topic: the topic associated with the message.
      */
     static void addNotifyGroup(CFdbMsgSubscribeList &msg_list
                               , FdbEventGroup_t event_group = FDB_DEFAULT_GROUP
-                              , const char *filter = 0);
+                              , const char *topic = 0);
 
     /*
      * Build update list to trigger update manually.
@@ -477,11 +477,11 @@ public:
      * @oparam msg_list: the list holding message sending update
      *      trigger to server
      * @iparam msg_code: The message code to trigger
-     * @iparam filter: the filter associated with the message.
+     * @iparam topic: the topic associated with the message.
      */
     static void addTriggerItem(CFdbMsgTriggerList &msg_list
                                 , FdbMsgCode_t msg_code
-                                , const char *filter = 0);
+                                , const char *topic = 0);
 
     /*
      * Build update list to trigger update manually.
@@ -490,11 +490,11 @@ public:
      * @oparam msg_list: the list holding message sending update
      *      trigger to server
      * @iparam event_group: The event group to trigger
-     * @iparam filter: the filter associated with the message.
+     * @iparam topic: the topic associated with the message.
      */
     static void addTriggerGroup(CFdbMsgTriggerList &msg_list
                                 , FdbEventGroup_t event_group = FDB_DEFAULT_GROUP
-                                , const char *filter = 0);
+                                , const char *topic = 0);
     /*
      * subscribe[1]
      * Subscribe a list of messages so that the messages can be received
@@ -623,8 +623,8 @@ public:
      * Warning: not thread-safe!!! MUST be used within CONTEXT!!!
      */
     void getSubscribeTable(tFdbSubscribeMsgTbl &table);
-    void getSubscribeTable(FdbMsgCode_t code, tFdbFilterSets &filters);
-    void getSubscribeTable(FdbMsgCode_t code, const char *filter,
+    void getSubscribeTable(FdbMsgCode_t code, tFdbFilterSets &topics);
+    void getSubscribeTable(FdbMsgCode_t code, const char *topic,
                             tSubscribedSessionSets &session_tbl);
 
     CBaseWorker *worker() const
@@ -780,22 +780,24 @@ public:
         return !!(mFlag & FDB_OBJ_ONLINE_SEPARATE_CHANNEL);
     }
 
-    void initEventCache(FdbMsgCode_t event
-                        , const char *topic
-                        , IFdbMsgBuilder &data
-                        , bool allow_event_route = false);
+    void initEventCache(FdbMsgCode_t event,
+                        const char *topic,
+                        IFdbMsgBuilder &data,
+                        bool allow_event_route = false,
+                        bool allow_event_cache = true);
 
-    void initEventCache(FdbMsgCode_t event
-                        , const char *topic
-                        , const void *buffer
-                        , int32_t size
-                        , bool allow_event_route = false);
+    void initEventCache(FdbMsgCode_t event,
+                        const char *topic,
+                        const void *buffer,
+                        int32_t size,
+                        bool allow_event_route = false,
+                        bool allow_event_cache = true);
 
     // Internal use only!!!
     bool broadcast(FdbSessionId_t sid
                   , FdbMsgCode_t code
                   , IFdbMsgBuilder &data
-                  , const char *filter = 0
+                  , const char *topic = 0
                   , EFdbQOS qos = FDB_QOS_DEFAULT);
 
     // Internal use only!!!
@@ -803,7 +805,7 @@ public:
                   , FdbMsgCode_t code
                   , const void *buffer = 0
                   , int32_t size = 0
-                  , const char *filter = 0
+                  , const char *topic = 0
                   , EFdbQOS qos = FDB_QOS_DEFAULT
                   , const char *log_data = 0);
 
@@ -866,7 +868,7 @@ protected:
      *      broadcast() so that client can be updated asap.
      * @iparam sid - the session subscribing the message
      * @iparam msg_code - the message subscribed
-     * @iparam filter - the filter subscribed
+     * @iparam topic - the topic subscribed
      */
     virtual void onSubscribe(CBaseJob::Ptr &msg_ref)
     {}
@@ -900,7 +902,8 @@ protected:
      * Implemented by either client or server: called when
      *      CBaseMessage::reply() is called by the sender
      */
-    virtual void onReply(CBaseJob::Ptr &msg_ref);
+    virtual void onReply(CBaseJob::Ptr &msg_ref)
+    {}
     /*
      * Implemented by client: response to get()
      *      method when event is returned from server
@@ -974,7 +977,7 @@ protected:
 
     // Warning: only used by FDBus internally!!!!!!!
     void broadcastLogNoQueue(FdbMsgCode_t code, const uint8_t *data, int32_t size,
-                             const char *filter, EFdbQOS qos = FDB_QOS_TRY_SECURE_RELIABLE);
+                             const char *topic, EFdbQOS qos = FDB_QOS_TRY_SECURE_RELIABLE);
 
     bool publishNoQueue(FdbMsgCode_t code, const char *topic, const void *buffer, int32_t size,
                         const char *log_data, bool force_update, EFdbQOS qos);
@@ -990,9 +993,10 @@ private:
         uint8_t *mBuffer;
         int32_t mSize;
         bool mAllowRoute;
+        bool mAllowCache;
 
         bool setEventCache(const uint8_t *buffer, int32_t size);
-        void replaceEventCache(uint8_t *buffer, int32_t size);
+        void replaceCacheData(uint8_t *buffer, int32_t size);
         CEventData();
         ~CEventData();
     };
@@ -1003,13 +1007,13 @@ private:
     {
         EventCacheTable_t mCacheData;
 
-        bool add(FdbMsgCode_t event, const char *topic,
-                 IFdbMsgBuilder &data, bool allow_event_route);
-        bool add(FdbMsgCode_t event, const char *topic,
-                 const void *buffer, int32_t size, bool allow_event_route);
+        bool add(FdbMsgCode_t event, const char *topic, IFdbMsgBuilder &data,
+                 bool allow_event_route, bool allow_event_cache = true);
+        bool add(FdbMsgCode_t event, const char *topic, const void *buffer, int32_t size,
+                 bool allow_event_route, bool allow_event_cache = true);
         void erase(FdbMsgCode_t event, const char *topic);
-        void replace(FdbMsgCode_t id, const char *topic,
-                     const uint8_t *buffer, int32_t size, bool allow_event_route);
+        void replace(FdbMsgCode_t id, const char *topic, const uint8_t *buffer, int32_t size,
+                     bool allow_event_route, bool allow_event_cache = true);
         CEventData *get(FdbMsgCode_t msg_code, const char *topic);
         int32_t update(CFdbMessage *msg, bool allow_event_route, EFdbEndpointRole role);
     };
@@ -1032,12 +1036,12 @@ private:
     void subscribe(CFdbSession *session,
                    FdbMsgCode_t msg,
                    FdbObjectId_t obj_id,
-                   const char *filter);
+                   const char *topic);
 
     void unsubscribe(CFdbSession *session,
                      FdbMsgCode_t msg,
                      FdbObjectId_t obj_id,
-                     const char *filter);
+                     const char *topic);
     void unsubscribe(CFdbSession *session);
     void unsubscribe(FdbObjectId_t obj_id);
 
@@ -1045,7 +1049,7 @@ private:
     bool broadcastMsg(CFdbMessage *msg);
     bool broadcast(CFdbMessage *msg);
 
-    void getSubscribeTable(FdbMsgCode_t code, CFdbSession *session, tFdbFilterSets &filter_tbl);
+    void getSubscribeTable(FdbMsgCode_t code, CFdbSession *session, tFdbFilterSets &topic_tbl);
 
     void callOnOnline(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
     void callBindObject(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
@@ -1080,7 +1084,7 @@ private:
     void notifyOffline(CFdbSession *session, bool is_last);
 
     void broadcastCached(CBaseJob::Ptr &msg_ref);
-    const CEventData *getCachedEventData(FdbMsgCode_t msg_code, const char *filter);
+    const CEventData *getCachedEventData(FdbMsgCode_t msg_code, const char *topic);
 
     void callDispOnOnline(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
     void callInvoke(CBaseJob::Ptr &msg_ref);

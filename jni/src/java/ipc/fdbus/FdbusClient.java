@@ -414,13 +414,13 @@ private void callbackGetEvent(int sid,
     
     private void callbackBroadcast(int sid,
                                    int msg_code,
-                                   String filter,
+                                   String topic,
                                    byte[] payload)
     {   
         if (mFdbusListener != null)
         {
             FdbusMessage msg = new FdbusMessage(sid, msg_code, payload);
-            msg.topic(filter);
+            msg.topic(topic);
             try {
                 mFdbusListener.onBroadcast(msg);
             } catch (Exception e) {

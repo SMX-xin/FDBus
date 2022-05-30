@@ -40,17 +40,17 @@ public:
     {
         mCode = msg_code;
     }
-    bool has_filter() const
+    bool has_topic() const
     {
         return !!(mOptions & mMaskFilter);
     }
-    const std::string &filter() const
+    const std::string &topic() const
     {
         return mFilter;
     }
-    void set_filter(const char *filter)
+    void set_topic(const char *topic)
     {
-        mFilter.assign(filter);
+        mFilter.assign(topic);
         mOptions |= mMaskFilter;
     }
     void serialize(CFdbSimpleSerializer &serializer) const

@@ -77,7 +77,7 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusMessage_fdb_1broadcast
                              jobject,
                              jlong handle,
                              jint msg_code,
-                             jstring filter,
+                             jstring topic,
                              jbyteArray pb_data,
                              jstring log_data)
 {
@@ -108,13 +108,13 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusMessage_fdb_1broadcast
         c_log_data = env->GetStringUTFChars(log_data, 0);
     }
 
-    const char *c_filter = 0;
-    if (filter)
+    const char *c_topic = 0;
+    if (topic)
     {
-        c_filter = env->GetStringUTFChars(filter, 0);
+        c_topic = env->GetStringUTFChars(topic, 0);
     }
     
-    bool ret = msg->broadcast(msg_code, (const void *)c_array, len_arr, c_filter, c_log_data);
+    bool ret = msg->broadcast(msg_code, (const void *)c_array, len_arr, c_topic, c_log_data);
     if (c_log_data)
     {
         env->ReleaseStringUTFChars(log_data, c_log_data);
@@ -123,9 +123,9 @@ JNIEXPORT jboolean JNICALL Java_ipc_fdbus_FdbusMessage_fdb_1broadcast
     {
         env->ReleaseByteArrayElements(pb_data, c_array, 0);
     }
-    if (c_filter)
+    if (c_topic)
     {
-        env->ReleaseStringUTFChars(filter, c_filter);
+        env->ReleaseStringUTFChars(topic, c_topic);
     }
 
     return ret;

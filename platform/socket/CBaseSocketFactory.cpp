@@ -234,7 +234,7 @@ int32_t CBaseSocketFactory::buildSvcAddress(const char *host_name, CFdbSocketAdd
                 {
                     try
                     {
-                        group_id = std::stoi(inst_id);
+                        group_id = std::stoi(inst_id, 0, 0);
                     }
                     catch (...)
                     {
@@ -247,7 +247,7 @@ int32_t CBaseSocketFactory::buildSvcAddress(const char *host_name, CFdbSocketAdd
             {
                 try
                 {
-                    id = std::stoi(inst_id);
+                    id = std::stoi(inst_id, 0, 0);
                 }
                 catch (...)
                 {

@@ -255,12 +255,12 @@ public:
 
     bool broadcast(FdbMsgCode_t code
                    , IFdbMsgBuilder &data
-                   , const char *filter = 0);
+                   , const char *topic = 0);
                    
     bool broadcast(FdbMsgCode_t code
                    , const void *buffer = 0
                    , int32_t size = 0
-                   , const char *filter = 0
+                   , const char *topic = 0
                    , const char *log_data = 0);
     /*
      * Deserialize received buffer into protocol buffer of particular type.
@@ -376,11 +376,11 @@ public:
     }
 
     /*
-     * Get broadcast filter
+     * Get broadcast topic
      */
     const std::string &topic() const
     {
-        return mFilter;
+        return mTopic;
     }
     // for backward compatible; never use it anymore!!!
     const char *getFilter() const
@@ -392,11 +392,11 @@ public:
     {
         if (tpc)
         {
-            mFilter = tpc;
+            mTopic = tpc;
         }
         else
         {
-            mFilter.clear();
+            mTopic.clear();
         }
     }
 
@@ -561,11 +561,11 @@ private:
 
     CFdbMessage(FdbMsgCode_t code
               , CFdbMessage *msg
-              , const char *filter);
+              , const char *topic);
 
     CFdbMessage(FdbMsgCode_t code
                 , CFdbBaseObject *obj
-                , const char *filter
+                , const char *topic
                 , FdbSessionId_t dest_sid = FDB_INVALID_ID
                 , FdbObjectId_t dest_oid = FDB_INVALID_ID
                 , EFdbQOS qos = FDB_QOS_DEFAULT);
@@ -753,7 +753,7 @@ private:
     uint32_t mFlag;
     CMessageTimer *mTimer;
     std::string mStringData;
-    std::string mFilter;
+    std::string mTopic;
 
     CFdbMsgMetadata *mTimeStamp;
 

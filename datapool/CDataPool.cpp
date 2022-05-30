@@ -663,23 +663,17 @@ public:
     CTopicAvailableListener(CBaseWorker *worker, tTopicAvailableFn listener_fn)
         : CBaseNotification<CTopicAvailableInfo>(worker)
         , mListenerFn(listener_fn)
-        , mAlreadyAvailable(false)
     {}
 protected:
     void run(CTopicAvailableInfo &data)
     {
         if (mListenerFn)
         {
-            if (data.mAvailable ^ mAlreadyAvailable)
-            {
-                mAlreadyAvailable = !mAlreadyAvailable;
-                mListenerFn(data);
-            }
+            mListenerFn(data);
         }
     }
 private:
     tTopicAvailableFn mListenerFn;
-    bool mAlreadyAvailable;
 };
 
 void CDataPool::notifyTopicCreated(const char *topic, FdbMsgCode_t topic_id, bool created)

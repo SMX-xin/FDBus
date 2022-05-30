@@ -58,7 +58,7 @@ public:
      * @others are the same as CBaseWorker() 
      * @return the worker handle
      */
-    static CBaseWorker *cteate(const char* thread_name = "",
+    static CBaseWorker *create(const char* thread_name = "",
                                uint32_t flag = FDB_WORKER_DEFAULT,
                                uint32_t normal_queue_size = 0,
                                uint32_t urgent_queue_size = 0);

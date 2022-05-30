@@ -43,7 +43,7 @@ public:
         disconnect();
     }
 protected:
-    bool connectionEnabled(const CBaseClient::CConnectionInfo &conn_info)
+    bool connectionEnabled(const CConnectionInfo &conn_info)
     {
         if (ls_host_of_ns.empty())
         {

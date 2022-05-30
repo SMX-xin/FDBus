@@ -611,7 +611,7 @@ CBaseWorker::~CBaseWorker()
     }
 }
 
-CBaseWorker *CBaseWorker::cteate(const char* thread_name,
+CBaseWorker *CBaseWorker::create(const char* thread_name,
                                  uint32_t flag,
                                  uint32_t normal_queue_size,
                                  uint32_t urgent_queue_size)

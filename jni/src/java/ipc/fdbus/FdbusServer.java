@@ -31,7 +31,7 @@ public class FdbusServer
     private native boolean fdb_unbind(long native_handle);
     private native boolean fdb_broadcast(long native_handle,
                                          int msg_code,
-                                         String filter,
+                                         String topic,
                                          byte[] pb_data,
                                          String log_msg,
                                          int qos);

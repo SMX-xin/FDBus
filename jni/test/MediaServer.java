@@ -166,7 +166,7 @@ public class MediaServer
                 {
                     case NFdbExample.FdbMediaSvcMsgId.NTF_ELAPSE_TIME_VALUE:
                     {
-                        if (item.topic().equals("my_filter"))
+                        if (item.topic().equals("my_topic"))
                         {
                             NFdbExample.ElapseTime.Builder proto_builder =
                                                     NFdbExample.ElapseTime.newBuilder();
@@ -200,7 +200,7 @@ public class MediaServer
             proto_builder.setSecond(mElapseTime++);
             NFdbExample.ElapseTime et = proto_builder.build();
             FdbusProtoBuilder builder = new FdbusProtoBuilder(et);
-            mServer.broadcast(NFdbExample.FdbMediaSvcMsgId.NTF_ELAPSE_TIME_VALUE, "my_filter", builder);
+            mServer.broadcast(NFdbExample.FdbMediaSvcMsgId.NTF_ELAPSE_TIME_VALUE, "my_topic", builder);
             mTimerRunning = false;
         }
     }

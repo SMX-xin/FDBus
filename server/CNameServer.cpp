@@ -89,9 +89,9 @@ void CNameServer::ConnectAddrPublisher::onSubscribe(CBaseJob::Ptr &msg_ref)
     {
         FdbMsgCode_t instance_id = sub_item->msg_code();
         const char *svc_name = "";
-        if (sub_item->has_filter())
+        if (sub_item->has_topic())
         {
-            svc_name = sub_item->filter().c_str();
+            svc_name = sub_item->topic().c_str();
         }
         mNameServer->onServiceOnlineReg(svc_name, instance_id, msg_ref, mType);
     }

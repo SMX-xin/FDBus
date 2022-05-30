@@ -18,6 +18,7 @@
 #define _CBASECLIENT_H_
 
 #include <string>
+#include <functional>
 #include "CFdbSessionContainer.h"
 #include "common_defs.h"
 #include "CBaseEndpoint.h"
@@ -76,6 +77,18 @@ enum ConnectStatus
     FAILURE
 };
 
+struct CConnectionInfo
+{
+    const std::string *mServiceName;
+    FdbInstanceId_t mInstanceId;
+    const std::string *mEndpointName;
+    const std::string *mHostName;
+    const std::string *mDomainName;
+    bool mIsLocal;
+};
+
+typedef std::function<bool(const CConnectionInfo &info)> tConnectionEnableFn;
+
 class CBaseClient : public CBaseEndpoint
 {
 public:
@@ -124,6 +137,10 @@ public:
         }
         return 0;
     }
+    void setConnectionEnableCallback(tConnectionEnableFn callback)
+    {
+        mConnectionEnableFn = callback;
+    }
 protected:
     CClientSocket *doConnect(const char *url, const char *host_name = 0, 
                              int32_t udp_port = FDB_INET_PORT_INVALID);
@@ -132,24 +149,16 @@ protected:
      * Check whether connection is allowed for the host.
      * Warning!!! It is running in the context of FDB_CONTEXT!!!
      */
-    struct CConnectionInfo
-    {
-        const std::string *mServiceName;
-        FdbInstanceId_t mInstanceId;
-        const std::string *mEndpointName;
-        const std::string *mHostName;
-        const std::string *mDomainName;
-        bool mIsLocal;
-    };
     virtual bool connectionEnabled(const CConnectionInfo &conn_info)
     {
-        return true;
+        return mConnectionEnableFn ? mConnectionEnableFn(conn_info) : true;
     }
 
 private:
     bool mIsLocal;
     typedef std::list<CBaseJob::Ptr> tConnectJobList;
     tConnectJobList mConnectJobList;
+    tConnectionEnableFn mConnectionEnableFn;
 
     void cbConnect(CBaseWorker *worker, CMethodJob<CBaseClient> *job, CBaseJob::Ptr &ref);
     void cbDisconnect(CBaseWorker *worker, CMethodJob<CBaseClient> *job, CBaseJob::Ptr &ref);

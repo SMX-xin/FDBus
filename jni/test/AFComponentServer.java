@@ -55,7 +55,7 @@ public class AFComponentServer
                 NFdbExample.ElapseTime et = proto_builder.build();
                 FdbusProtoBuilder builder = new FdbusProtoBuilder(et);
                 FdbusServer server = mServerList.get(i);
-                server.broadcast(NFdbExample.FdbMediaSvcMsgId.NTF_ELAPSE_TIME_VALUE, "my_filter", builder);
+                server.broadcast(NFdbExample.FdbMediaSvcMsgId.NTF_ELAPSE_TIME_VALUE, "my_topic", builder);
             }
             mElapseTime++;
         }

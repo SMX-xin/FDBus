@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <utils/Log.h>
 #include <fdbus/CFdbMsgDispatcher.h>
+#include <fdbus/CFdbBaseObject.h>
 
 namespace ipc {
 namespace fdbus {
@@ -46,6 +47,10 @@ bool CFdbMsgDispatcher::processMessage(CBaseJob::Ptr &msg_ref, CFdbBaseObject *o
         return false;
     }
     auto worker = it->second.mWorker;
+    if (!worker)
+    {
+        worker = obj->worker();
+    }
     if (!worker || worker->isSelf())
     {
         try // catch exception to avoid missing post processing
@@ -246,6 +251,10 @@ void CFdbSetEvtDispatcher::migrateCallback(CBaseJob::Ptr &msg_ref,
     if (!fn)
     {
         return;
+    }
+    if (!worker)
+    {
+        worker = obj->worker();
     }
     if (!worker || worker->isSelf())
     {

@@ -104,7 +104,7 @@ int main(int argc, char **argv)
     for (auto it = domain_tbl.begin(); it < domain_tbl.end(); ++it)
     {
         auto data_pool = new CDataPool(*it, name);
-        data_pool->start(CBaseWorker::cteate("my worker"),
+        data_pool->start(CBaseWorker::create("my worker"),
                          CFdbBaseContext::create("my context"),
                          true,
                          true);

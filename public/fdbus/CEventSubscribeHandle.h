@@ -43,19 +43,19 @@ public:
     typedef std::map<CFdbSession *, ObjectTable_t> SessionTable_t;
     typedef std::map<FdbMsgCode_t, SessionTable_t> SubscribeTable_t;
 
-    void subscribe(CFdbSession *session, FdbMsgCode_t msg, FdbObjectId_t obj_id, const char *filter);
+    void subscribe(CFdbSession *session, FdbMsgCode_t msg, FdbObjectId_t obj_id, const char *topic);
     void unsubscribe(CFdbSession *session, FdbMsgCode_t msg, FdbObjectId_t obj_id,
-                     const char *filter);
+                     const char *topic);
     void unsubscribe(CFdbSession *session);
     void unsubscribe(FdbObjectId_t obj_id);
     bool broadcast(CFdbMessage *msg, FdbMsgCode_t event);
     bool broadcast(CFdbMessage *msg, CFdbSession *session, FdbMsgCode_t event);
-    void getSubscribeTable(SessionTable_t &sessions, tFdbFilterSets &filter_tbl);
+    void getSubscribeTable(SessionTable_t &sessions, tFdbFilterSets &topic_tbl);
     void getSubscribeTable(tFdbSubscribeMsgTbl &table);
-    void getSubscribeTable(FdbMsgCode_t code, tFdbFilterSets &filters);
+    void getSubscribeTable(FdbMsgCode_t code, tFdbFilterSets &topics);
     void getSubscribeTable(FdbMsgCode_t code, CFdbSession *session,
-                           tFdbFilterSets &filter_tbl);
-    void getSubscribeTable(FdbMsgCode_t code, const char *filter,
+                           tFdbFilterSets &topic_tbl);
+    void getSubscribeTable(FdbMsgCode_t code, const char *topic,
                            tSubscribedSessionSets &session_tbl);
 private:
     SubscribeTable_t mEventSubscribeTable;

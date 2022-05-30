@@ -102,7 +102,7 @@ public class AFComponentClient
         for (String arg : args)
         {
             ArrayList<SubscribeItem> event_list = new ArrayList<SubscribeItem>();
-            event_list.add(SubscribeItem.newAction(NFdbExample.FdbMediaSvcMsgId.NTF_ELAPSE_TIME_VALUE, "my_filter",
+            event_list.add(SubscribeItem.newAction(NFdbExample.FdbMediaSvcMsgId.NTF_ELAPSE_TIME_VALUE, "my_topic",
                     new FdbusAppListener.Action(){
                         public void handleMessage(FdbusMessage msg)
                         {

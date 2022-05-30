@@ -250,13 +250,13 @@ void CJniClient::onBroadcast(CBaseJob::Ptr &msg_ref)
         auto msg = castToMessage<CBaseMessage *>(msg_ref);
         if (msg)
         {
-            auto c_filter = msg->topic().c_str();
-            jstring filter = env->NewStringUTF(c_filter);
+            auto c_topic = msg->topic().c_str();
+            jstring topic = env->NewStringUTF(c_topic);
             env->CallVoidMethod(mJavaClient,
                                 CFdbusClientParam::mOnBroadcast,
                                 msg->session(),
                                 msg->code(),
-                                filter,
+                                topic,
                                 CGlobalParam::createRawPayloadBuffer(env, msg)
                                 );
         }

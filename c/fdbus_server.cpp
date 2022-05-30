@@ -132,7 +132,7 @@ void CCServer::onSubscribe(CBaseJob::Ptr &msg_ref)
     {
         auto msg_code = sub_item->msg_code();
         event_code_array.push_back(msg_code);
-        topic_array.push_back(sub_item->filter());
+        topic_array.push_back(sub_item->topic());
     }
     FDB_END_FOREACH_SIGNAL()
     

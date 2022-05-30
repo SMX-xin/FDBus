@@ -78,7 +78,7 @@ public class MediaClient
         {
             System.out.println(mClient.endpointName() + ": onOnline is received: " + sid + ", qos: " + qos);
             ArrayList<SubscribeItem> subscribe_items = new ArrayList<SubscribeItem>();
-            subscribe_items.add(SubscribeItem.newEvent(NFdbExample.FdbMediaSvcMsgId.NTF_ELAPSE_TIME_VALUE, "my_filter"));
+            subscribe_items.add(SubscribeItem.newEvent(NFdbExample.FdbMediaSvcMsgId.NTF_ELAPSE_TIME_VALUE, "my_topic"));
             subscribe_items.add(SubscribeItem.newEvent(NFdbExample.FdbMediaSvcMsgId.NTF_ELAPSE_TIME_VALUE, "raw_buffer"));
             mClient.subscribe(subscribe_items);
         }
@@ -154,7 +154,7 @@ public class MediaClient
             {
                 case NFdbExample.FdbMediaSvcMsgId.NTF_ELAPSE_TIME_VALUE:
                 {
-                    if (msg.topic().equals("my_filter"))
+                    if (msg.topic().equals("my_topic"))
                     {
                         try {
                             NFdbExample.ElapseTime et =

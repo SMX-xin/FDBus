@@ -176,7 +176,7 @@ protected:
 
         /* add all events to subscribe list */
         CFdbMsgSubscribeList subscribe_list;
-        subscribe_list.addNotifyItem(NTF_ELAPSE_TIME, "my_filter");
+        subscribe_list.addNotifyItem(NTF_ELAPSE_TIME, "my_topic");
         subscribe_list.addNotifyItem(NTF_ELAPSE_TIME, "raw_buffer");
         subscribe_list.addNotifyItem(NTF_CJSON_TEST);
         subscribe_list.addNotifyGroup(MEDIA_GROUP_1);
@@ -198,14 +198,14 @@ protected:
     void onBroadcast(CBaseJob::Ptr &msg_ref)
     {
         auto msg = castToMessage<CBaseMessage *>(msg_ref);
-        FDB_LOG_I("Broadcast is received: %d; filter: %s, qos: %d\n", msg->code(), msg->topic().c_str(), msg->qos());
+        FDB_LOG_I("Broadcast is received: %d; topic: %s, qos: %d\n", msg->code(), msg->topic().c_str(), msg->qos());
 
         switch (msg->code())
         {
             case NTF_ELAPSE_TIME:
             {
-                std::string filter(msg->topic());
-                if (!filter.compare("my_filter"))
+                std::string topic(msg->topic());
+                if (!topic.compare("my_topic"))
                 {
                     /*
                      * recover protocol buffer from incoming package
@@ -223,7 +223,7 @@ protected:
                         FDB_LOG_E("Unable to decode NFdbExample::ElapseTime!\n");
                     }
                 }
-                else if (!filter.compare("raw_buffer"))
+                else if (!topic.compare("raw_buffer"))
                 {
                     // const char *buffer = (char *)msg->getPayloadBuffer();
                     int32_t size = msg->getPayloadSize();

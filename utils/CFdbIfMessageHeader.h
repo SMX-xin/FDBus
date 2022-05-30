@@ -86,17 +86,17 @@ public:
     {
         mQOS = qos;
     }
-    bool has_broadcast_filter() const
+    bool has_broadcast_topic() const
     {
         return !!(mOptions & mMaskHeadFilter);
     }
-    const std::string &broadcast_filter() const
+    const std::string &broadcast_topic() const
     {
-        return mFilter;
+        return mTopic;
     }
-    void set_broadcast_filter(const char *filter)
+    void set_broadcast_topic(const char *topic)
     {
-        mFilter.assign(filter);
+        mTopic.assign(topic);
         mOptions |= mMaskHeadFilter;
     }
     bool has_send_or_arrive_time() const
@@ -138,7 +138,7 @@ public:
                    << mOptions;
         if (mOptions & mMaskHeadFilter)
         {
-            serializer << mFilter;
+            serializer << mTopic;
         }
         if (mOptions & mMaskSenderArriveTime)
         {
@@ -166,7 +166,7 @@ public:
         mQOS = (EFdbQOS)qos;
         if (mOptions & mMaskHeadFilter)
         {
-            deserializer >> mFilter;
+            deserializer >> mTopic;
         }
         if (mOptions & mMaskSenderArriveTime)
         {
@@ -185,7 +185,7 @@ private:
     uint32_t mFlag;
     uint32_t mObjId;
     uint32_t mPayloadSize;
-    std::string mFilter;
+    std::string mTopic;
     uint64_t mSendArriveTime;
     uint64_t mReplyTime;
     EFdbQOS mQOS;

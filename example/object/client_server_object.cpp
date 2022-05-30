@@ -134,7 +134,7 @@ public:
         et.set_minute(10);
         et.set_second(35);
         CFdbProtoMsgBuilder builder(et);
-        this->broadcast(NTF_ELAPSE_TIME, builder, "my_filter");
+        this->broadcast(NTF_ELAPSE_TIME, builder, "my_topic");
         char raw_data[1920];
         memset(raw_data, '=', sizeof(raw_data));
         raw_data[1919] = '\0';
@@ -223,31 +223,31 @@ protected:
         FDB_BEGIN_FOREACH_SIGNAL(msg, sub_item)
         {
             auto msg_code = sub_item->msg_code();
-            const char *filter = "";
-            if (sub_item->has_filter())
+            const char *topic = "";
+            if (sub_item->has_topic())
             {
-                filter = sub_item->filter().c_str();
+                topic = sub_item->topic().c_str();
             }
             FdbSessionId_t sid = msg->session();
 
-            FDB_LOG_I("OBJ %d message %d, filter %s of session %d is registered!\n", this->objId(), msg_code, filter, sid);
+            FDB_LOG_I("OBJ %d message %d, topic %s of session %d is registered!\n", this->objId(), msg_code, topic, sid);
 
             switch (msg_code)
             {
                 case NTF_ELAPSE_TIME:
                 {
-                    // Warning! filter might be NULL!
-                    std::string str_filter(filter);
-                    if (!str_filter.compare("my_filter"))
+                    // Warning! topic might be NULL!
+                    std::string str_topic(topic);
+                    if (!str_topic.compare("my_topic"))
                     {
                         NFdbExample::ElapseTime et;
                         et.set_hour(1);
                         et.set_minute(10);
                         et.set_second(35);
                         CFdbProtoMsgBuilder builder(et);
-                        msg->broadcast(msg_code, builder, filter);
+                        msg->broadcast(msg_code, builder, topic);
                     }
-                    else if (!str_filter.compare("raw_buffer"))
+                    else if (!str_topic.compare("raw_buffer"))
                     {
                         std::string raw_data = "raw buffer test for broadcast.";
                         msg->broadcast(NTF_ELAPSE_TIME, raw_data.c_str(), (int32_t)raw_data.length() + 1, "raw_buffer");
@@ -369,7 +369,7 @@ protected:
     void onBroadcast(CBaseJob::Ptr &msg_ref)
     {
         auto msg = castToMessage<CBaseMessage *>(msg_ref);
-        FDB_LOG_I("OBJ %d Broadcast is received: %d; filter: %s\n", this->objId(), msg->code(), msg->topic().c_str());
+        FDB_LOG_I("OBJ %d Broadcast is received: %d; topic: %s\n", this->objId(), msg->code(), msg->topic().c_str());
         //CFdbMsgMetadata md;
         //msg->metadata(md);
         //printMetadata(md);
@@ -378,8 +378,8 @@ protected:
         {
             case NTF_ELAPSE_TIME:
             {
-                std::string filter(msg->topic());
-                if (!filter.compare("my_filter"))
+                std::string topic(msg->topic());
+                if (!topic.compare("my_topic"))
                 {
                     NFdbExample::ElapseTime et;
                     CFdbProtoMsgParser parser(et);
@@ -393,7 +393,7 @@ protected:
                         FDB_LOG_E("Unable to decode NFdbExample::ElapseTime!\n");
                     }
                 }
-                else if (!filter.compare("raw_buffer"))
+                else if (!topic.compare("raw_buffer"))
                 {
                     // const char *buffer = (char *)msg->getPayloadBuffer();
                     int32_t size = msg->getPayloadSize();
@@ -555,7 +555,7 @@ void CMyClient<T>::onOnline(const CFdbOnlineInfo &info)
     if (info.mFirstOrLast)
     {
         CFdbMsgSubscribeList subscribe_list;
-        this->addNotifyItem(subscribe_list, NTF_ELAPSE_TIME, "my_filter");
+        this->addNotifyItem(subscribe_list, NTF_ELAPSE_TIME, "my_topic");
         this->addNotifyItem(subscribe_list, NTF_ELAPSE_TIME, "raw_buffer");
         this->addNotifyItem(subscribe_list, NTF_ELAPSE_TIME);
         this->addNotifyItem(subscribe_list, NTF_MEDIAPLAYER_CREATED);

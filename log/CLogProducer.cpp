@@ -457,11 +457,11 @@ bool CLogProducer::checkHostEnabled(const CFdbParcelableArray<std::string> &host
     return false;
 }
 
-void CLogProducer::populateWhiteList(const CFdbParcelableArray<std::string> &in_filter
+void CLogProducer::populateWhiteList(const CFdbParcelableArray<std::string> &in_topic
                                    , tFilterTbl &white_list)
 {
     white_list.clear();
-    for (auto it = in_filter.pool().begin(); it != in_filter.pool().end(); ++it)
+    for (auto it = in_topic.pool().begin(); it != in_topic.pool().end(); ++it)
     {
         white_list.insert(*it);
     }

@@ -23,20 +23,20 @@ namespace fdbus {
 void CEventSubscribeHandle::subscribe(CFdbSession *session,
                                FdbMsgCode_t msg,
                                FdbObjectId_t obj_id,
-                               const char *filter)
+                               const char *topic)
 {
-    if (!filter)
+    if (!topic)
     {
-        filter = "";
+        topic = "";
     }
-    auto &subitem = mEventSubscribeTable[msg][session][obj_id][filter];
+    auto &subitem = mEventSubscribeTable[msg][session][obj_id][topic];
     subitem.mUnused = 0;
 }
 
 void CEventSubscribeHandle::unsubscribe(CFdbSession *session,
                                  FdbMsgCode_t msg,
                                  FdbObjectId_t obj_id,
-                                 const char *filter)
+                                 const char *topic)
 {
     SubscribeTable_t &subscribe_table = mEventSubscribeTable;
     
@@ -51,10 +51,10 @@ void CEventSubscribeHandle::unsubscribe(CFdbSession *session,
             auto it_subitems = objects.find(obj_id);
             if (it_subitems != objects.end())
             {
-                if (filter)
+                if (topic)
                 {
                     auto &subitems = it_subitems->second;
-                    auto it_subitem = subitems.find(filter);
+                    auto it_subitem = subitems.find(topic);
                     if (it_subitem != subitems.end())
                     {
                         subitems.erase(it_subitem);
@@ -154,7 +154,7 @@ bool CEventSubscribeHandle::broadcast(CFdbMessage *msg, FdbMsgCode_t event)
     auto it_sessions = subscribe_table.find(event);
     if (it_sessions != subscribe_table.end())
     {
-        auto filter = msg->topic().c_str();
+        auto topic = msg->topic().c_str();
         auto &sessions = it_sessions->second;
         for (auto it_objects = sessions.begin();
                 it_objects != sessions.end(); ++it_objects)
@@ -167,17 +167,17 @@ bool CEventSubscribeHandle::broadcast(CFdbMessage *msg, FdbMsgCode_t event)
                 auto object_id = it_subitems->first;
                 msg->updateObjectId(object_id); // send to the specific object.
                 auto &subitems = it_subitems->second;
-                auto it_subitem = subitems.find(filter);
+                auto it_subitem = subitems.find(topic);
                 if (it_subitem != subitems.end())
                 {
                     broadcastOneMsg(session, msg, it_subitem->second);
                     sent = true;
                 }
                 /*
-                 * If filter doesn't match, check who registers filter "".
-                 * It represents any filter.
+                 * If topic doesn't match, check who registers topic "".
+                 * It represents any topic.
                  */
-                if (filter[0] != '\0')
+                if (topic[0] != '\0')
                 {
                     auto it_subitem = subitems.find("");
                     if (it_subitem != subitems.end())
@@ -213,15 +213,15 @@ bool CEventSubscribeHandle::broadcast(CFdbMessage *msg, CFdbSession *session, Fd
                     continue;
                 }
                 msg->updateObjectId(it_subitems->first); // send to the specific object.
-                auto filter = msg->topic().c_str();
+                auto topic = msg->topic().c_str();
                 auto &subitems = it_subitems->second;
-                auto it_subitem = subitems.find(filter);
+                auto it_subitem = subitems.find(topic);
                 if (it_subitem != subitems.end())
                 {
                     broadcastOneMsg(session, msg, it_subitem->second);
                     sent = true;
                 }
-                else if (filter[0] != '\0')
+                else if (topic[0] != '\0')
                 {
                     auto it_subitem = subitems.find("");
                     if (it_subitem != subitems.end())
@@ -236,7 +236,7 @@ bool CEventSubscribeHandle::broadcast(CFdbMessage *msg, CFdbSession *session, Fd
     return sent;
 }
 
-void CEventSubscribeHandle::getSubscribeTable(SessionTable_t &sessions, tFdbFilterSets &filter_tbl)
+void CEventSubscribeHandle::getSubscribeTable(SessionTable_t &sessions, tFdbFilterSets &topic_tbl)
 {
     for (auto it_objects = sessions.begin(); it_objects != sessions.end(); ++it_objects)
     {
@@ -246,7 +246,7 @@ void CEventSubscribeHandle::getSubscribeTable(SessionTable_t &sessions, tFdbFilt
             auto &subitems = it_subitems->second;
             for (auto it_subitem = subitems.begin(); it_subitem != subitems.end(); ++it_subitem)
             {
-                filter_tbl.insert(it_subitem->first);
+                topic_tbl.insert(it_subitem->first);
             }
         }
     }
@@ -259,13 +259,13 @@ void CEventSubscribeHandle::getSubscribeTable(tFdbSubscribeMsgTbl &table)
     for (auto it_sessions = subscribe_table.begin();
             it_sessions != subscribe_table.end(); ++it_sessions)
     {
-        auto &filter_table = table[it_sessions->first];
+        auto &topic_table = table[it_sessions->first];
         auto &sessions = it_sessions->second;
-        getSubscribeTable(sessions, filter_table);
+        getSubscribeTable(sessions, topic_table);
     }
 }
 
-void CEventSubscribeHandle::getSubscribeTable(FdbMsgCode_t code, tFdbFilterSets &filters)
+void CEventSubscribeHandle::getSubscribeTable(FdbMsgCode_t code, tFdbFilterSets &topics)
 {
     SubscribeTable_t &subscribe_table = mEventSubscribeTable;
 
@@ -273,12 +273,12 @@ void CEventSubscribeHandle::getSubscribeTable(FdbMsgCode_t code, tFdbFilterSets 
     if (it_sessions != subscribe_table.end())
     {
         auto &sessions = it_sessions->second;
-        getSubscribeTable(sessions, filters);
+        getSubscribeTable(sessions, topics);
     }
 }
 
 void CEventSubscribeHandle::getSubscribeTable(FdbMsgCode_t code, CFdbSession *session,
-                                              tFdbFilterSets &filter_tbl)
+                                              tFdbFilterSets &topic_tbl)
 {
     SubscribeTable_t &subscribe_table = mEventSubscribeTable;
 
@@ -296,14 +296,14 @@ void CEventSubscribeHandle::getSubscribeTable(FdbMsgCode_t code, CFdbSession *se
                 auto &subitems = it_subitems->second;
                 for (auto it_subitem = subitems.begin(); it_subitem != subitems.end(); ++it_subitem)
                 {
-                    filter_tbl.insert(it_subitem->first);
+                    topic_tbl.insert(it_subitem->first);
                 }
             }
         }
     }
 }
 
-void CEventSubscribeHandle::getSubscribeTable(FdbMsgCode_t code, const char *filter,
+void CEventSubscribeHandle::getSubscribeTable(FdbMsgCode_t code, const char *topic,
                                               tSubscribedSessionSets &session_tbl)
 {
     SubscribeTable_t &subscribe_table = mEventSubscribeTable;
@@ -311,9 +311,9 @@ void CEventSubscribeHandle::getSubscribeTable(FdbMsgCode_t code, const char *fil
     auto it_sessions = subscribe_table.find(code);
     if (it_sessions != subscribe_table.end())
     {
-        if (!filter)
+        if (!topic)
         {
-            filter = "";
+            topic = "";
         }
         auto &sessions = it_sessions->second;
         for (auto it_objects = sessions.begin();
@@ -325,14 +325,14 @@ void CEventSubscribeHandle::getSubscribeTable(FdbMsgCode_t code, const char *fil
                     it_subitems != objects.end(); ++it_subitems)
             {
                 auto &subitems = it_subitems->second;
-                auto it_subitem = subitems.find(filter);
+                auto it_subitem = subitems.find(topic);
                 if (it_subitem == subitems.end())
                 {
                     /*
-                     * If filter doesn't match, check who registers filter "".
-                     * It represents any filter.
+                     * If topic doesn't match, check who registers topic "".
+                     * It represents any topic.
                      */
-                    if (filter[0] != '\0')
+                    if (topic[0] != '\0')
                     {
                         auto it_subitem = subitems.find("");
                         if (it_subitem != subitems.end())

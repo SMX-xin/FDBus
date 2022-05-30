@@ -358,10 +358,10 @@ void CFdbSession::doSubscribeReq(CFdbMessageHeader &head, bool subscribe)
         FDB_BEGIN_FOREACH_SIGNAL_WITH_RETURN(msg, sub_item, ret)
         {
             auto code = sub_item->msg_code();
-            const char *filter = 0;
-            if (sub_item->has_filter())
+            const char *topic = 0;
+            if (sub_item->has_topic())
             {
-                filter = sub_item->filter().c_str();
+                topic = sub_item->topic().c_str();
             }
             
             if (subscribe)
@@ -369,13 +369,13 @@ void CFdbSession::doSubscribeReq(CFdbMessageHeader &head, bool subscribe)
                 // if fail on authentication, unable to subscribe
                 if (mContainer->owner()->onGetEventAuthentication(msg, this))
                 {
-                    object->subscribe(this, code, object_id, filter);
+                    object->subscribe(this, code, object_id, topic);
                 }
                 else
                 {
-                    object->unsubscribe(this, code, object_id, filter);
-                    LOG_E("CFdbSession: Session %d: Unable to subscribe obj: %d, id: %d, filter: %s. Fail in security check!\n",
-                           mSid, object_id, code, filter);
+                    object->unsubscribe(this, code, object_id, topic);
+                    LOG_E("CFdbSession: Session %d: Unable to subscribe obj: %d, id: %d, topic: %s. Fail in security check!\n",
+                           mSid, object_id, code, topic);
                     if (ret >= 0)
                     {
                         ret = -2;
@@ -384,7 +384,7 @@ void CFdbSession::doSubscribeReq(CFdbMessageHeader &head, bool subscribe)
             }
             else
             {
-                object->unsubscribe(this, code, object_id, filter);
+                object->unsubscribe(this, code, object_id, topic);
                 unsubscribe_object = false;
             }
         }
