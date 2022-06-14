@@ -864,6 +864,7 @@ void CIntraNameProxy::bindAddress(CFdbMessage *msg, FdbContextId_t ctx_id, FdbEn
         CFdbParcelableParser parser(job->mAddressList);
         if (!msg->deserialize(parser))
         {
+            delete job;
             return;
         }
 
