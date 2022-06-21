@@ -20,7 +20,7 @@ import fdbus
 import sys
 import time
 import os
-import PbExample_pb2 as ex
+import Example_pb2 as ex
 
 el_time = 0
 def get_elapse_time():
@@ -80,10 +80,10 @@ while True:
     for i in range(nr_servers):
         server_list[i].broadcast(ex.NTF_ELAPSE_TIME, get_elapse_time())
         server_list[i].broadcast(ex.NTF_MEDIAPLAYER_CREATED,
-                                 fdbus.castToChar('hello, world!'),
+                                 fdbus.castToCChar('hello, world!'),
                                  'topic-1')
         server_list[i].broadcast(ex.NTF_MEDIAPLAYER_CREATED,
-                                 fdbus.castToChar('good morning!'),
+                                 fdbus.castToCChar('good morning!'),
                                  'topic-2')
         fdbus.FDB_LOG_E('fdb_py_svc', 'name: ', 'John', 'weigth', 120, 'pound')
         time.sleep(1)

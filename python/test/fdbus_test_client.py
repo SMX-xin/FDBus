@@ -20,7 +20,7 @@ import fdbus
 import sys
 import time
 import os
-import PbExample_pb2 as ex
+import Example_pb2 as ex
 
 def process_response(code, resp_data, tag):
     if code == ex.REQ_METADATA:

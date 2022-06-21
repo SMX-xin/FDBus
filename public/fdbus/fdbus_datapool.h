@@ -33,7 +33,7 @@ typedef struct fdb_datapool_tag
 }fdb_datapool_t;
 
 LIB_EXPORT
-fdb_datapool_t *fdb_dp_create(FdbDomainId_t domain_id, const char *pool_name, void *user_pool);
+fdb_datapool_t *fdb_dp_create(FdbDomainId_t domain_id, const char *pool_name, void *user_data);
 LIB_EXPORT
 void fdb_dp_destroy(fdb_datapool_t *handle);
 LIB_EXPORT

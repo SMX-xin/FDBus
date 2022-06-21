@@ -32,9 +32,15 @@ FDB_QOS_TRY_SECURE_RELIABLE = 5
 FDB_QOS_TRY_SECURE_BEST_EFFORTS = 6
 FDB_QOS_INVALID = 7
 
-def castToChar(wchar):
+def castToCChar(wchar):
     if wchar:
         return wchar.encode('utf-8')
+    else:
+        return wchar
+
+def castToPChar(wchar):
+    if wchar:
+        return wchar.decode('utf-8')
     else:
         return wchar
 
@@ -48,7 +54,7 @@ def fdbLogTrace(level, tag, *argv):
     for i in argv:
         log_data += str(i)
     
-    fdb_clib.fdb_log_trace(level, castToChar(tag), castToChar(log_data))
+    fdb_clib.fdb_log_trace(level, castToCChar(tag), castToCChar(log_data))
 
 def FDB_LOG_D(tag, *argv):
     fdbLogTrace(1, tag, argv)
@@ -109,8 +115,11 @@ class ReplyClosure(object):
             if (self.client):
                 self.client.removeReply(self)
 
-        self.msg_handle = fdb_message_reply_fn_t(_handleReply)
-        return self.msg_handle
+        msg_handle = fdb_message_reply_fn_t(_handleReply)
+        if not hasattr(self, 'handles'):
+            self.handles = []
+        self.handles.append(msg_handle)
+        return msg_handle
 
 class SubscribeItem(ctypes.Structure):
             _fields_ = [('event_code', ctypes.c_int), ('topic', ctypes.c_char_p)]
@@ -196,7 +205,7 @@ class FdbusClient(object):
         if native_handle is None:
             fn_create = fdb_clib.fdb_client_create
             fn_create.restype = ctypes.c_void_p
-            self.native = fn_create(name)
+            self.native = fn_create(name, None)
             fdb_clib.fdb_client_register_event_handle.argtypes = [ctypes.c_void_p, ctypes.POINTER(ClientHandles)]
             fdb_clib.fdb_client_register_event_handle(self.native, ctypes.byref(self.handles))
         else:
@@ -242,7 +251,7 @@ class FdbusClient(object):
             try:
                 self.onGetEvent(msg.contents.sid,
                                 msg.contents.msg_code,
-                                msg.contents.topic,
+                                castToPChar(msg.contents.topic),
                                 fdbusCtypes2buffer(msg.contents.event_data, msg.contents.data_size),
                                 msg.contents.status,
                                 msg.contents.user_data)
@@ -257,7 +266,7 @@ class FdbusClient(object):
                 self.onBroadcast(msg.contents.sid,
                                  msg.contents.msg_code,
                                  fdbusCtypes2buffer(msg.contents.msg_data, msg.contents.data_size),
-                                 msg.contents.topic)
+                                 castToPChar(msg.contents.topic))
             except Exception as e:
                 print('Except in onBroadcast: ', e)
         return fdb_client_broadcast_fn_t(callOnBroadcast)
@@ -268,7 +277,7 @@ class FdbusClient(object):
     def connect(self, url):
         global fdb_clib
         fdb_clib.fdb_client_connect.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
-        fdb_clib.fdb_client_connect(self.native, castToChar(url))
+        fdb_clib.fdb_client_connect(self.native, castToCChar(url))
 
     # public method
     # disconnect with server
@@ -316,7 +325,7 @@ class FdbusClient(object):
                                          timeout,
                                          qos,
                                          user_data,
-                                         castToChar(log_data))
+                                         castToCChar(log_data))
 
     def invoke_callback(self,
                         callback,
@@ -347,7 +356,7 @@ class FdbusClient(object):
                                             qos,
                                             callback.getReplyCallback(),
                                             None,
-                                            castToChar(log_data))
+                                            castToCChar(log_data))
         callback.setClient(self)
         self.mutex.acquire()
         self.pending_reply[callback] = callback
@@ -401,7 +410,7 @@ class FdbusClient(object):
                                         data_size,
                                         timeout,
                                         qos,
-                                        castToChar(log_data),
+                                        castToCChar(log_data),
                                         ctypes.byref(ret))
         return {'sid' : ret.sid,
                 'msg_code' : ret.msg_code,
@@ -438,7 +447,7 @@ class FdbusClient(object):
                                  msg_data,
                                  data_size,
                                  qos,
-                                 castToChar(log_data))
+                                 castToCChar(log_data))
 
     def publish(self,
                 event,
@@ -463,11 +472,11 @@ class FdbusClient(object):
                                                 ctypes.c_bool]
         fdb_clib.fdb_client_publish(self.native,
                                     event,
-                                    castToChar(topic),
+                                    castToCChar(topic),
                                     event_data,
                                     data_size,
                                     qos,
-                                    castToChar(log_data),
+                                    castToCChar(log_data),
                                     always_update)
 
     def get_async(self,
@@ -486,7 +495,7 @@ class FdbusClient(object):
                                                         ]
         fdb_clib.fdb_client_get_event_async(self.native,
                                             event,
-                                            castToChar(topic),
+                                            castToCChar(topic),
                                             timeout,
                                             qos,
                                             user_data)
@@ -507,7 +516,7 @@ class FdbusClient(object):
                                                        ]
         fdb_clib.fdb_client_get_event_sync(self.native,
                                            event,
-                                           castToChar(topic),
+                                           castToCChar(topic),
                                            timeout,
                                            qos,
                                            ctypes.byref(ret))
@@ -541,7 +550,7 @@ class FdbusClient(object):
                     code = ((code & 0xff) << 24) | 0xffffff
             if code:
                 subscribe_items[i].event_code = ctypes.c_int(code)
-                subscribe_items[i].topic = ctypes.c_char_p(castToChar(event_list[i]['topic']))
+                subscribe_items[i].topic = ctypes.c_char_p(castToCChar(event_list[i]['topic']))
 
         # what if topic is None?
         fdb_clib.fdb_client_subscribe.argtypes = [ctypes.c_void_p,
@@ -560,7 +569,7 @@ class FdbusClient(object):
         subscribe_items = (SubscribeItem * len(event_list))()
         for i in range(len(event_list)):
             subscribe_items[i].event_code = ctypes.c_int(event_list[i]['event_code'])
-            subscribe_items[i].topic = ctypes.c_char_p(castToChar(event_list[i]['topic']))
+            subscribe_items[i].topic = ctypes.c_char_p(castToCChar(event_list[i]['topic']))
 
         fdb_clib.fdb_client_unsubscribe.argtypes = [ctypes.c_void_p,
                                                     ctypes.POINTER(SubscribeItem),
@@ -663,7 +672,7 @@ class FdbusReplyHandle():
         fdb_clib.fdb_message_reply(self.reply_handle,
                                    msg_data,
                                    data_size,
-                                   castToChar(log_data))
+                                   castToCChar(log_data))
         self.reply_handle = None
     
     """
@@ -688,7 +697,7 @@ class FdbusReplyHandle():
                                                    ctypes.c_void_p]
         fdb_clib.fdb_message_broadcast(self.reply_handle,
                                        event_code,
-                                       castToChar(topic),
+                                       castToCChar(topic),
                                        event_data,
                                        data_size,
                                        log_data)
@@ -758,7 +767,7 @@ class FdbusServer(object):
         if native_handle is None:
             fn_create = fdb_clib.fdb_server_create
             fn_create.restype = ctypes.c_void_p
-            self.native = fn_create(name)
+            self.native = fn_create(name, None)
             fdb_clib.fdb_server_register_event_handle.argtypes = [ctypes.c_void_p, ctypes.POINTER(ServerHandles)]
             fdb_clib.fdb_server_register_event_handle(self.native, ctypes.byref(self.handles))
         else:
@@ -818,7 +827,7 @@ class FdbusServer(object):
     def bind(self, url):
         global fdb_clib
         fdb_clib.fdb_server_bind.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
-        fdb_clib.fdb_server_bind(self.native, castToChar(url))
+        fdb_clib.fdb_server_bind(self.native, castToCChar(url))
         
     # public method
     # unbind server with a address
@@ -854,7 +863,7 @@ class FdbusServer(object):
                                                    ctypes.c_void_p]
         fdb_clib.fdb_server_broadcast(self.native,
                                        event_code,
-                                       castToChar(topic),
+                                       castToCChar(topic),
                                        event_data,
                                        data_size,
                                        qos,
@@ -881,7 +890,7 @@ class FdbusServer(object):
                                                          ctypes.c_bool]
         fdb_clib.fdb_server_init_event_cache(self.native,
                                              event,
-                                             castToChar(topic),
+                                             castToCChar(topic),
                                              event_data,
                                              data_size,
                                              allow_event_route)
@@ -960,8 +969,11 @@ class ConnectionClosure(object):
             except Exception as e:
                 print('Except in handleConnection: ', e)
 
-        self.connection_handle = fdb_comp_connection_fn_t(_handleConnection)
-        return self.connection_handle
+        connection_handle = fdb_comp_connection_fn_t(_handleConnection)
+        if not hasattr(self, 'handles'):
+            self.handles = []
+        self.handles.append(connection_handle)
+        return connection_handle
 
 class EventClosure(object):
     def handleEvent(self, sid, msg_code, msg_data, topic):
@@ -976,8 +988,11 @@ class EventClosure(object):
             except Exception as e:
                 print('Except in handleEvent: ', e)
 
-        self.event_handle = fdb_comp_event_handle_fn_t(_handleEvent)
-        return self.event_handle
+        event_handle = fdb_comp_event_handle_fn_t(_handleEvent)
+        if not hasattr(self, 'handles'):
+            self.handles = []
+        self.handles.append(event_handle)
+        return event_handle
 
 class MessageClosure(object):
     def handleMessage(self, sid, msg_code, msg_data, reply_handle):
@@ -992,8 +1007,11 @@ class MessageClosure(object):
             except Exception as e:
                 print('Except in handleMessage: ', e)
 
-        self.message_handle = fdb_comp_message_handle_fn_t(_handleMessage)
-        return self.message_handle
+        message_handle = fdb_comp_message_handle_fn_t(_handleMessage)
+        if not hasattr(self, 'handles'):
+            self.handles = []
+        self.handles.append(message_handle)
+        return message_handle
 
 class EventHandle(ctypes.Structure):
     _fields_ = [('evt_code', ctypes.c_int),
@@ -1029,7 +1047,7 @@ class FdbusAfComponent(object):
                 event_handle = event_handle_tbl[i]['callback']
                 self.event_handles.append(event_handle)
                 handle[i].evt_code = event_handle_tbl[i]['code']
-                handle[i].topic = castToChar(event_handle_tbl[i]['topic'])
+                handle[i].topic = castToCChar(event_handle_tbl[i]['topic'])
                 handle[i].fn = event_handle.getEventCallback()
                 handle[i].user_data = None
             event_tbl = ctypes.cast(handle, ctypes.POINTER(EventHandle))
@@ -1048,7 +1066,7 @@ class FdbusAfComponent(object):
                                      fdb_comp_connection_fn_t]
         fn_query_service.restype = ctypes.c_void_p
         client_handle = fn_query_service(self.native,
-                                         castToChar(bus_name),
+                                         castToCChar(bus_name),
                                          event_tbl,
                                          nr_handles,
                                          connection_callback_fn)
@@ -1082,8 +1100,160 @@ class FdbusAfComponent(object):
                                      fdb_comp_connection_fn_t]
         fn_offer_service.restype = ctypes.c_void_p
         server_handle = fn_offer_service(self.native,
-                                         castToChar(bus_name),
+                                         castToCChar(bus_name),
                                          message_tbl,
                                          nr_handles,
                                          connection_callback_fn)
         return FdbusServer(bus_name, server_handle)
+
+fdb_data_change_fn_t = ctypes.CFUNCTYPE(None,                                  #return
+                                        ctypes.c_void_p,                       #handle
+                                        ctypes.POINTER(ReturnMessage)          #message
+                                        )
+
+class DataChangeClosure(object):
+    def handleDataChange(self, topic_id, topic_str, msg_data):
+        pass
+    def getDataChangeCallback(self):
+        def _handleDataChange(handle, msg):
+            try:
+                self.handleDataChange(msg.contents.msg_code,
+                                      castToPChar(msg.contents.topic),
+                                      fdbusCtypes2buffer(msg.contents.msg_data, msg.contents.data_size))
+            except Exception as e:
+                print('Except in _handleDataChange: ', e)
+
+        data_change_handle = fdb_data_change_fn_t(_handleDataChange)
+        if not hasattr(self, 'handles'):
+            self.handles = []
+        self.handles.append(data_change_handle)
+        return data_change_handle
+
+fdb_data_notify_fn_t = ctypes.CFUNCTYPE(None,                                  #return
+                                        ctypes.c_void_p,                       #handle
+                                        ctypes.POINTER(ReturnMessage)          #message
+                                        )
+class DataNotifyClosure(object):
+    def handleDataNotify(self, topic_id, topic_str, msg_data):
+        pass
+    def getDataNotifyCallback(self):
+        def _handleDataNotify(handle, msg):
+            try:
+                self.handleDataNotify(msg.contents.msg_code,
+                                      castToPChar(msg.contents.topic),
+                                      fdbusCtypes2buffer(msg.contents.msg_data, msg.contents.data_size))
+            except Exception as e:
+                print('Except in _handleDataNotify: ', e)
+
+        data_notify_handle = fdb_data_notify_fn_t(_handleDataNotify)
+        if not hasattr(self, 'handles'):
+            self.handles = []
+        self.handles.append(data_notify_handle)
+        return data_notify_handle
+
+# base class of FDBus data pool
+class FdbusDataPool(object):
+    # create FDBus data pool.
+    # @name - name of client endpoint for debug purpose
+    def __init__(self, domain_id, name):
+        global fdb_clib
+        if fdb_clib is None:
+            e = ValueError()
+            e.strerror = 'fdbus is not started! Did fdbusStart() called?'
+            raise(e)
+
+        self.name = name
+        fn_create = fdb_clib.fdb_dp_create
+        fn_create.restype = ctypes.c_void_p
+        self.native = fn_create(domain_id, name, None)
+
+        self.data_change_callbacks = []
+        self.data_notify_callbacks = []
+
+    def getDomainId(self):
+        global fdb_clib
+        fdb_clib.fdb_dp_get_domain.argtypes = [ctypes.c_void_p]
+        return fdb_clib.fdb_dp_get_domain(self.native)
+
+    def start(self, topic_owner, topic_borrower):
+        global fdb_clib
+        fdb_clib.fdb_dp_start.argtypes = [ctypes.c_void_p,
+                                          ctypes.c_bool,
+                                          ctypes.c_bool]
+        fdb_clib.fdb_dp_start.restypes = ctypes.c_bool
+        ret = fdb_clib.fdb_dp_start(self.native, topic_owner, topic_borrower)
+        if ret:
+            return True
+        else:
+            return False
+
+    def createData(self, topic_id, topic_name, on_data_change_callback, init_data):
+        if init_data is None:
+            data_size = 0
+        else:
+            data_size = len(init_data)
+        global fdb_clib
+        self.data_change_callbacks.append(on_data_change_callback)
+        fdb_clib.fdb_dp_create_data_ic.argtypes = [ctypes.c_void_p,
+                                                   ctypes.c_int,
+                                                   ctypes.c_char_p,
+                                                   fdb_data_change_fn_t,
+                                                   ctypes.c_void_p,
+                                                   ctypes.c_int]
+        fdb_clib.fdb_dp_create_data_ic(self.native,
+                                            topic_id,
+                                            castToCChar(topic_name),
+                                            on_data_change_callback.getDataChangeCallback(),
+                                            init_data,
+                                            data_size)
+
+    def publishData(self, topic_id, topic_name, data, force_update = True, qos = FDB_QOS_TRY_SECURE_RELIABLE):
+        if data is None:
+            data_size = 0
+        else:
+            data_size = len(data)
+
+        global fdb_clib
+        fdb_clib.fdb_dp_publish_data_ic.argtypes = [ctypes.c_void_p,
+                                                    ctypes.c_int,
+                                                    ctypes.c_char_p,
+                                                    ctypes.c_void_p,
+                                                    ctypes.c_int,
+                                                    ctypes.c_bool,
+                                                    ctypes.c_int]
+        fdb_clib.fdb_dp_publish_data_ic(self.native,
+                                        topic_id,
+                                        castToCChar(topic_name),
+                                        data,
+                                        data_size,
+                                        force_update,
+                                        qos)
+
+    def subscribeData(self, topic_id, topic_name, on_data_notify_callback):
+        global fdb_clib
+        self.data_notify_callbacks.append(on_data_notify_callback)
+        fdb_clib.fdb_dp_subscribe_data_ic.argtypes = [ctypes.c_void_p,
+                                                    ctypes.c_int,
+                                                    ctypes.c_char_p,
+                                                    fdb_data_notify_fn_t]
+        fdb_clib.fdb_dp_subscribe_data_ic(self.native,
+                                          topic_id,
+                                          castToCChar(topic_name),
+                                          on_data_notify_callback.getDataNotifyCallback())
+
+    def createAllData(self, on_data_change_callback):
+        global fdb_clib
+        self.data_change_callbacks.append(on_data_change_callback)
+        fdb_clib.fdb_dp_create_data.argtypes = [ctypes.c_void_p,
+                                                   fdb_data_change_fn_t]
+        fdb_clib.fdb_dp_create_data(self.native,
+                                            on_data_change_callback.getDatayCallback())
+
+    def subscribeAllData(self, on_data_notify_callback):
+        global fdb_clib
+        self.data_notify_callbacks.append(on_data_notify_callback)
+        fdb_clib.fdb_dp_subscribe_data.argtypes = [ctypes.c_void_p,
+                                                   fdb_data_notify_fn_t]
+        fdb_clib.fdb_dp_subscribe_data_ic(self.native,
+                                          on_data_notify_callback.getDataNotifyCallback())
+
