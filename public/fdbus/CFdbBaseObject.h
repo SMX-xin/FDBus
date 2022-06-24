@@ -47,18 +47,19 @@ class CFdbMsgProcessList;
 class CFdbMsgSubscribeList : public CFdbMsgTable 
 {
 public:
-    void addNotifyItem(FdbMsgCode_t msg_code, const char *topic = 0)
+    void addNotifyItem(FdbMsgCode_t msg_code, const char *topic = 0, uint32_t flag = 0)
     {
         auto item = add_subscribe_tbl();
         item->set_msg_code(msg_code);
+        item->set_flag(flag);
         if (topic)
         {
             item->set_topic(topic);
         }
     }
-    void addNotifyGroup(FdbEventGroup_t event_group, const char *topic = 0)
+    void addNotifyGroup(FdbEventGroup_t event_group, const char *topic = 0, uint32_t flag = 0)
     {
-        addNotifyItem(fdbMakeGroupEvent(event_group), topic);
+        addNotifyItem(fdbMakeGroupEvent(event_group), topic, flag);
     }
 };
 
@@ -453,7 +454,8 @@ public:
      */
     static void addNotifyItem(CFdbMsgSubscribeList &msg_list
                               , FdbMsgCode_t msg_code
-                              , const char *topic = 0);
+                              , const char *topic = 0
+                              , uint32_t flag = 0);
 
     /*
      * Build subscribe list before calling subscribe().
@@ -469,7 +471,8 @@ public:
      */
     static void addNotifyGroup(CFdbMsgSubscribeList &msg_list
                               , FdbEventGroup_t event_group = FDB_DEFAULT_GROUP
-                              , const char *topic = 0);
+                              , const char *topic = 0
+                              , uint32_t flag = 0);
 
     /*
      * Build update list to trigger update manually.
@@ -1036,7 +1039,8 @@ private:
     void subscribe(CFdbSession *session,
                    FdbMsgCode_t msg,
                    FdbObjectId_t obj_id,
-                   const char *topic);
+                   const char *topic,
+                   uint32_t flag);
 
     void unsubscribe(CFdbSession *session,
                      FdbMsgCode_t msg,

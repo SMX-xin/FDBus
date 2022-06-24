@@ -77,7 +77,7 @@ int main(int argc, char **argv)
         snprintf(url, sizeof(url), "svc://%s", argv[i + 1]);
         client_array[i] = fdb_client_create(argv[i + 1], 0);
         fdb_client_register_event_handle(client_array[i], &g_handles);
-        fdb_client_connect(client_array[i], url);
+        fdb_client_connect(client_array[i], url, 0);
     }
 
     uint8_t buffer[19];

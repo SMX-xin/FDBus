@@ -59,7 +59,7 @@ void fdb_client_register_event_handle(fdb_client_t *handle, const fdb_client_han
 LIB_EXPORT
 void fdb_client_destroy(fdb_client_t *handle);
 LIB_EXPORT
-fdb_bool_t fdb_client_connect(fdb_client_t *handle, const char *url);
+fdb_bool_t fdb_client_connect(fdb_client_t *handle, const char *url, int32_t timeout);
 LIB_EXPORT
 fdb_bool_t fdb_client_disconnect(fdb_client_t *handle);
 LIB_EXPORT

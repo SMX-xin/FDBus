@@ -37,6 +37,8 @@ fdb_datapool_t *fdb_dp_create(FdbDomainId_t domain_id, const char *pool_name, vo
 LIB_EXPORT
 void fdb_dp_destroy(fdb_datapool_t *handle);
 LIB_EXPORT
+void fdb_dp_enable_noreflect(fdb_datapool_t *handle, fdb_bool_t active);
+LIB_EXPORT
 fdb_bool_t fdb_dp_start(fdb_datapool_t *handle,
                         fdb_bool_t is_topic_owner,
                         fdb_bool_t is_topic_borrower);

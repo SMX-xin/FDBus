@@ -23,14 +23,15 @@ namespace fdbus {
 void CEventSubscribeHandle::subscribe(CFdbSession *session,
                                FdbMsgCode_t msg,
                                FdbObjectId_t obj_id,
-                               const char *topic)
+                               const char *topic,
+                               uint32_t flag)
 {
     if (!topic)
     {
         topic = "";
     }
     auto &subitem = mEventSubscribeTable[msg][session][obj_id][topic];
-    subitem.mUnused = 0;
+    subitem.mFlag = flag;
 }
 
 void CEventSubscribeHandle::unsubscribe(CFdbSession *session,
@@ -139,16 +140,30 @@ void CEventSubscribeHandle::unsubscribe(FdbObjectId_t obj_id)
     }
 }
 
-void CEventSubscribeHandle::broadcastOneMsg(CFdbSession *session,
-                                     CFdbMessage *msg,
-                                     CSubscribeItem &sub_item)
+bool CEventSubscribeHandle::broadcastOneMsg(CFdbSession *session,
+                                             CFdbMessage *msg,
+                                             CSubscribeItem &sub_item,
+                                             FdbSessionId_t sender_sid,
+                                             FdbObjectId_t sender_oid)
 {
-    session->sendMessage(msg);
+    // do not broadcast to the sender publishing the message. This is
+    // the case: client publish an event meanwhile it subscribed the
+    // same event. To avoid the event being received by itself, the
+    // client shall assert FDB_SUBFLAG_NO_REFLECT flag when subscribing
+    // the event.
+    if ( msg->isNoReflect() && (sub_item.mFlag & FDB_SUBFLAG_NO_REFLECT) &&
+            (sender_sid == session->sid()) && (sender_oid == msg->objectId()))
+    {
+        return false;
+    }
+    return session->sendMessage(msg);
 }
 
 bool CEventSubscribeHandle::broadcast(CFdbMessage *msg, FdbMsgCode_t event)
 {
     SubscribeTable_t &subscribe_table = mEventSubscribeTable;
+    auto sender_sid = msg->session();
+    auto sender_oid = msg->objectId();
 
     bool sent = false;
     auto it_sessions = subscribe_table.find(event);
@@ -170,7 +185,7 @@ bool CEventSubscribeHandle::broadcast(CFdbMessage *msg, FdbMsgCode_t event)
                 auto it_subitem = subitems.find(topic);
                 if (it_subitem != subitems.end())
                 {
-                    broadcastOneMsg(session, msg, it_subitem->second);
+                    broadcastOneMsg(session, msg, it_subitem->second, sender_sid, sender_oid);
                     sent = true;
                 }
                 /*
@@ -182,7 +197,7 @@ bool CEventSubscribeHandle::broadcast(CFdbMessage *msg, FdbMsgCode_t event)
                     auto it_subitem = subitems.find("");
                     if (it_subitem != subitems.end())
                     {
-                        broadcastOneMsg(session, msg, it_subitem->second);
+                        broadcastOneMsg(session, msg, it_subitem->second, sender_sid, sender_oid);
                         sent = true;
                     }
                 }
@@ -196,6 +211,8 @@ bool CEventSubscribeHandle::broadcast(CFdbMessage *msg, FdbMsgCode_t event)
 bool CEventSubscribeHandle::broadcast(CFdbMessage *msg, CFdbSession *session, FdbMsgCode_t event)
 {
     SubscribeTable_t &subscribe_table = mEventSubscribeTable;
+    auto sender_sid = msg->session();
+    auto sender_oid = msg->objectId();
 
     bool sent = false;
     auto it_sessions = subscribe_table.find(event);
@@ -212,13 +229,14 @@ bool CEventSubscribeHandle::broadcast(CFdbMessage *msg, CFdbSession *session, Fd
                 {
                     continue;
                 }
+
                 msg->updateObjectId(it_subitems->first); // send to the specific object.
                 auto topic = msg->topic().c_str();
                 auto &subitems = it_subitems->second;
                 auto it_subitem = subitems.find(topic);
                 if (it_subitem != subitems.end())
                 {
-                    broadcastOneMsg(session, msg, it_subitem->second);
+                    broadcastOneMsg(session, msg, it_subitem->second, sender_sid, sender_oid);
                     sent = true;
                 }
                 else if (topic[0] != '\0')
@@ -226,7 +244,7 @@ bool CEventSubscribeHandle::broadcast(CFdbMessage *msg, CFdbSession *session, Fd
                     auto it_subitem = subitems.find("");
                     if (it_subitem != subitems.end())
                     {
-                        broadcastOneMsg(session, msg, it_subitem->second);
+                        broadcastOneMsg(session, msg, it_subitem->second, sender_sid, sender_oid);
                         sent = true;
                     }
                 }

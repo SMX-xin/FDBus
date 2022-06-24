@@ -270,7 +270,7 @@ void fdb_client_destroy(fdb_client_t *handle)
     delete handle;
 }
 
-fdb_bool_t fdb_client_connect(fdb_client_t *handle, const char *url)
+fdb_bool_t fdb_client_connect(fdb_client_t *handle, const char *url, int32_t timeout)
 {
     if (!handle || !handle->native_handle)
     {
@@ -278,8 +278,8 @@ fdb_bool_t fdb_client_connect(fdb_client_t *handle, const char *url)
     }
     
     auto fdb_client = (CCClient *)handle->native_handle;
-    fdb_client->connect(url);
-    return fdb_true;
+    auto status = fdb_client->connect(url, timeout);
+    return status == CONNECTED ? fdb_true : fdb_false;
 }
 
 fdb_bool_t fdb_client_disconnect(fdb_client_t *handle)

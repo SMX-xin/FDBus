@@ -333,7 +333,7 @@ bool CFdbBaseObject::publishNoQueue(CFdbMessage *msg)
     else
     {
         msg->type(FDB_MT_BROADCAST);
-        broadcast(msg);
+        ret = broadcast(msg);
     }
     return ret;
 }
@@ -854,13 +854,15 @@ void CFdbBaseObject::doPublish(CBaseJob::Ptr &msg_ref)
     if (action == 1)
     {
         CFdbMessage out_msg(msg->code(), this, msg->topic().c_str(),
-                            FDB_INVALID_ID, FDB_INVALID_ID, msg->qos());
+                            msg->session(), FDB_INVALID_ID, msg->qos());
         if (out_msg.serialize(msg->getPayloadBuffer(), msg->getPayloadSize(), this))
         {
             out_msg.forceUpdate(msg->isForceUpdate());
-            out_msg.type(FDB_MT_PUBLISH);
+            out_msg.setNoReflect(true);
             published = broadcastMsg(&out_msg);
         }
+
+        onPublish(msg_ref);
 
         // check if auto-reply is required
         CFdbMessage::autoReply(msg_ref, FDB_ST_AUTO_REPLY_OK, "Automatically reply to publish request.");
@@ -874,8 +876,6 @@ void CFdbBaseObject::doPublish(CBaseJob::Ptr &msg_ref)
         msg->type(FDB_MT_SET_EVENT);
         doSetEvent(msg_ref);
     }
-
-    onPublish(msg_ref);
 }
 
 bool CFdbBaseObject::invoke(FdbSessionId_t receiver
@@ -1018,14 +1018,16 @@ bool CFdbBaseObject::subscribeSync(CFdbMsgSubscribeList &msg_list
 
 void CFdbBaseObject::addNotifyItem(CFdbMsgSubscribeList &msg_list
                                   , FdbMsgCode_t msg_code
-                                  , const char *topic)
+                                  , const char *topic
+                                  , uint32_t flag)
 {
-    msg_list.addNotifyItem(msg_code, topic);
+    msg_list.addNotifyItem(msg_code, topic, flag);
 }
 
 void CFdbBaseObject::addNotifyGroup(CFdbMsgSubscribeList &msg_list
                                     , FdbEventGroup_t event_group
-                                    , const char *topic)
+                                    , const char *topic
+                                    , uint32_t flag)
 {
     msg_list.addNotifyGroup(event_group, topic);
 }
@@ -1047,11 +1049,12 @@ void CFdbBaseObject::addTriggerItem(CFdbMsgTriggerList &msg_list
 void CFdbBaseObject::subscribe(CFdbSession *session,
                                FdbMsgCode_t msg,
                                FdbObjectId_t obj_id,
-                               const char *topic)
+                               const char *topic,
+                               uint32_t flag)
 {
     CEventSubscribeHandle &subscribe_handle = fdbIsGroup(msg) ?
                                               mGroupSubscribeHandle : mEventSubscribeHandle;
-    subscribe_handle.subscribe(session, msg, obj_id, topic);
+    subscribe_handle.subscribe(session, msg, obj_id, topic, flag);
 }
 
 void CFdbBaseObject::unsubscribe(CFdbSession *session,
@@ -1984,7 +1987,7 @@ bool CFdbBaseObject::subscribeEvents(const tEvtHandleTbl &events,
     CFdbMsgSubscribeList subscribe_list;
     for (auto it = events.begin(); it != events.end(); ++it)
     {
-        addNotifyItem(subscribe_list, it->mCode, it->mTopic.c_str());
+        subscribe_list.addNotifyItem(it->mCode, it->mTopic.c_str(), it->mFlag);
     }
     return subscribeNoQueue(subscribe_list, new CAFCSubscribeMsg(reg_handle));
 }

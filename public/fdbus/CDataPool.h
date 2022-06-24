@@ -143,6 +143,18 @@ public:
         return mDomainId;
     }
 
+    // once enabled, events published by yourself will not be received even though the
+    // events are subscribed.
+    void enableNoReflect(bool active)
+    {
+        mNoReflect = active;
+    }
+
+    bool isNoReflectEnabled() const
+    {
+        return mNoReflect;
+    }
+
 private:
     typedef void (CDataPool::*tRemoteCallback)(CBaseJob::Ptr &msg_ref);
     typedef std::list<CDpClient *> tDpClientTbl;
@@ -159,6 +171,7 @@ private:
     CFdbBaseContext *mContext;
     CBaseNotificationCenter<CTopicAvailableInfo> mTopicAvailableNtfCenter;
     CServiceMonitor *mSvcMonitor;
+    bool mNoReflect;
 
     void connect(FdbMsgAddressList &msg_addr_list);
     CDpClient *findClient(const char *host_name, const char *svc_name, FdbInstanceId_t instance_id);

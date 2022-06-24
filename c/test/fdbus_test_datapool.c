@@ -19,6 +19,8 @@
 #include <string.h>
 #define FDB_LOG_TAG "FDB-SVC"
 #include <fdbus/fdbus_clib.h>
+#define FDB_CREATE_ALL_TEST 1
+#define FDB_SUBSCRIBE_ALL_TEST 0
 
 static const FdbDomainId_t fdb_domains[] = {0, 1, 2};
 static const char *fdb_topic_set_a[] = {"topic1", "topic2", "topic3", "topic4"};
@@ -55,28 +57,38 @@ int main(int argc, char **argv)
     for (int i = 0; i < Fdb_Num_Elems(fdb_domains); ++i)
     {
         data_pools[i] = fdb_dp_create(fdb_domains[i], "c-lib-datapool", 0);
+        //fdb_dp_enable_noreflect(data_pools[i], fdb_true);
         fdb_dp_start(data_pools[i], fdb_true, fdb_true);
     }
 
-    const char *init_data = "initial topic value";
     for (int i = 0; i < Fdb_Num_Elems(fdb_domains); ++i)
     {
+#if FDB_CREATE_ALL_TEST
+        //fdb_dp_create_data(data_pools[i], fdb_on_data_request);
+        fdb_dp_create_data(data_pools[i], 0);
+#else
+        const char *init_data = "initial topic value";
         const char **own_topic_set = fdb_test_mode == 0 ? fdb_topic_set_a : fdb_topic_set_b;
         for (int j = 0; j < Fdb_Num_Elems(fdb_topic_set_ids); ++j)
         {
             fdb_dp_create_data_ic(data_pools[i], fdb_topic_set_ids[j], own_topic_set[j],
                                   fdb_on_data_request, (const uint8_t *)init_data, strlen(init_data) + 1);
         }
+#endif
     }
 
     for (int i = 0; i < Fdb_Num_Elems(fdb_domains); ++i)
     {
+#if FDB_SUBSCRIBE_ALL_TEST
+        fdb_dp_subscribe_data(data_pools[i], fdb_on_data_publish);
+#else
         const char **borrow_topic_set = fdb_test_mode == 0 ? fdb_topic_set_b : fdb_topic_set_a;
         for (int j = 0; j < Fdb_Num_Elems(fdb_topic_set_ids); ++j)
         {
             fdb_dp_subscribe_data_ic(data_pools[i], fdb_topic_set_ids[j], borrow_topic_set[j],
                                      fdb_on_data_publish);
         }
+#endif
     }
 
     const char *publish_data = "published data";
@@ -87,10 +99,10 @@ int main(int argc, char **argv)
             const char **borrow_topic_set = fdb_test_mode == 0 ? fdb_topic_set_b : fdb_topic_set_a;
             for (int j = 0; j < Fdb_Num_Elems(fdb_topic_set_ids); ++j)
             {
-                fdb_dp_publish_data_ic(data_pools[i], fdb_topic_set_ids[j] + fdb_domains[i] * 100, borrow_topic_set[j],
+                fdb_dp_publish_data_ic(data_pools[i], fdb_topic_set_ids[j], borrow_topic_set[j],
                                        (const uint8_t *)publish_data, strlen(publish_data) + 1, fdb_true, FDB_QOS_RELIABLE);
             }
         }
-        sysdep_sleep(3000);
+        sysdep_sleep(1000);
     }
 }

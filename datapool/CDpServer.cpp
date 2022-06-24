@@ -97,8 +97,7 @@ bool CDpServer::publishData(CFdbMessage *msg)
         return false;
     }
 
-    publishNoQueue(msg);
-    return true;
+    return publishNoQueue(msg);
 }
 
 bool CDpServer::createData(FdbMsgCode_t topic_id,

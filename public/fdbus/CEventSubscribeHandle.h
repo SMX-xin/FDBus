@@ -22,6 +22,9 @@
 #include <string>
 #include "common_defs.h"
 
+// bit fields for 'flag'
+#define FDB_SUBFLAG_NO_REFLECT      (1 << 0)
+
 namespace ipc {
 namespace fdbus {
 class CFdbSession;
@@ -36,14 +39,15 @@ class CEventSubscribeHandle
 public:
     struct CSubscribeItem
     {
-        uint8_t mUnused;
+        uint32_t mFlag;
     };
     typedef std::map<std::string, CSubscribeItem> SubItemTable_t;
     typedef std::map<FdbObjectId_t, SubItemTable_t> ObjectTable_t;
     typedef std::map<CFdbSession *, ObjectTable_t> SessionTable_t;
     typedef std::map<FdbMsgCode_t, SessionTable_t> SubscribeTable_t;
 
-    void subscribe(CFdbSession *session, FdbMsgCode_t msg, FdbObjectId_t obj_id, const char *topic);
+    void subscribe(CFdbSession *session, FdbMsgCode_t msg, FdbObjectId_t obj_id,
+                    const char *topic, uint32_t flag);
     void unsubscribe(CFdbSession *session, FdbMsgCode_t msg, FdbObjectId_t obj_id,
                      const char *topic);
     void unsubscribe(CFdbSession *session);
@@ -59,8 +63,8 @@ public:
                            tSubscribedSessionSets &session_tbl);
 private:
     SubscribeTable_t mEventSubscribeTable;
-    void broadcastOneMsg(CFdbSession *session, CFdbMessage *msg,
-                         CSubscribeItem &sub_item);
+    bool broadcastOneMsg(CFdbSession *session, CFdbMessage *msg, CSubscribeItem &sub_item,
+                         FdbSessionId_t sender_sid, FdbObjectId_t sender_oid);
 };
 
 }

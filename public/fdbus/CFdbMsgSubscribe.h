@@ -29,7 +29,8 @@ class CFdbMsgSubscribeItem : public IFdbParcelable
 {
 public:
     CFdbMsgSubscribeItem()
-        : mOptions(0)
+        : mFlag(0)
+        , mOptions(0)
     {
     }
     int32_t msg_code() const
@@ -53,9 +54,17 @@ public:
         mFilter.assign(topic);
         mOptions |= mMaskFilter;
     }
+    uint32_t flag() const
+    {
+        return mFlag;
+    }
+    void set_flag(uint32_t flag)
+    {
+        mFlag = flag;
+    }
     void serialize(CFdbSimpleSerializer &serializer) const
     {
-        serializer << mCode << mOptions;
+        serializer << mCode << mFlag << mOptions;
         if (mOptions & mMaskFilter)
         {
             serializer << mFilter;
@@ -63,7 +72,7 @@ public:
     }
     void deserialize(CFdbSimpleDeserializer &deserializer)
     {
-        deserializer >> mCode >> mOptions;
+        deserializer >> mCode >> mFlag >> mOptions;
         if (mOptions & mMaskFilter)
         {
             deserializer >> mFilter;
@@ -79,6 +88,7 @@ protected:
 private:
     int32_t mCode;
     std::string mFilter;
+    uint32_t mFlag;
     uint8_t mOptions;
         static const uint8_t mMaskFilter = 1 << 0;
 };

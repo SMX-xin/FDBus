@@ -274,10 +274,10 @@ class FdbusClient(object):
     # public method
     # connect to server
     # @url - address of the server in format 'svc://server_name
-    def connect(self, url):
+    def connect(self, url, timeout = -1):
         global fdb_clib
-        fdb_clib.fdb_client_connect.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
-        fdb_clib.fdb_client_connect(self.native, castToCChar(url))
+        fdb_clib.fdb_client_connect.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+        fdb_clib.fdb_client_connect(self.native, castToCChar(url), timeout)
 
     # public method
     # disconnect with server
@@ -1247,13 +1247,13 @@ class FdbusDataPool(object):
         fdb_clib.fdb_dp_create_data.argtypes = [ctypes.c_void_p,
                                                    fdb_data_change_fn_t]
         fdb_clib.fdb_dp_create_data(self.native,
-                                            on_data_change_callback.getDatayCallback())
+                                            on_data_change_callback.getDataChangeCallback())
 
     def subscribeAllData(self, on_data_notify_callback):
         global fdb_clib
         self.data_notify_callbacks.append(on_data_notify_callback)
         fdb_clib.fdb_dp_subscribe_data.argtypes = [ctypes.c_void_p,
                                                    fdb_data_notify_fn_t]
-        fdb_clib.fdb_dp_subscribe_data_ic(self.native,
+        fdb_clib.fdb_dp_subscribe_data(self.native,
                                           on_data_notify_callback.getDataNotifyCallback())
 

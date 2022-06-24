@@ -369,7 +369,7 @@ void CFdbSession::doSubscribeReq(CFdbMessageHeader &head, bool subscribe)
                 // if fail on authentication, unable to subscribe
                 if (mContainer->owner()->onGetEventAuthentication(msg, this))
                 {
-                    object->subscribe(this, code, object_id, topic);
+                    object->subscribe(this, code, object_id, topic, sub_item->flag());
                 }
                 else
                 {

@@ -212,6 +212,7 @@ private:
 #define MSG_FLAG_FORCE_UPDATE       (1 << 8)
 
 #define MSG_FLAG_HEAD_OK            (1 << (MSG_LOCAL_FLAG_SHIFT + 0))
+#define MSG_FLAG_NO_REFLECT         (1 << (MSG_LOCAL_FLAG_SHIFT + 1))
 #define MSG_FLAG_REPLIED            (1 << (MSG_LOCAL_FLAG_SHIFT + 2))
 #define MSG_FLAG_ENABLE_LOG         (1 << (MSG_LOCAL_FLAG_SHIFT + 3))
 #define MSG_FLAG_EXTERNAL_BUFFER    (1 << (MSG_LOCAL_FLAG_SHIFT + 4))
@@ -455,6 +456,23 @@ public:
     bool isForceUpdate() const
     {
         return !!(mFlag & MSG_FLAG_FORCE_UPDATE);
+    }
+
+    void setNoReflect(bool active)
+    {
+        if (active)
+        {
+            mFlag |= MSG_FLAG_NO_REFLECT;
+        }
+        else
+        {
+            mFlag &= ~MSG_FLAG_NO_REFLECT;
+        }
+    }
+
+    bool isNoReflect() const
+    {
+        return !!(mFlag & MSG_FLAG_NO_REFLECT);
     }
 
     void qos(EFdbQOS qos)

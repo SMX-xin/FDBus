@@ -89,7 +89,7 @@ bool CMsgHandleTbl::add(FdbMsgCode_t code, tDispatcherCallbackFn callback,
 }
 
 bool CEvtHandleTbl::add(FdbMsgCode_t code, tDispatcherCallbackFn callback,
-                        CBaseWorker *worker, const char *topic)
+                        CBaseWorker *worker, const char *topic, uint32_t flag)
 {
     if (!callback)
     {
@@ -104,13 +104,14 @@ bool CEvtHandleTbl::add(FdbMsgCode_t code, tDispatcherCallbackFn callback,
         item.mTopic = topic;
     }
     item.mWorker = worker;
+    item.mFlag = flag;
     return true;
 }
 
 bool CEvtHandleTbl::addGroup(FdbMsgCode_t group, tDispatcherCallbackFn callback,
-                             CBaseWorker *worker, const char *topic)
+                             CBaseWorker *worker, const char *topic, uint32_t flag)
 {
-    return add(fdbMakeGroupEvent(group), callback, worker, topic);
+    return add(fdbMakeGroupEvent(group), callback, worker, topic, flag);
 }
 
 bool CBaseEventDispatcher::processMessage(CBaseJob::Ptr &msg_ref,
@@ -215,11 +216,18 @@ void CBaseEventDispatcher::dumpEvents(tEvtHandleTbl &event_table)
         auto &topics = it_topics->second;
         for (auto it_callbacks = topics.begin(); it_callbacks != topics.end(); ++it_callbacks)
         {
-            const char *topic = it_callbacks->first.c_str();
-            event_table.resize(event_table.size() + 1);
-            auto &item = event_table.back();
-            item.mCode = code;
-            item.mTopic = topic;
+            auto &regids = it_callbacks->second;
+            auto it_regid = regids.begin();
+            if (it_regid != regids.end())
+            {
+                const char *topic = it_callbacks->first.c_str();
+                event_table.resize(event_table.size() + 1);
+                auto &item = event_table.back();
+                item.mCode = code;
+                item.mTopic = topic;
+                // flag is obtained from the first subscription!!!
+                item.mFlag = it_regid->second.mFlag;
+            }
         }
     }
 }

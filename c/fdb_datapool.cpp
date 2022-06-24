@@ -37,6 +37,16 @@ void fdb_dp_destroy(fdb_datapool_t *handle)
 {
 }
 
+void fdb_dp_enable_noreflect(fdb_datapool_t *handle, fdb_bool_t active)
+{
+    if (!handle || !handle->native_handle)
+    {
+        return;
+    }
+    auto fdb_datapool = (CDataPool *)handle->native_handle;
+    fdb_datapool->enableNoReflect(!!active);
+}
+
 fdb_bool_t fdb_dp_start(fdb_datapool_t *handle,
                         fdb_bool_t is_topic_owner,
                         fdb_bool_t is_topic_borrower)

@@ -50,6 +50,7 @@ CDataPool::CDataPool(FdbDomainId_t domain_id, const char *name)
     , mHandleWorker(0)
     , mContext(0)
     , mSvcMonitor(0)
+    , mNoReflect(false)
 {
 }
 

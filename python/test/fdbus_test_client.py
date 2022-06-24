@@ -82,7 +82,7 @@ while True:
         song_id += 1
         #client_list[i].invoke_async(200, 'hello, world')
         client_list[i].invoke_async(ex.REQ_METADATA, req.SerializeToString())
-        time.sleep(1)
+        time.sleep(0.1)
 
         req.id = song_id
         song_id += 1
@@ -94,11 +94,11 @@ while True:
      
         fdbus.releaseReturnMsg(msg)
         fdbus.FDB_LOG_E('fdb_py_clt', 'name: ', 'sdcard', 'size', 1000)
-        time.sleep(1)
+        time.sleep(0.1)
 
         req.id = song_id
         song_id += 1
         #client_list[i].invoke_async(200, 'hello, world')
         client_list[i].invoke_callback(cb, ex.REQ_METADATA, req.SerializeToString())
-        time.sleep(1)
+        time.sleep(0.1)
 

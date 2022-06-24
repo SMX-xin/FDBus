@@ -131,6 +131,7 @@ struct CEvtHandleItem
     tDispatcherCallbackFn mCallback;
     std::string mTopic;
     CBaseWorker *mWorker;
+    uint32_t mFlag;
 };
 typedef std::vector<CEvtHandleItem> tEvtHandleTbl;
 typedef std::vector<CEvtHandleItem *>tEvtHandlePtrTbl;
@@ -144,9 +145,9 @@ class CEvtHandleTbl
 {
 public:
     bool add(FdbMsgCode_t code, tDispatcherCallbackFn callback,
-             CBaseWorker *worker = 0, const char *topic = "");
+             CBaseWorker *worker = 0, const char *topic = "", uint32_t flag = 0);
     bool addGroup(FdbMsgCode_t group, tDispatcherCallbackFn callback,
-             CBaseWorker *worker = 0, const char *topic = "");
+             CBaseWorker *worker = 0, const char *topic = "", uint32_t flag = 0);
     const tEvtHandleTbl &getEvtHandleTbl() const
     {
         return mTable;

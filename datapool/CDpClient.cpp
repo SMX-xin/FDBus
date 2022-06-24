@@ -114,7 +114,10 @@ bool CDpClient::subscribeData(FdbMsgCode_t topic_id, const char *topic,
         auto publish_listener = *it_func;
         evt_tbl.add(topic_id, [pool, publish_listener](CBaseJob::Ptr &msg_ref, CFdbBaseObject *obj){
                 publish_listener(msg_ref, pool);
-                }, worker(), topic);
+                },
+                worker(),
+                topic,
+                pool->isNoReflectEnabled() ? FDB_SUBFLAG_NO_REFLECT : 0);
         doRegisterEventHandle(evt_tbl, 0);
         mPool->saveSubscribeHandleForClient(this, topic_id, topic, publish_listener);
     }

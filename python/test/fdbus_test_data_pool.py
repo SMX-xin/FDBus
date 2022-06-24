@@ -4,6 +4,10 @@ import fdbus
 import sys
 import os
 import time
+import json
+
+create_all_data = 0
+subscribe_all_data = 0
 
 class myDataChangeClosure(fdbus.DataChangeClosure):
     def __init__(self, dp):
@@ -45,22 +49,29 @@ for dp in dp_list:
         own_topic_set = fdb_topic_set_a
     else:
         own_topic_set = fdb_topic_set_b
-    i = 0
-    for id in fdb_topic_set_ids:
-        dp.createData(id, own_topic_set[i], myDataChangeClosure(dp), init_data)
-        i += 1
+    if create_all_data:
+        dp.createAllData(myDataChangeClosure(dp))
+    else:
+        i = 0
+        for id in fdb_topic_set_ids:
+            dp.createData(id, own_topic_set[i], myDataChangeClosure(dp), init_data)
+            i += 1
 
 for dp in dp_list:
     if fdb_test_mode == '0':
         borrow_topic_set = fdb_topic_set_b
     else:
         borrow_topic_set = fdb_topic_set_a
-    i = 0
-    for id in fdb_topic_set_ids:
-        dp.subscribeData(id, borrow_topic_set[i], myDataNotifyClosure(dp))
-        i += 1
+    if subscribe_all_data:
+        dp.subscribeAllData( myDataNotifyClosure(dp))
+    else:
+        i = 0
+        for id in fdb_topic_set_ids:
+            dp.subscribeData(id, borrow_topic_set[i], myDataNotifyClosure(dp))
+            i += 1
 
 publish_data = 'published data'
+data = {'key1' : 'value1', 'key2' : 'value2'}
 while True:
     for dp in dp_list:
         if fdb_test_mode == '0':
@@ -69,7 +80,7 @@ while True:
             borrow_topic_set = fdb_topic_set_a
         i = 0
         for id in fdb_topic_set_ids:
-            dp.publishData(id, borrow_topic_set[i], fdbus.castToCChar(publish_data))
+            dp.publishData(id, borrow_topic_set[i], fdbus.castToCChar(json.dumps(data)))
             i += 1
         time.sleep(0.1)
 
