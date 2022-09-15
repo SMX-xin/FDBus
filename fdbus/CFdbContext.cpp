@@ -75,7 +75,10 @@ CFdbContext *CFdbContext::getInstance()
         // In constructor:
         // mInstance will be assigned;
         // mInstanceMutex will be unlocked.
-        new CFdbContext();
+        if (!mInstance)
+        {
+            new CFdbContext();
+        }
     }
     return mInstance;
 }
