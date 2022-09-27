@@ -426,10 +426,7 @@ private:
     bool addConnectedSession(CFdbSessionContainer *socket, CFdbSession *session);
     void deleteConnectedSession(CFdbSession *session);
 
-    FdbEndpointId_t registerSelf();
-    void unregisterSelf();
     void destroySelf(bool prepare);
-    void callRegisterEndpoint(CBaseWorker *worker, CMethodJob<CBaseEndpoint> *job, CBaseJob::Ptr &ref);
     void callDestroyEndpoint(CBaseWorker *worker, CMethodJob<CBaseEndpoint> *job, CBaseJob::Ptr &ref);
     CFdbBaseObject *findObject(FdbObjectId_t obj_id, bool server_only);
     bool importTokens(const CFdbParcelableArray<std::string> &in_tokens);
@@ -460,7 +457,6 @@ private:
     friend class CFdbBaseObject;
     friend class CServerSocket;
     friend class CClientSocket;
-    friend class CRegisterJob;
     friend class CDestroyJob;
     friend class CLogProducer;
     friend class CKickOutSessionJob;

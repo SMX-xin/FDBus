@@ -18,10 +18,16 @@
 #ifndef _CFDBBASECONTEXT_H_
 #define _CFDBBASECONTEXT_H_
 
+//#define CONFIG_CREATE_EP_ASYNC
+
 #include "common_defs.h"
 #include "CEntityContainer.h"
 #include "CBaseWorker.h"
 #include "CMethodLoopTimer.h"
+#include "CMethodJob.h"
+#if defined(CONFIG_CREATE_EP_ASYNC)
+#include <mutex>
+#endif
 
 namespace ipc {
 namespace fdbus {
@@ -38,8 +44,6 @@ public:
     bool startHouseKeeping(uint32_t flag = 0, int32_t housekeeping_interval = -1);
 
     CBaseEndpoint *getEndpoint(FdbEndpointId_t server_id);
-    FdbEndpointId_t registerEndpoint(CBaseEndpoint *endpoint);
-    void unregisterEndpoint(CBaseEndpoint *endpoint);
     bool serverAlreadyRegistered(CBaseEndpoint *endpoint);
     tEndpointContainer &getEndpoints()
     {
@@ -55,6 +59,8 @@ public:
     }
 
     void enableHosekeeping(int32_t housekeeping_interval = 0);
+    FdbEndpointId_t registerEndpoint(CBaseEndpoint *endpoint);
+    void unregisterEndpoint(CBaseEndpoint *endpoint);
 
 protected:
     FdbContextId_t mCtxId;
@@ -63,6 +69,9 @@ protected:
 
 private:
     tEndpointContainer mEndpointContainer;
+#if defined(CONFIG_CREATE_EP_ASYNC)
+    std::mutex mContainerMutex;
+#endif
     void regularHouseKeeping(CMethodLoopTimer<CFdbBaseContext> *timer);
     class CHouseKeepingTimer : public CMethodLoopTimer<CFdbBaseContext>
     {
@@ -74,6 +83,12 @@ private:
         }
     };
     CHouseKeepingTimer mHoseKeepingTimer;
+    FdbEndpointId_t doRegisterEndpoint(CBaseEndpoint *endpoint);
+    void doUnregisterEndpoint(CBaseEndpoint *endpoint);
+    void callRegisterEndpoint(CBaseWorker *worker, CMethodJob<CFdbBaseContext> *job, CBaseJob::Ptr &ref);
+
+    friend class CRegisterJob;
+    friend class CBaseEndpoint;
 };
 
 }

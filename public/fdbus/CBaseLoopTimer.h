@@ -98,7 +98,7 @@ public:
      * @return true: success
      * @note attach() should be called before calling this function
      */
-    bool attach(CBaseWorker *worker, bool enb = true);
+    bool attach(CBaseWorker *worker, bool enb = true, bool sync = true);
 
     /*
      * Obtain worker the timer is attached

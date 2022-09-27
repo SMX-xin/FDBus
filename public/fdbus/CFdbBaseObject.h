@@ -594,16 +594,11 @@ public:
     /*
      * Connect a client object to endpoint.
      *      @endpoint - the endpoint connect to
-     *      @sid - The session via which request are sent by the client object.
-     *          If set to FDB_INVALID_ID, a default session is selected. Usually
-     *          this argument is set when a client object is created by a server
-     *          endpoint.
      *      @oid - specify id of the object. If FDB_INVALID_ID, object id is
      *          allocated dynamically
      *      @return - id of the object
      */
-    FdbObjectId_t connect(CBaseEndpoint *endpoint, FdbObjectId_t oid = FDB_INVALID_ID,
-                          FdbSessionId_t sid = FDB_INVALID_ID);
+    FdbObjectId_t connect(CBaseEndpoint *endpoint, FdbObjectId_t oid = FDB_INVALID_ID);
 
     void unbind();
     void disconnect();
@@ -845,10 +840,6 @@ public:
     {
         mOnlineChannelType = type;
     }
-     FdbSessionId_t getFixedSession()
-    {
-        return mFixedSid;
-    }
 
     tRegEntryId registerConnNotification(tConnCallbackFn callback, CBaseWorker *worker = 0);
 
@@ -1026,7 +1017,6 @@ private:
     CEventSubscribeHandle mGroupSubscribeHandle;
     FdbObjectId_t mObjId;
     EFdbEndpointRole mRole;
-    FdbSessionId_t mFixedSid;
     CEventCache mEventCache;
 
     CFdbEventDispatcher mEventDispather;
@@ -1081,7 +1071,7 @@ private:
     FdbObjectId_t addToEndpoint(CBaseEndpoint *endpoint, FdbObjectId_t obj_id);
     void removeFromEndpoint();
     FdbObjectId_t doBind(CBaseEndpoint *endpoint, FdbObjectId_t obj_id); // Server object
-    FdbObjectId_t doConnect(CBaseEndpoint *endpoint, FdbObjectId_t obj_id, FdbSessionId_t sid); // Client object
+    FdbObjectId_t doConnect(CBaseEndpoint *endpoint, FdbObjectId_t obj_id); // Client object
     void doUnbind();
     void doDisconnect();
     void notifyOnline(CFdbSession *session, bool is_first);
