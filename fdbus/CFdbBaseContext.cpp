@@ -72,33 +72,35 @@ CBaseEndpoint *CFdbBaseContext::getEndpoint(FdbEndpointId_t endpoint_id)
     return endpoint;
 }
 
-FdbEndpointId_t CFdbBaseContext::registerEndpoint(CBaseEndpoint *endpoint)
+FdbEndpointId_t CFdbBaseContext::doRegisterEndpoint(CBaseEndpoint *endpoint)
 {
     auto id = endpoint->epid();
-    if (mEndpointContainer.findEntry(endpoint))
-    {
-        return id;
-    }
     if (fdbValidFdbId(id))
     {
-        CBaseEndpoint *registered_endpoint = 0;
-        mEndpointContainer.retrieveEntry(id, registered_endpoint);
-        if (!registered_endpoint)
+        if (mEndpointContainer.findEntry(endpoint))
         {
-            return FDB_INVALID_ID;
+            return id;
         }
     }
     else
     {
+#if defined(CONFIG_CREATE_EP_ASYNC)
+        {
+            std::lock_guard<std::mutex> _l(mContainerMutex);
+            id = mEndpointContainer.allocateEntityId();
+        }
+#else
         id = mEndpointContainer.allocateEntityId();
+#endif
         endpoint->epid(id);
-        mEndpointContainer.insertEntry(id, endpoint);
-        endpoint->enableMigrate(true);
     }
+
+    mEndpointContainer.insertEntry(id, endpoint);
+    endpoint->enableMigrate(true);
     return id;
 }
 
-void CFdbBaseContext::unregisterEndpoint(CBaseEndpoint *endpoint)
+void CFdbBaseContext::doUnregisterEndpoint(CBaseEndpoint *endpoint)
 {
     CBaseEndpoint *self = 0;
     auto it = mEndpointContainer.retrieveEntry(endpoint->epid(), self);
@@ -108,6 +110,63 @@ void CFdbBaseContext::unregisterEndpoint(CBaseEndpoint *endpoint)
         endpoint->epid(FDB_INVALID_ID);
         mEndpointContainer.deleteEntry(it);
     }
+}
+
+class CRegisterJob : public CMethodJob<CFdbBaseContext>
+{
+public:
+    CRegisterJob(CFdbBaseContext *object, CBaseEndpoint *endpoint, bool do_register)
+        : CMethodJob<CFdbBaseContext>(object, &CFdbBaseContext::callRegisterEndpoint, JOB_FORCE_RUN)
+        , mEndpoint(endpoint)
+        , mDoRegister(do_register)
+    {
+    }
+
+    CBaseEndpoint *mEndpoint;
+    bool mDoRegister;
+};
+
+void CFdbBaseContext::callRegisterEndpoint(CBaseWorker *worker,
+                CMethodJob<CFdbBaseContext> *job, CBaseJob::Ptr &ref)
+{
+    auto the_job = fdb_dynamic_cast_if_available<CRegisterJob *>(job);
+    if (the_job)
+    {
+        if (the_job->mDoRegister)
+        {
+            doRegisterEndpoint(the_job->mEndpoint);
+        }
+        else
+        {
+            doUnregisterEndpoint(the_job->mEndpoint);
+        }
+    }
+}
+
+FdbEndpointId_t CFdbBaseContext::registerEndpoint(CBaseEndpoint *endpoint)
+{
+    auto id = endpoint->epid();
+    if (fdbValidFdbId(id))
+    {
+        return id;
+    }
+#if defined(CONFIG_CREATE_EP_ASYNC)
+    {
+        std::lock_guard<std::mutex> _l(mContainerMutex);
+        id = mEndpointContainer.allocateEntityId();
+    }
+    endpoint->epid(id);
+    sendAsyncEndeavor(new CRegisterJob(this, endpoint, true));
+#else
+    sendSyncEndeavor(new CRegisterJob(this, endpoint, true));
+    id = endpoint->epid(); // retrieve the id since it is created at the sync call
+#endif
+    return id;
+}
+
+void CFdbBaseContext::unregisterEndpoint(CBaseEndpoint *endpoint)
+{
+    sendSyncEndeavor(new CRegisterJob(this, endpoint, false));
 }
 
 bool CFdbBaseContext::serverAlreadyRegistered(CBaseEndpoint *endpoint)

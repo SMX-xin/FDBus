@@ -224,7 +224,7 @@ private:
     bool mAttach;
     bool mEnable;
 };
-bool CBaseLoopTimer::attach(CBaseWorker *worker, bool enb)
+bool CBaseLoopTimer::attach(CBaseWorker *worker, bool enb, bool sync)
 {
     if (mWorker)
     {
@@ -255,7 +255,9 @@ bool CBaseLoopTimer::attach(CBaseWorker *worker, bool enb)
             }
             else
             {
-                if (!mWorker->sendSync(new CAttachTimerJob(this, false, enb)))
+                bool ret = sync ? mWorker->sendSync(new CAttachTimerJob(this, false, enb)) :
+                                  mWorker->sendAsync(new CAttachTimerJob(this, false, enb));
+                if (!ret)
                 {
                     return false;
                 }
@@ -272,7 +274,9 @@ bool CBaseLoopTimer::attach(CBaseWorker *worker, bool enb)
         }
         else
         {
-            if (!worker->sendSync(new CAttachTimerJob(this, true, enb)))
+            bool ret = sync ? worker->sendSync(new CAttachTimerJob(this, true, enb)) :
+                              worker->sendAsync(new CAttachTimerJob(this, true, enb));
+            if (!ret)
             {
                 mWorker = 0;
                 return false;
@@ -382,7 +386,7 @@ private:
     bool mEnable;
     CFdEventLoop *mLoop;
 };
-bool CBaseFdWatch::attach(CBaseWorker *worker, bool enb)
+bool CBaseFdWatch::attach(CBaseWorker *worker, bool enb, bool sync)
 {
     if (mWorker)
     {
@@ -425,7 +429,9 @@ bool CBaseFdWatch::attach(CBaseWorker *worker, bool enb)
             }
             else
             {
-                if (!mWorker->sendSync(new CAttachWatchJob(this, false, enb, loop)))
+                bool ret = sync ? mWorker->sendSync(new CAttachWatchJob(this, false, enb, loop)) :
+                                  mWorker->sendAsync(new CAttachWatchJob(this, false, enb, loop));
+                if (!ret)
                 {
                     return false;
                 }
@@ -454,7 +460,9 @@ bool CBaseFdWatch::attach(CBaseWorker *worker, bool enb)
         }
         else
         {
-            if (!mWorker->sendSync(new CAttachWatchJob(this, true, enb, loop)))
+            bool ret = sync ? mWorker->sendSync(new CAttachWatchJob(this, true, enb, loop)) :
+                              mWorker->sendAsync(new CAttachWatchJob(this, true, enb, loop));
+            if (!ret)
             {
                 mWorker = 0;
                 return false;

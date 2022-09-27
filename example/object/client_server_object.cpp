@@ -27,8 +27,7 @@
 using namespace ipc::fdbus;
 
 #define OBJ_FROM_SERVER_TO_CLIENT   1
-#define FDB_NUM_OF_OBJECT_CLIENT    2
-#define FDB_NUM_OF_OBJECT_SERVER    2
+#define FDB_NUM_OF_CLIENT_OBJECT    8
 #define FDB_SHUTDOWN_TEST           0
 
 #if 1
@@ -120,7 +119,7 @@ public:
         : T(name, worker, context)
     {
         mTimer = new CBroadcastTimer<T>(this);
-        mTimer->attach(&main_worker, false);
+        mTimer->attach(&main_worker, false, false);
     }
     ~CMyServer()
     {
@@ -291,7 +290,7 @@ public:
         : T(name, worker, context)
     {
         mTimer = new CInvokeTimer<T>(this);
-        mTimer->attach(&main_worker, false);
+        mTimer->attach(&main_worker, false, false);
     }
     ~CMyClient()
     {
@@ -529,16 +528,13 @@ void CMyServer<T>::onOnline(const CFdbOnlineInfo &info)
     if (this->isPrimary())
     {
 #ifdef OBJ_FROM_SERVER_TO_CLIENT
-        for (int j = 0; j < FDB_NUM_OF_OBJECT_CLIENT; ++j)
+        for (int j = 0; j < FDB_NUM_OF_CLIENT_OBJECT; ++j)
         {
             char obj_id[64];
             sprintf(obj_id, "obj%u", j);
             std::string obj_name = this->name() + obj_id;
-            for (int k = 0; k < FDB_NUM_OF_OBJECT_SERVER; ++k)
-            {
-                auto obj = new CMyClient<CFdbBaseObject>(obj_name.c_str(), &mediaplayer_worker);
-                obj->connect(this->endpoint(), 1000 + k, info.mSid);
-            }
+            auto obj = new CMyClient<CFdbBaseObject>(obj_name.c_str(), &mediaplayer_worker);
+            obj->connect(this->endpoint(), 1000 + j);
         }
 #endif
     }
@@ -576,16 +572,13 @@ void CMyClient<T>::onOnline(const CFdbOnlineInfo &info)
         obj->connect(dynamic_cast<CBaseEndpoint *>(this), 2);
 #endif
 #ifndef OBJ_FROM_SERVER_TO_CLIENT
-        for (int j = 0; j < FDB_NUM_OF_OBJECT_CLIENT; ++j)
+        for (int j = 0; j < FDB_NUM_OF_CLIENT_OBJECT; ++j)
         {
             char obj_id[64];
             sprintf(obj_id, "obj%u", j);
             std::string obj_name = this->name() + obj_id;
-            for (int k = 0; k < FDB_NUM_OF_OBJECT_SERVER; ++k)
-            {
-                auto obj = new CMyClient<CFdbBaseObject>(obj_name.c_str(), &mediaplayer_worker);
-                obj->connect(this->endpoint(), 1000 + k);
-            }
+            auto obj = new CMyClient<CFdbBaseObject>(obj_name.c_str(), &mediaplayer_worker);
+            obj->connect(this->endpoint(), 1000 + j);
         }
 #endif
     }

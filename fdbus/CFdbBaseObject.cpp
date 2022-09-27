@@ -93,7 +93,6 @@ CFdbBaseObject::CFdbBaseObject(const char *name, CBaseWorker *worker, CFdbBaseCo
     , mWorker(worker)
     , mObjId(FDB_INVALID_ID)
     , mRole(role)
-    , mFixedSid(FDB_INVALID_ID)
     , mRegIdAllocator(0)
 {
     if (name)
@@ -1366,14 +1365,12 @@ FdbEndpointId_t CFdbBaseObject::epid() const
 FdbObjectId_t CFdbBaseObject::doBind(CBaseEndpoint *endpoint, FdbObjectId_t obj_id)
 {
     mRole = FDB_OBJECT_ROLE_SERVER;
-    mFixedSid = FDB_INVALID_ID;
     return addToEndpoint(endpoint, obj_id);
 }
 
-FdbObjectId_t CFdbBaseObject::doConnect(CBaseEndpoint *endpoint, FdbObjectId_t obj_id, FdbSessionId_t sid)
+FdbObjectId_t CFdbBaseObject::doConnect(CBaseEndpoint *endpoint, FdbObjectId_t obj_id)
 {
     mRole = FDB_OBJECT_ROLE_CLIENT;
-    mFixedSid = sid;
     return addToEndpoint(endpoint, obj_id);
 }
 
@@ -1421,17 +1418,14 @@ FdbObjectId_t CFdbBaseObject::bind(CBaseEndpoint *endpoint, FdbObjectId_t oid)
 class CConnectObjectJob : public CMethodJob<CFdbBaseObject>
 {
 public:
-    CConnectObjectJob(CFdbBaseObject *object, CBaseEndpoint *endpoint, FdbSessionId_t sid,
-                      FdbObjectId_t &oid)
+    CConnectObjectJob(CFdbBaseObject *object, CBaseEndpoint *endpoint, FdbObjectId_t &oid)
         : CMethodJob<CFdbBaseObject>(object, &CFdbBaseObject::callConnectObject, JOB_FORCE_RUN)
         , mEndpoint(endpoint)
-        , mSid(sid)
         , mOid(oid)
     {
     }
 
     CBaseEndpoint *mEndpoint;
-    FdbSessionId_t mSid;
     FdbObjectId_t &mOid;
 };
 
@@ -1440,13 +1434,13 @@ void CFdbBaseObject::callConnectObject(CBaseWorker *worker, CMethodJob<CFdbBaseO
     auto the_job = fdb_dynamic_cast_if_available<CConnectObjectJob *>(job);
     if (the_job)
     {
-        the_job->mOid = doConnect(the_job->mEndpoint, the_job->mOid, the_job->mSid);
+        the_job->mOid = doConnect(the_job->mEndpoint, the_job->mOid);
     }
 }
 
-FdbObjectId_t CFdbBaseObject::connect(CBaseEndpoint *endpoint, FdbObjectId_t oid, FdbSessionId_t sid)
+FdbObjectId_t CFdbBaseObject::connect(CBaseEndpoint *endpoint, FdbObjectId_t oid)
 {
-    endpoint->context()->sendSyncEndeavor(new CConnectObjectJob(this, endpoint, sid, oid));
+    endpoint->context()->sendSyncEndeavor(new CConnectObjectJob(this, endpoint, oid));
     return oid;
 }
 
