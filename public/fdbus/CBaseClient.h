@@ -160,8 +160,8 @@ private:
     tConnectJobList mConnectJobList;
     tConnectionEnableFn mConnectionEnableFn;
 
-    void cbConnect(CBaseWorker *worker, CMethodJob<CBaseClient> *job, CBaseJob::Ptr &ref);
-    void cbDisconnect(CBaseWorker *worker, CMethodJob<CBaseClient> *job, CBaseJob::Ptr &ref);
+    void cbConnect(CMethodJob<CBaseClient> *job, CBaseJob::Ptr &ref);
+    void cbDisconnect(CMethodJob<CBaseClient> *job, CBaseJob::Ptr &ref);
 
     void local(bool is_local)
     {

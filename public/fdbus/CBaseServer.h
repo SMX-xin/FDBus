@@ -81,10 +81,10 @@ protected:
 private:
     CApiSecurityConfig mApiSecurity;
 
-    void cbBind(CBaseWorker *worker, CMethodJob<CBaseServer> *job, CBaseJob::Ptr &ref);
+    void cbBind(CMethodJob<CBaseServer> *job, CBaseJob::Ptr &ref);
     CServerSocket *doBind(const char *url, int32_t udp_port = FDB_INET_PORT_INVALID);
 
-    void cbUnbind(CBaseWorker *worker, CMethodJob<CBaseServer> *job, CBaseJob::Ptr &ref);
+    void cbUnbind(CMethodJob<CBaseServer> *job, CBaseJob::Ptr &ref);
     void doUnbind(FdbSocketId_t skid = FDB_INVALID_ID);
     const CApiSecurityConfig *getApiSecurityConfig()
     {

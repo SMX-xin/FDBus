@@ -176,10 +176,10 @@ private:
     void connect(FdbMsgAddressList &msg_addr_list);
     CDpClient *findClient(const char *host_name, const char *svc_name, FdbInstanceId_t instance_id);
     void unregister(CDpClient *client);
-    void callCreateData(CBaseWorker *worker, CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref);
-    void callDestroyData(CBaseWorker *worker, CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref);
-    void callSubscribeData(CBaseWorker *worker, CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref);
-    void callGetTopicList(CBaseWorker *worker, CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref);
+    void callCreateData(CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref);
+    void callDestroyData(CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref);
+    void callSubscribeData(CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref);
+    void callGetTopicList(CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref);
 
     void onTopicCreated(FdbMsgCode_t topic_id, const char *topic, CDpClient *client);
     void notifyTopicCreated(const char *topic, FdbMsgCode_t topic_id, bool created);

@@ -126,8 +126,7 @@ public:
     bool mDoRegister;
 };
 
-void CFdbBaseContext::callRegisterEndpoint(CBaseWorker *worker,
-                CMethodJob<CFdbBaseContext> *job, CBaseJob::Ptr &ref)
+void CFdbBaseContext::callRegisterEndpoint(CMethodJob<CFdbBaseContext> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CRegisterJob *>(job);
     if (the_job)

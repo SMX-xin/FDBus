@@ -63,7 +63,21 @@ public:
         return !!mSyncReq;
     }
 
+    CBaseWorker *worker() const
+    {
+        return mWorker;
+    }
+
 protected:
+    /*-----------------------------------------------------------------------------
+     * Warning!!! This method is desprated!!! Never use it anymore!!!
+     * Using void run(Ptr &ref) instead. To get the worker where the job
+     * is running, using:
+     *           ref->worker()
+     *---------------------------------------------------------------------------*/
+    virtual void run(CBaseWorker *worker, Ptr &ref) final
+    {}
+
     /*-----------------------------------------------------------------------------
      * The virtual function should be implemented by subclass
      *---------------------------------------------------------------------------*/
@@ -73,7 +87,7 @@ protected:
      * @iparam worker: the worker(thread) where the job is running
      * @return None
      */
-    virtual void run(CBaseWorker *worker, Ptr &ref) {}
+    virtual void run(Ptr &ref) {}
 
 private:
     struct CSyncRequest
@@ -98,10 +112,15 @@ private:
             mFlag &= ~JOB_IS_URGENT;
         }
     }
+    void worker(CBaseWorker *worker)
+    {
+        mWorker = worker;
+    }
 
     int32_t mFlag;
     std::mutex mSyncLock;
     CSyncRequest *mSyncReq;
+    CBaseWorker *mWorker;
     friend class CBaseWorker;
 };
 
@@ -133,7 +152,7 @@ public:
         mJobFunc = fn;
     }
 protected:
-    void run(CBaseWorker *worker, Ptr &ref)
+    void run(Ptr &ref)
     {
         if (mJobFunc)
         {
@@ -146,6 +165,7 @@ protected:
             }
         }
     }
+
 private:
     tJobCallable mJobFunc;
 };

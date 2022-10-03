@@ -34,7 +34,7 @@ public:
     CXTestJob()
     {}
 protected:
-    void run(CBaseWorker* worker, Ptr& ref);
+    void run(Ptr& ref);
 };
 
 class CUDPSenderTimer : public CNanoTimer
@@ -407,7 +407,7 @@ CStatisticTimer::CStatisticTimer(CXClient *client)
     : CMethodLoopTimer<CXClient>(1000, true, client, &CXClient::doStatistic)
 {}
 
-void CXTestJob::run(CBaseWorker *worker, Ptr &ref)
+void CXTestJob::run(Ptr &ref)
 {
     if (fdb_stop_job)
     {

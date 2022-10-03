@@ -33,6 +33,7 @@ namespace fdbus {
 CBaseJob::CBaseJob(uint32_t flag)
     : mFlag(flag)
     , mSyncReq(0)
+    , mWorker(0)
 {
 }
 
@@ -90,7 +91,7 @@ public:
         , mInitValue(init_value)
     {}
 protected:
-    void run(CBaseWorker *worker, Ptr &ref)
+    void run(Ptr &ref)
     {
         mTimer->config(mEnable, mRepeat, mInterval, mInitValue);
     }
@@ -208,15 +209,15 @@ public:
     {
     };
 protected:
-    void run(CBaseWorker *worker, Ptr &ref)
+    void run(Ptr &ref)
     {
         if (mAttach)
         {
-            worker->getLoop()->addTimer(mTimer, mEnable);
+            ref->worker()->getLoop()->addTimer(mTimer, mEnable);
         }
         else
         {
-            worker->getLoop()->removeTimer(mTimer);
+            ref->worker()->getLoop()->removeTimer(mTimer);
         }
     }
 private:
@@ -307,7 +308,7 @@ public:
         , mEnable(enable)
     {}
 protected:
-    void run(CBaseWorker *worker, Ptr &ref)
+    void run(Ptr &ref)
     {
         mWatch->enable(mEnable);
     }
@@ -369,7 +370,7 @@ public:
     {
     };
 protected:
-    void run(CBaseWorker *worker, Ptr &ref)
+    void run(Ptr &ref)
     {
         if (mAttach)
         {
@@ -482,7 +483,7 @@ public:
     {
     }
 protected:
-    void run(CBaseWorker *worker, Ptr &ref)
+    void run(Ptr &ref)
     {
         mWatch->flags(mFlags);
     }
@@ -727,7 +728,8 @@ void CBaseWorker::runOneJob(tJobContainer::iterator &it, bool run_job)
     {
         try
         {
-            (*it)->run(this, *it);
+            (*it)->worker(this);
+            (*it)->run(*it);
         }
         catch (...)
         {
@@ -818,7 +820,8 @@ bool CBaseWorker::runBeforeStarted(CBaseJob::Ptr &job)
         {
             try // catch exception to avoid missing post processing
             {
-                job->run(this, job);
+                job->worker(this);
+                job->run(job);
             }
             catch (...)
             {
@@ -842,7 +845,9 @@ bool CBaseWorker::sendAsyncEndeavor(CBaseJob::Ptr &job, bool urgent)
         // in the same worker the job is intended to run!!!
         try // catch exception to avoid missing post processing
         {
-            job->run(this, job);
+            job->urgent(urgent);
+            job->worker(this);
+            job->run(job);
         }
         catch (...)
         {
@@ -865,7 +870,9 @@ bool CBaseWorker::sendAsyncSwapEndeavor(CBaseJob::Ptr &job, bool urgent)
         // in the same worker the job is intended to run!!!
         try // catch exception to avoid missing post processing
         {
-            job->run(this, job);
+            job->urgent(urgent);
+            job->worker(this);
+            job->run(job);
         }
         catch (...)
         {
@@ -941,7 +948,9 @@ bool CBaseWorker::sendSyncEndeavor(CBaseJob::Ptr &job, int32_t milliseconds, boo
         // in the same worker the job is intended to run!!!
         try // catch exception to avoid missing post processing
         {
-            job->run(this, job);
+            job->urgent(urgent);
+            job->worker(this);
+            job->run(job);
         }
         catch (...)
         {
@@ -977,6 +986,8 @@ bool CBaseWorker::sendAsyncEndeavor(tJobCallable job_func, bool urgent, uint32_t
         try // catch exception to avoid missing post processing
         {
             CBaseJob::Ptr j(new CFunctionJob(job_func, job_flag));
+            j->urgent(urgent);
+            j->worker(this);
             job_func(j);
         }
         catch (...)
@@ -1006,6 +1017,8 @@ bool CBaseWorker::sendSyncEndeavor(tJobCallable job_func,
         try // catch exception to avoid missing post processing
         {
             CBaseJob::Ptr j(new CFunctionJob(job_func, job_flag));
+            j->urgent(urgent);
+            j->worker(this);
             job_func(j);
         }
         catch (...)
@@ -1025,9 +1038,9 @@ public:
     {
     }
 protected:
-    virtual void run(CBaseWorker *worker, Ptr &ref)
+    virtual void run(Ptr &ref)
     {
-        worker->mExitCode = mExitCode;
+        ref->worker()->mExitCode = mExitCode;
     }
 private:
     int32_t mExitCode;
@@ -1077,9 +1090,9 @@ public:
     {
     }
 protected:
-    void run(CBaseWorker *worker, Ptr &ref)
+    void run(Ptr &ref)
     {
-        worker->updateDiscardStatus(false, urgent());
+        ref->worker()->updateDiscardStatus(false, urgent());
     }
 };
 

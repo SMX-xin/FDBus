@@ -682,7 +682,7 @@ public:
 
     }
 protected:
-    void run(CBaseWorker *worker, Ptr &ref)
+    void run(Ptr &ref)
     {
         mNsProxy->doRegisterNsWatchdogListener(mWatchdogListener);
     }
@@ -792,11 +792,10 @@ public:
     FdbEndpointId_t mReqEpId;
 };
 
-void CIntraNameProxy::callConnectToServer(CBaseWorker *worker,
-            CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref)
+void CIntraNameProxy::callConnectToServer(CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CConnectToServerJob *>(job);
-    auto *context = fdb_dynamic_cast_if_available<CFdbBaseContext *>(worker);
+    auto *context = fdb_dynamic_cast_if_available<CFdbBaseContext *>(job->worker());
     doConnectToServer(context, the_job->mReqEpId, the_job->mAddressList, the_job->mIsInitResponse);
 }
 
@@ -840,11 +839,10 @@ public:
     FdbEndpointId_t mReqEpId;
 };
 
-void CIntraNameProxy::callBindAddress(CBaseWorker *worker,
-            CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref)
+void CIntraNameProxy::callBindAddress(CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CBindAddressJob *>(job);
-    auto *context = fdb_dynamic_cast_if_available<CFdbBaseContext *>(worker);
+    auto *context = fdb_dynamic_cast_if_available<CFdbBaseContext *>(job->worker());
     doBindAddress(context, the_job->mReqEpId, the_job->mAddressList, the_job->mForceRebind);
 }
 
@@ -880,10 +878,9 @@ public:
     {}
 };
 
-void CIntraNameProxy::callQueryServiceAddress(CBaseWorker *worker,
-            CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref)
+void CIntraNameProxy::callQueryServiceAddress(CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref)
 {
-    auto *context = fdb_dynamic_cast_if_available<CFdbBaseContext *>(worker);
+    auto *context = fdb_dynamic_cast_if_available<CFdbBaseContext *>(job->worker());
     auto &container = context->getEndpoints().getContainer();
     for (auto it = container.begin(); it != container.end(); ++it)
     {

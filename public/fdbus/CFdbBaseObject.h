@@ -1045,12 +1045,12 @@ private:
 
     void getSubscribeTable(FdbMsgCode_t code, CFdbSession *session, tFdbFilterSets &topic_tbl);
 
-    void callOnOnline(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
-    void callBindObject(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
-    void callConnectObject(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
-    void callUnbindObject(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
-    void callDisconnectObject(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
-    void callPrepareDestroy(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
+    void callOnOnline(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
+    void callBindObject(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
+    void callConnectObject(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
+    void callUnbindObject(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
+    void callDisconnectObject(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
+    void callPrepareDestroy(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
 
     // migrate onXXX() callbacks to worker thread
     void migrateToWorker(CBaseJob::Ptr &msg_ref, tRemoteCallback callback, CBaseWorker *worker = 0);
@@ -1080,7 +1080,7 @@ private:
     void broadcastCached(CBaseJob::Ptr &msg_ref);
     const CEventData *getCachedEventData(FdbMsgCode_t msg_code, const char *topic);
 
-    void callDispOnOnline(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
+    void callDispOnOnline(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
     void callInvoke(CBaseJob::Ptr &msg_ref);
     void callSetEvent(CBaseJob::Ptr &msg_ref);
     void callBroadcast(CBaseJob::Ptr &msg_ref);
@@ -1103,7 +1103,7 @@ private:
                     , int32_t size = 0);
     bool kickDog(CFdbSession *session);
     void createWatchdog(int32_t interval = 0, int32_t max_retries = 0);
-    void callWatchdogAction(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
+    void callWatchdogAction(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
 
     tRegEntryId doRegisterConnNotification(tConnCallbackFn callback, CBaseWorker *worker);
     bool doRegisterEventHandle(const CEvtHandleTbl &evt_tbl,
@@ -1114,10 +1114,10 @@ private:
     bool doRegisterMsgHandle(const CMsgHandleTbl &msg_tbl);
     bool doRegisterSetEvtHandle(const CEvtHandleTbl &setevt_tbl);
 
-    void callRegisterConnNotification(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
-    void callRegisterMsgHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
-    void callRegisterEventHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
-    void callRegisterSetEvtHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
+    void callRegisterConnNotification(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
+    void callRegisterMsgHandle(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
+    void callRegisterEventHandle(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
+    void callRegisterSetEvtHandle(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref);
 
     bool subscribeNoQueue(CFdbMsgSubscribeList &msg_list
                         , CFdbMessage *msg

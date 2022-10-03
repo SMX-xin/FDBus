@@ -85,7 +85,7 @@ private:
     CHouseKeepingTimer mHoseKeepingTimer;
     FdbEndpointId_t doRegisterEndpoint(CBaseEndpoint *endpoint);
     void doUnregisterEndpoint(CBaseEndpoint *endpoint);
-    void callRegisterEndpoint(CBaseWorker *worker, CMethodJob<CFdbBaseContext> *job, CBaseJob::Ptr &ref);
+    void callRegisterEndpoint(CMethodJob<CFdbBaseContext> *job, CBaseJob::Ptr &ref);
 
     friend class CRegisterJob;
     friend class CBaseEndpoint;

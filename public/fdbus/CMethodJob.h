@@ -41,7 +41,7 @@ public:
      * @iparam job: the job the method is processing
      */
     typedef C classType;
-    typedef void (C::*M)(CBaseWorker *worker, CMethodJob *job, Ptr &ref);
+    typedef void (C::*M)(CMethodJob *job, Ptr &ref);
 
     /*
      * Create CMethodJob
@@ -57,11 +57,11 @@ public:
     {
     }
 private:
-    void run(CBaseWorker *worker, Ptr &ref)
+    void run(Ptr &ref)
     {
         if (mInstance && mMethod)
         {
-            (mInstance->*mMethod)(worker, this, ref);
+            (mInstance->*mMethod)(this, ref);
         }
     }
     C *mInstance;

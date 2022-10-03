@@ -150,8 +150,8 @@ private:
     bool registerClient(const char *bus_name, CBaseClient *client);
     bool registerService(const char *bus_name, CBaseServer *server);
  
-    void callQueryService(CBaseWorker *worker, CMethodJob<CFdbAFComponent> *job, CBaseJob::Ptr &ref);
-    void callOfferService(CBaseWorker *worker, CMethodJob<CFdbAFComponent> *job, CBaseJob::Ptr &ref);
+    void callQueryService(CMethodJob<CFdbAFComponent> *job, CBaseJob::Ptr &ref);
+    void callOfferService(CMethodJob<CFdbAFComponent> *job, CBaseJob::Ptr &ref);
 
     friend class COfferServiceJob;
     friend class CQueryServiceJob;

@@ -427,7 +427,7 @@ private:
     void deleteConnectedSession(CFdbSession *session);
 
     void destroySelf(bool prepare);
-    void callDestroyEndpoint(CBaseWorker *worker, CMethodJob<CBaseEndpoint> *job, CBaseJob::Ptr &ref);
+    void callDestroyEndpoint(CMethodJob<CBaseEndpoint> *job, CBaseJob::Ptr &ref);
     CFdbBaseObject *findObject(FdbObjectId_t obj_id, bool server_only);
     bool importTokens(const CFdbParcelableArray<std::string> &in_tokens);
     int32_t checkSecurityLevel(const char *token);
@@ -441,7 +441,7 @@ private:
         return 0;
     }
 
-    void callKickOutSession(CBaseWorker *worker, CMethodJob<CBaseEndpoint> *job, CBaseJob::Ptr &ref);
+    void callKickOutSession(CMethodJob<CBaseEndpoint> *job, CBaseJob::Ptr &ref);
 
     friend class CFdbSession;
     friend class CFdbUDPSession;

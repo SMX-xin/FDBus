@@ -103,7 +103,7 @@ CBaseClient *CFdbAFComponent::createClient(CBaseWorker *worker)
     return new CBaseClient(mName.c_str(), worker, mContext);
 }
 
-void CFdbAFComponent::callQueryService(CBaseWorker *worker, CMethodJob<CFdbAFComponent> *job, CBaseJob::Ptr &ref)
+void CFdbAFComponent::callQueryService(CMethodJob<CFdbAFComponent> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CQueryServiceJob *>(job);
     auto client = findClient(the_job->mBusName);
@@ -203,7 +203,7 @@ CBaseServer *CFdbAFComponent::createServer(CBaseWorker *worker)
     return new CBaseServer(mName.c_str(), worker, mContext);
 }
 
-void CFdbAFComponent::callOfferService(CBaseWorker *worker, CMethodJob<CFdbAFComponent> *job, CBaseJob::Ptr &ref)
+void CFdbAFComponent::callOfferService(CMethodJob<CFdbAFComponent> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<COfferServiceJob *>(job);
     auto server = findService(the_job->mBusName);

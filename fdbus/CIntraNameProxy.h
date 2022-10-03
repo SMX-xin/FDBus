@@ -113,9 +113,9 @@ private:
     void connectToServer(CFdbMessage *msg, FdbContextId_t ctx_id, FdbEndpointId_t ep_id);
     void bindAddress(CFdbMessage *msg, FdbContextId_t ctx_id, FdbEndpointId_t ep_id);
     void queryServiceAddress();
-    void callConnectToServer(CBaseWorker *worker, CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref);
-    void callBindAddress(CBaseWorker *worker, CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref);
-    void callQueryServiceAddress(CBaseWorker *worker, CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref);
+    void callConnectToServer(CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref);
+    void callBindAddress(CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref);
+    void callQueryServiceAddress(CMethodJob<CIntraNameProxy> *job, CBaseJob::Ptr &ref);
     void onServiceBroadcast(CBaseJob::Ptr &msg_ref);
     void notifySvcOnlineMonitor(CFdbMessage *msg);
 

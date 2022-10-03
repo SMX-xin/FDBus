@@ -162,7 +162,7 @@ ConnectStatus CBaseClient::connect(const char *url, int32_t timeout)
     return status;
 }
 
-void CBaseClient::cbConnect(CBaseWorker *worker, CMethodJob<CBaseClient> *job, CBaseJob::Ptr &ref)
+void CBaseClient::cbConnect(CMethodJob<CBaseClient> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CConnectClientJob *>(job);
     if (!the_job)
@@ -319,7 +319,7 @@ public:
     FdbSessionId_t mSid;
 };
 
-void CBaseClient::cbDisconnect(CBaseWorker *worker, CMethodJob<CBaseClient> *job, CBaseJob::Ptr &ref)
+void CBaseClient::cbDisconnect(CMethodJob<CBaseClient> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CDisconnectClientJob *>(job);
     if (!the_job)

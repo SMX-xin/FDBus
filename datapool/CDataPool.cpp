@@ -217,7 +217,7 @@ public:
     tDataPoolCallbackFn mModifyListener;
 };
 
-void CDataPool::callCreateData(CBaseWorker *worker, CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref)
+void CDataPool::callCreateData(CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref)
 {
     if (!mDpServer)
     {
@@ -323,7 +323,7 @@ public:
     std::string mTopic;
 };
 
-void CDataPool::callDestroyData(CBaseWorker *worker, CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref)
+void CDataPool::callDestroyData(CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref)
 {
     if (!mDpServer)
     {
@@ -445,7 +445,7 @@ void CDataPool::doSubscribeData(FdbMsgCode_t topic_id, const char *topic, tDataP
     }
 }
 
-void CDataPool::callSubscribeData(CBaseWorker *worker, CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref)
+void CDataPool::callSubscribeData(CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<subscribeDataJob *>(job);
     doSubscribeData(the_job->mTopicId, the_job->mTopic.c_str(), the_job->mPublishListener);
@@ -573,7 +573,7 @@ public:
     FdbMsgTopics *mAvailableTopics;
 };
 
-void CDataPool::callGetTopicList(CBaseWorker *worker, CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref)
+void CDataPool::callGetTopicList(CMethodJob<CDataPool> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<getTopicListJob *>(job);
     doGetTopicList(the_job->mOwnedTopics, the_job->mAvailableTopics);

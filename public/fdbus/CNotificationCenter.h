@@ -146,8 +146,7 @@ public:
     }
 
 private:
-    void callNotify(CBaseWorker *worker,
-                    CMethodJob< CBaseNotificationCenter<T> > *job,
+    void callNotify(CMethodJob< CBaseNotificationCenter<T> > *job,
                     CBaseJob::Ptr &ref)
     {
         onNotifyJob *the_job = fdb_dynamic_cast_if_available<onNotifyJob *>(job);

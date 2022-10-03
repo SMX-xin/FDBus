@@ -32,10 +32,10 @@ public:
     }
 protected:
     /* callback called at worker thread */
-    void run(CBaseWorker *worker, Ptr &ref)
+    void run(Ptr &ref)
     {
         std::cout << mGreetingWord << std::endl;
-        FDB_LOG_I("Job is received at %s.\n", worker->name().c_str());
+        FDB_LOG_I("Job is received at %s.\n", ref->worker()->name().c_str());
     }
 private:
     std::string mGreetingWord;

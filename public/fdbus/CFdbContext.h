@@ -86,7 +86,7 @@ public:
 private:
     void doRegisterContext(CFdbBaseContext *context);
     void doUnregisterContext(CFdbBaseContext *context);
-    void callRegisterContext(CBaseWorker *worker, CMethodJob<CFdbContext> *job, CBaseJob::Ptr &ref);
+    void callRegisterContext(CMethodJob<CFdbContext> *job, CBaseJob::Ptr &ref);
 
     CIntraNameProxy *mNameProxy;
     CLogProducer *mLogger;

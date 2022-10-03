@@ -114,7 +114,7 @@ FdbSocketId_t CBaseServer::bind(const char *url)
     return skid;
 }
 
-void CBaseServer::cbBind(CBaseWorker *worker, CMethodJob<CBaseServer> *job, CBaseJob::Ptr &ref)
+void CBaseServer::cbBind(CMethodJob<CBaseServer> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CBindServerJob *>(job);
     if (!the_job)
@@ -225,7 +225,7 @@ public:
     FdbSocketId_t mSkId;
 };
 
-void CBaseServer::cbUnbind(CBaseWorker *worker, CMethodJob<CBaseServer> *job, CBaseJob::Ptr &ref)
+void CBaseServer::cbUnbind(CMethodJob<CBaseServer> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CUnbindServerJob *>(job);
     if (!the_job)

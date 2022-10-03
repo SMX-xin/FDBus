@@ -509,7 +509,7 @@ public:
     bool mOnline;
 };
 
-void CFdbBaseObject::callOnOnline(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
+void CFdbBaseObject::callOnOnline(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<COnOnlineJob *>(job);
     if (the_job)
@@ -1399,7 +1399,7 @@ public:
     FdbObjectId_t &mOid;
 };
 
-void CFdbBaseObject::callBindObject(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
+void CFdbBaseObject::callBindObject(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CBindObjectJob *>(job);
     if (the_job)
@@ -1429,7 +1429,7 @@ public:
     FdbObjectId_t &mOid;
 };
 
-void CFdbBaseObject::callConnectObject(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
+void CFdbBaseObject::callConnectObject(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CConnectObjectJob *>(job);
     if (the_job)
@@ -1454,7 +1454,7 @@ public:
     }
 };
 
-void CFdbBaseObject::callUnbindObject(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
+void CFdbBaseObject::callUnbindObject(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
 {
      doUnbind();
 }
@@ -1476,7 +1476,7 @@ public:
     }
 };
 
-void CFdbBaseObject::callDisconnectObject(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
+void CFdbBaseObject::callDisconnectObject(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
 {
      doDisconnect();
 }
@@ -1775,7 +1775,7 @@ public:
     }
 };
 
-void CFdbBaseObject::callPrepareDestroy(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
+void CFdbBaseObject::callPrepareDestroy(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
 {
     enableMigrate(false);
 }
@@ -1814,7 +1814,7 @@ public:
     CFdbBaseObject::tConnCallbackFn mCallback;
 };
 
-void CFdbBaseObject::callDispOnOnline(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
+void CFdbBaseObject::callDispOnOnline(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CDispOnOnlineJob *>(job);
     if (the_job)
@@ -1942,8 +1942,7 @@ public:
     CFdbBaseObject::tRegEntryId &mId;
 };
 
-void CFdbBaseObject::callRegisterConnNotification(CBaseWorker *worker,
-                                                  CMethodJob<CFdbBaseObject> *job,
+void CFdbBaseObject::callRegisterConnNotification(CMethodJob<CFdbBaseObject> *job,
                                                   CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CRegisterConnNotificationJob *>(job);
@@ -2027,7 +2026,7 @@ public:
     tRegistryHandleTbl *mRegHandle;
 };
 
-void CFdbBaseObject::callRegisterEventHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
+void CFdbBaseObject::callRegisterEventHandle(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CRegisterEventHandleJob *>(job);
     doRegisterEventHandle(the_job->mEvtTbl, the_job->mRegHandle);
@@ -2056,7 +2055,7 @@ public:
     const CMsgHandleTbl &mMsgTbl;
 };
 
-void CFdbBaseObject::callRegisterMsgHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
+void CFdbBaseObject::callRegisterMsgHandle(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CRegisterMsgHandleJob *>(job);
     doRegisterMsgHandle(the_job->mMsgTbl);
@@ -2084,7 +2083,7 @@ public:
     const CEvtHandleTbl &mSetEvtTbl;
 };
 
-void CFdbBaseObject::callRegisterSetEvtHandle(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
+void CFdbBaseObject::callRegisterSetEvtHandle(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CRegisterSetEvtHandleJob *>(job);
     doRegisterSetEvtHandle(the_job->mSetEvtTbl);
@@ -2272,8 +2271,7 @@ void CFdbBaseObject::createWatchdog(int32_t interval, int32_t max_retries)
     mWatchdog->start();
 }
 
-void CFdbBaseObject::callWatchdogAction(CBaseWorker *worker, CMethodJob<CFdbBaseObject> *job,
-                                            CBaseJob::Ptr &ref)
+void CFdbBaseObject::callWatchdogAction(CMethodJob<CFdbBaseObject> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CWatchdogJob *>(job);
     if (the_job->mAction == FDB_WDOG_START)

@@ -406,8 +406,7 @@ public:
     FdbSessionId_t mSid;
 };
 
-void CBaseEndpoint::callKickOutSession(CBaseWorker *worker,
-                CMethodJob<CBaseEndpoint> *job, CBaseJob::Ptr &ref)
+void CBaseEndpoint::callKickOutSession(CMethodJob<CBaseEndpoint> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CKickOutSessionJob *>(job);
     deleteSession(the_job->mSid);
@@ -602,8 +601,7 @@ public:
     bool mPrepare;
 };
 
-void CBaseEndpoint::callDestroyEndpoint(CBaseWorker *worker,
-            CMethodJob<CBaseEndpoint> *job, CBaseJob::Ptr &ref)
+void CBaseEndpoint::callDestroyEndpoint(CMethodJob<CBaseEndpoint> *job, CBaseJob::Ptr &ref)
 {
     auto the_job = fdb_dynamic_cast_if_available<CDestroyJob *>(job);
     if (the_job->mPrepare)
