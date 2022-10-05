@@ -45,6 +45,14 @@ add_executable(fdbdptest
     ${PACKAGE_SOURCE_ROOT}/example/datapool/main-dp-test.cpp
 )
 
+add_executable(fcp
+    ${PACKAGE_SOURCE_ROOT}/example/file-downloader/fcp.cpp
+)
+
+add_executable(fcpd
+    ${PACKAGE_SOURCE_ROOT}/example/file-downloader/fcpd.cpp
+)
+
 install(TARGETS fdbobjtest
                 fdbjobtest
                 fdbclienttest
@@ -55,4 +63,6 @@ install(TARGETS fdbobjtest
                 generic-socket-client
                 generic-socket-udp
                 fdbdptest
+                fcp
+                fcpd
                 RUNTIME DESTINATION usr/bin)

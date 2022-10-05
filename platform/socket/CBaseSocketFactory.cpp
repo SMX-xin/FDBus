@@ -374,6 +374,11 @@ void *CBaseSocketFactory::createSSL(const char *public_key,
                                     uint32_t verify_type,
                                     bool is_client)
 {
+    if (!public_key && !private_key && !root_ca)
+    {
+        return 0;
+    }
+
     SSL_CTX *ctx;
     if (is_client)
     {
