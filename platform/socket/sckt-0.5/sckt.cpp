@@ -554,6 +554,11 @@ void TCPSocket::Open(const IPAddress& ip, Options *options, bool disableNaggle){
             self_ip_digit = sock_addr.sin_addr.s_addr;
             self_port = ntohs(sock_addr.sin_port);
         }
+
+        if (options)
+        {
+            this->setKeepAlive(options->mKAInterval, options->mKARetries);
+        }
     }
     
 #if !defined(__WIN32__)

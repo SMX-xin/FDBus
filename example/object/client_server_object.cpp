@@ -683,6 +683,7 @@ int main(int argc, char **argv)
             context->start();
             auto server = new CMyServer<CBaseServer>(server_name.c_str(), worker_ptr, context);
             server->createSSL(public_key, private_key, root_ca);
+            server->keepAlive(12, 3);
             servers.push_back(server);
             server->enableUDP(true);
             server->bind(url.c_str());
@@ -702,6 +703,7 @@ int main(int argc, char **argv)
             context->start();
             auto client = new CMyClient<CBaseClient>(server_name.c_str(), worker_ptr, context);
             client->createSSL(public_key, private_key, root_ca);
+            client->keepAlive(12, 3);
             clients.push_back(client);
             client->enableUDP(true);
             client->enableReconnect(true);
