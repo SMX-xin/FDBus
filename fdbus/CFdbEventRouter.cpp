@@ -87,6 +87,12 @@ void CFdbEventRouter::routeMessage(CFdbSession *session, CFdbMessage *msg)
         /* avoid back and forth between NCs */
         if (session->senderName().compare((*it)->nsName()))
         {
+            if (msg->qos() == FDB_QOS_LOCAL)
+            {
+                // when forwarding local event to network, try secure
+                // connection first
+                msg->qos(FDB_QOS_TRY_SECURE_RELIABLE);
+            }
             (*it)->publishNoQueue(msg->code()
                                   , msg->topic().c_str()
                                   , msg->getPayloadBuffer()
