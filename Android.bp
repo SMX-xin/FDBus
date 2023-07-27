@@ -30,6 +30,7 @@ SRC_FILES = [
     "platform/linux/CBasePipe.cpp",
     "platform/linux/CBaseSysDep.cpp",
     "platform/linux/CBaseThread.cpp",
+    "platform/linux/CBaseConditionVariable.cpp",
     "platform/socket/CBaseSocketFactory.cpp",
     "platform/socket/linux/CLinuxSocket.cpp",
     "platform/socket/sckt-0.5/sckt.cpp",

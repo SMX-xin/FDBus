@@ -21,6 +21,9 @@ namespace ipc {
 namespace fdbus {
 CThreadEventLoop::CThreadEventLoop()
     : mWorker(0)
+#ifndef CONFIG_STD_CONDVAR
+    , mWakeupSignal(CBaseConditionVariable::ClockType::CLOCK_STEADY)
+#endif
 {
 }
 

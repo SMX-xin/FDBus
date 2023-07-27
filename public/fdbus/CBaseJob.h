@@ -22,6 +22,8 @@
 #include <condition_variable>
 #include <mutex>
 #include "common_defs.h"
+#include <fdbus/CBaseMutexLock.h>
+#include <fdbus/CBaseConditionVariable.h>
 
 namespace ipc {
 namespace fdbus {
@@ -94,11 +96,12 @@ private:
     {
         CSyncRequest(long int init_shared_cnt)
             : mInitSharedCnt(init_shared_cnt)
+            , mWakeupSignal(CBaseConditionVariable::ClockType::CLOCK_STEADY)
         {
         }
 
         long int mInitSharedCnt;
-        std::condition_variable_any mWakeupSignal;
+        CBaseConditionVariable mWakeupSignal;
     };
 
     void urgent(bool active)
@@ -118,7 +121,7 @@ private:
     }
 
     int32_t mFlag;
-    std::mutex mSyncLock;
+    CBaseMutexLock mSyncLock;
     CSyncRequest *mSyncReq;
     CBaseWorker *mWorker;
     friend class CBaseWorker;

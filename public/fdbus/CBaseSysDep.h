@@ -70,6 +70,8 @@ typedef pthread_mutex_t CBASE_tMutexHnd;
 typedef sem_t CBASE_tSemHnd;
 typedef pthread_t CBASE_tThreadHnd;
 typedef pid_t CBASE_tProcId;
+typedef pthread_condattr_t CBASE_tThreadCondAttrHnd;
+typedef pthread_cond_t CBASE_tThreadCondHnd;
 
 #ifndef PRIu64
 #define PRIu64 "llu"

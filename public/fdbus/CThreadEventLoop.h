@@ -18,7 +18,11 @@
 #define _CTHREADEVENTLOOP_H_
 
 #include "CBaseEventLoop.h"
+#ifdef CONFIG_STD_CONDVAR
 #include <condition_variable>
+#else
+#include <fdbus/CBaseConditionVariable.h>
+#endif
 
 namespace ipc {
 namespace fdbus {
@@ -36,8 +40,12 @@ public:
         return THREAD_LOOP;
     }
 private:
-    std::condition_variable_any mWakeupSignal;
     CBaseWorker *mWorker;
+#ifdef CONFIG_STD_CONDVAR
+    std::condition_variable_any mWakeupSignal;
+#else
+    CBaseConditionVariable mWakeupSignal;
+#endif
 };
 
 }
