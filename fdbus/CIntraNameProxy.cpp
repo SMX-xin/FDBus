@@ -68,8 +68,8 @@ protected:
 };
 
 CIntraNameProxy::ConnectAddrSubscriber::ConnectAddrSubscriber(CIntraNameProxy *ns_proxy, SubscribeType type,
-                                                              const char *name)
-    : CFdbBaseObject(name)
+                                                              const char *name, CBaseWorker *worker)
+    : CFdbBaseObject(name, worker)
     , mNsProxy(ns_proxy)
     , mType(type)
 {
@@ -93,8 +93,8 @@ void CIntraNameProxy::ConnectAddrSubscriber::connectWithProxy()
     connect(mNsProxy, mType);
 }
 
-CIntraNameProxy::BindAddrSubscriber::BindAddrSubscriber(CIntraNameProxy *ns_proxy, const char *name)
-    : CFdbBaseObject(name)
+CIntraNameProxy::BindAddrSubscriber::BindAddrSubscriber(CIntraNameProxy *ns_proxy, const char *name, CBaseWorker *worker)
+    : CFdbBaseObject(name, worker)
     , mNsProxy(ns_proxy)
 {
 }
@@ -114,9 +114,9 @@ void CIntraNameProxy::BindAddrSubscriber::connectWithProxy()
 
 CIntraNameProxy::CIntraNameProxy()
     : mNsWatchdogListener(0)
-    , mIntraNormalSubscriber(this, INTRA_NORMAL, "SVC subscriber")
-    , mIntraMonitorSubscriber(this, INTRA_MONITOR, "SVC monitor")
-    , mBindAddrSubscriber(this, "Bind address Subscriber")
+    , mIntraNormalSubscriber(this, INTRA_NORMAL, "SVC subscriber", mContext)
+    , mIntraMonitorSubscriber(this, INTRA_MONITOR, "SVC monitor", mContext)
+    , mBindAddrSubscriber(this, "Bind address Subscriber", mContext)
 {
     mName  = std::to_string(CBaseThread::getPid());
     mName += "-nsproxy(local)";
@@ -497,7 +497,11 @@ void CIntraNameProxy::doBindAddress(CFdbBaseContext *context, FdbEndpointId_t ep
             // If the server doesn't own a name yet, skip it.
             LOG_E("CIntraNameProxy: Unable to bind for server %s - %s since it doesn't own a service name!\n",
                     server->name().c_str(), server->nsName().c_str());
-            continue;
+            // try to allocate address again.
+            CFdbParcelableBuilder builder(bound_list);
+            send(REQ_REGISTER_SERVICE, builder);
+            registerService(server);
+            break;
         }
 
         if (fdbIsGroup(server->instanceId()))
@@ -821,7 +825,7 @@ void CIntraNameProxy::connectToServer(CFdbMessage *msg, FdbContextId_t ctx_id, F
         }
 
         validateUrl(job->mAddressList, session);
-        it->second->sendAsyncEndeavor(job);
+        it->second->sendAsync(job);
     }
 }
 
@@ -866,7 +870,7 @@ void CIntraNameProxy::bindAddress(CFdbMessage *msg, FdbContextId_t ctx_id, FdbEn
             return;
         }
 
-        it->second->sendAsyncEndeavor(job);
+        it->second->sendAsync(job);
     }
 }
 
@@ -896,7 +900,7 @@ void CIntraNameProxy::queryServiceAddress()
     auto &container = default_context->getContexts().getContainer();
     for (auto it = container.begin(); it != container.end(); ++it)
     {
-        it->second->sendAsyncEndeavor(new CQueryServiceAddressJob(this));
+        it->second->sendAsync(new CQueryServiceAddressJob(this));
     }
 }
 

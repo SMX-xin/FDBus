@@ -2054,12 +2054,17 @@ void CNameServer::getHostTbl(FdbMsgHostAddressList &host_tbl, CFdbSession *sessi
 
 bool CNameServer::sameSubnet(const char *ip_addr)
 {
+    bool match = false;
     for (auto it = mTCPAllocators.begin(); it != mTCPAllocators.end(); ++it)
     {
-        return CBaseSocketFactory::sameSubnet(ip_addr, it->second.interfaceIp().c_str(),
-                                              it->second.mask().c_str());
+        auto match = CBaseSocketFactory::sameSubnet(ip_addr, it->second.interfaceIp().c_str(),
+                                                    it->second.mask().c_str());
+        if (match)
+        {
+            break;
+        }
     }
-    return false;
+    return match;
 }
 
 void CNameServer::recallServiceListener(FdbMsgCode_t instance_id, const char *service_name,

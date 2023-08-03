@@ -76,7 +76,7 @@ private:
     class ConnectAddrSubscriber : public CFdbBaseObject
     {
     public:
-        ConnectAddrSubscriber(CIntraNameProxy *ns_proxy, SubscribeType type, const char *name);
+        ConnectAddrSubscriber(CIntraNameProxy *ns_proxy, SubscribeType type, const char *name, CBaseWorker *worker);
         void connectWithProxy();
     protected:
         void onBroadcast(CBaseJob::Ptr &msg_ref);
@@ -88,7 +88,7 @@ private:
     class BindAddrSubscriber : public CFdbBaseObject
     {
     public:
-        BindAddrSubscriber(CIntraNameProxy *ns_proxy, const char *name);
+        BindAddrSubscriber(CIntraNameProxy *ns_proxy, const char *name, CBaseWorker *worker);
         void connectWithProxy();
     protected:
         void onBroadcast(CBaseJob::Ptr &msg_ref);
