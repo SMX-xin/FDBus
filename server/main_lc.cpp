@@ -82,8 +82,8 @@ protected:
                         {
                             quit();
                         }
+                        break;
                     }
-                    break;
                 }
             }
             break;
