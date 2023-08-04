@@ -51,6 +51,10 @@ This is the main header file of sckt. You need to include it to use sckt library
 #include <string>
 #include <map>
 
+#ifndef __WIN32__
+#include <sys/types.h>
+#endif
+
 namespace ipc {
 namespace fdbus {
     struct CFdbInterfaceTable;
