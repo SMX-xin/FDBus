@@ -161,6 +161,7 @@ public:
     CBaseEventDispatcher()
         : mRegIdAllocator(0)
     {}
+    virtual ~CBaseEventDispatcher() {}
     bool registerCallback(const CEvtHandleTbl &evt_tbl,
                           tRegistryHandleTbl *registered_evt_tbl = 0);
     bool unregisterCallback(tRegEntryId reg_id)
