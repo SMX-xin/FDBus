@@ -2057,7 +2057,7 @@ bool CNameServer::sameSubnet(const char *ip_addr)
     bool match = false;
     for (auto it = mTCPAllocators.begin(); it != mTCPAllocators.end(); ++it)
     {
-        auto match = CBaseSocketFactory::sameSubnet(ip_addr, it->second.interfaceIp().c_str(),
+        match = CBaseSocketFactory::sameSubnet(ip_addr, it->second.interfaceIp().c_str(),
                                                     it->second.mask().c_str());
         if (match)
         {
