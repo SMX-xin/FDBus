@@ -2133,6 +2133,40 @@ void CFdbBaseObject::onOnline(const CFdbOnlineInfo &info)
     {
         // TODO: select session according to QOS!
         publishCachedEvents(mEndpoint->preferredPeer(FDB_QOS_DEFAULT));
+        if (!mEventCache.mCacheData.empty())
+        {
+            auto qos = info.mQOS;
+            if (mEndpoint->context()->isSelf())
+            {
+                publishCachedEvents(mEndpoint->preferredPeer(qos));
+            }
+            else
+            {
+                auto context = mEndpoint->context();
+                auto epid = mEndpoint->epid();
+                auto objid = mObjId;
+                mEndpoint->context()->sendAsync([qos, context, epid, objid](CBaseJob::Ptr &) {
+                            auto endpoint = context->getEndpoint(epid);
+                            if (endpoint)
+                            {
+                                CFdbBaseObject *object = 0;
+                                if (objid == FDB_OBJECT_MAIN)
+                                {
+                                    object = endpoint;
+                                }
+                                else
+                                {
+                                    object = endpoint->findObject(objid, false);
+                                }
+                                if (object)
+                                {
+                                    object->publishCachedEvents(endpoint->preferredPeer(qos));
+                                }
+                            }
+                        }
+                    );
+            }
+        }
     }
     for (auto it = mConnCallbackTbl.begin(); it != mConnCallbackTbl.end(); ++it)
     {
