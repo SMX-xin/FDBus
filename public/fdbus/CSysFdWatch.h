@@ -103,7 +103,7 @@ public:
 
 protected:
     static const int32_t mDefaultInputChunkSize = ((1 << 15) - 0xbad);
-    static const int32_t mMaxInputChunkSize = mDefaultInputChunkSize * 16;
+    static const int32_t mMaxInputChunkSize = mDefaultInputChunkSize << 15;
     struct CInputDataChunk
     {
         uint8_t *mBuffer;

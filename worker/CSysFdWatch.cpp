@@ -118,6 +118,11 @@ bool CSysFdWatch::CInputDataChunk::checkBufferSize(int32_t size_expected)
             mSize = size_expected + CSysFdWatch::mDefaultInputChunkSize;
         }
         mBuffer = (uint8_t *)malloc(mSize);
+        if (!mBuffer)
+        {
+            LOG_E("checkBufferSize: unable to allocate buffer with size %d!\n", mSize);
+            return false;
+        }
         mOffset = 0;
         mConsumed = 0;
         return true;
