@@ -453,7 +453,7 @@ void TCPServerSocket::Open(const IPAddress& ip, bool disableNaggle){
 /*
    Connect with timeout.
 */
-int ConnectWait (int sockfd, struct sockaddr * addr, size_t addrlen, struct timeval * timeout)
+int ConnectWait (int sockfd, struct sockaddr * addr, size_t addrlen, struct timespec * timeout)
 {
     int ret = M_SOCKET_ERROR;
     int res = -1, opt = -1;
@@ -479,7 +479,7 @@ int ConnectWait (int sockfd, struct sockaddr * addr, size_t addrlen, struct time
         FD_SET(sockfd, &write_fdset);
         // wait for socket to be writable; return after given timeout
         do {
-            res = select (sockfd + 1, &read_fdset, &write_fdset, NULL, timeout);
+            res = pselect (sockfd + 1, &read_fdset, &write_fdset, NULL, timeout,NULL);
         } while((res < 0) && (EINTR == errno));
 
         if((0 == res) || (-1 == res))
@@ -576,10 +576,10 @@ void TCPSocket::Open(const IPAddress& ip, Options *options, bool disableNaggle){
         // Connect to the remote host
         if (CONFIG_SOCKET_CONNECT_TIMEOUT)
         {
-            struct timeval tv;
+            struct timespec tv;
 
             tv.tv_sec = CONFIG_SOCKET_CONNECT_TIMEOUT / 1000;
-            tv.tv_usec = (CONFIG_SOCKET_CONNECT_TIMEOUT % 1000) * 1000;
+            tv.tv_nsec = (CONFIG_SOCKET_CONNECT_TIMEOUT % 1000) * 1000000;
 #ifndef __WIN32__
             if( ConnectWait(CastToSocket(this->socket), reinterpret_cast<sockaddr *>(&sockAddr), sizeof(sockAddr),&tv) == M_SOCKET_ERROR ){
                 this->Close();
