@@ -33,7 +33,7 @@ public:
 #endif
 
 #define NS_CFG_NR_HB_RETRIES            5
-#define NS_CFG_HB_INTERVAL              1000
+#define NS_CFG_HB_INTERVAL              2000
 #define NS_CFG_HB_TIMEOUT               (NS_CFG_NR_HB_RETRIES * NS_CFG_HB_INTERVAL)
 #define NS_CFG_HS_RECONNECT_INTERVAL    1500
 #define NS_CFG_NS_RECONNECT_INTERVAL    500

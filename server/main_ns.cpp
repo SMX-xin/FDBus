@@ -80,7 +80,7 @@ int main(int argc, char **argv)
     int32_t wd_interval = 0;
     int32_t wd_retries = 0;
     uint32_t num_wd_params = 0;
-    char **wd_params_array = watchdog_params ? strsplit(watchdog_params, ",", &num_wd_params) : 0;
+    char **wd_params_array = watchdog_params ? strsplit(watchdog_params, ":", &num_wd_params) : 0;
     bool watchdog_enabled = false;
     if (wd_params_array)
     {
