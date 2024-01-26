@@ -17,6 +17,7 @@
 #include <stdlib.h>
 #include <fdbus/CFdbContext.h>
 #include <fdbus/fdb_option_parser.h>
+#include <utils/CNsConfig.h>
 #include "CNameServer.h"
 #include <iostream>
 
@@ -33,6 +34,7 @@ int main(int argc, char **argv)
     int32_t upstream_exportable_level = -1;
     int32_t self_exportable_level = -1;
     char *watchdog_params = 0;
+    char *ports_range= 0;
     int32_t force_bind_address = 0;
     const struct fdb_option core_options[] = {
         { FDB_OPTION_STRING, "url", 'u', &url_host_servers },
@@ -40,6 +42,7 @@ int main(int argc, char **argv)
         { FDB_OPTION_STRING, "interface ip list", 'i', &interfaces },
         { FDB_OPTION_STRING, "static host url", 's', &url_static_hosts },
         { FDB_OPTION_STRING, "watchdog", 'd', &watchdog_params },
+        { FDB_OPTION_STRING, "ports", 'x', &ports_range },
         { FDB_OPTION_INTEGER, "domain_level", 'o', &domain_exportable_level },
         { FDB_OPTION_INTEGER, "upstream_level", 'p', &upstream_exportable_level },
         { FDB_OPTION_INTEGER, "self_level", 'l', &self_exportable_level },
@@ -64,6 +67,7 @@ int main(int argc, char **argv)
         std::cout << "    -o domain_level: specify the maximum level that should be exported within the domain" << std::endl;
         std::cout << "    -p upstream_level: specify the minimum level that should be exported to upstream host server" << std::endl;
         std::cout << "    -d interval,retries: enable watchdog and specify interval between feeding dog in ms (interval)" << std::endl;
+        std::cout << "    -x the min:max tcp/udp port number that name server can assign to fdbus server" << std::endl;
         std::cout << "    -s static_host_url: specify the url of name server to be connected statically without host server" << std::endl;
         std::cout << "    -f: force binding to inet address even though host server is not started" << std::endl;
         std::cout << "         and maximum number of retries (retries). If '0' is given, default value will be used." << std::endl;
@@ -94,6 +98,29 @@ int main(int argc, char **argv)
         wd_retries = atoi(wd_params_array[1]);
     }
 
+    int32_t min_port = 0;
+    int32_t max_port = 0;
+    uint32_t num_ports_range = 0;
+    char **ports_range_array = ports_range ? strsplit(ports_range, ":", &num_ports_range) : 0;
+    if (ports_range_array)
+    {
+        if (num_ports_range != 2)
+        {
+            std::cout << "Bad ports parameters! please use -x min_port_number:max_port_number." << std::endl;
+            return -1;
+        }
+        min_port = atoi(ports_range_array[0]);
+        max_port = atoi(ports_range_array[1]);
+        if(max_port <= min_port)
+        {
+            std::cout << "Bad ports parameters! max_port_number <= min_port_number." << std::endl;
+            return -1;
+        }
+        CNsConfig::setPortMin(min_port);
+        CNsConfig::setPortMax(max_port);
+        CNsConfig::setAddrBindRetryCnt((max_port - min_port));
+    }
+
     CFdbContext::enableNameProxy(false);
     CFdbContext::enableLogger(false);
     CNameServer *ns = new CNameServer(host_name,
@@ -111,6 +138,8 @@ int main(int argc, char **argv)
                                          num_interfaces,
                                          url_static_host_array,
                                          num_static_hosts,
+                                         ports_range_array,
+                                         num_ports_range,
                                          !!force_bind_address};
     if (!ns->online(params))
     {

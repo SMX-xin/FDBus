@@ -82,6 +82,8 @@ public:
         uint32_t mNumInterfaces;
         char **mStaticHostUrlArray;
         uint32_t mNumStaticHostUrl;
+        char **mPortsRangeArray;
+        uint32_t mNumPortsRange;
         bool mForceBindAddress;
     };
     bool online(const COnlineParams &params);
