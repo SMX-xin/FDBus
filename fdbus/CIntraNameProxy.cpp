@@ -109,7 +109,7 @@ void CIntraNameProxy::BindAddrSubscriber::onBroadcast(CBaseJob::Ptr &msg_ref)
 void CIntraNameProxy::BindAddrSubscriber::connectWithProxy()
 {
     // type is regarded as object ID
-    bind(mNsProxy, MORE_ADDRESS);
+    connect(mNsProxy, MORE_ADDRESS);
 }
 
 CIntraNameProxy::CIntraNameProxy()
