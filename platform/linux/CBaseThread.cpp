@@ -48,7 +48,7 @@ CBaseThread::~CBaseThread()
 
 ThreadStatus CBaseThread::start(uint32_t flag)
 {
-    if (started())
+    if (started_locked())
     {
         return THREAD_STARTED;
     }
@@ -95,7 +95,6 @@ ThreadStatus CBaseThread::start(uint32_t flag)
 
 bool CBaseThread::started()
 {
-    std::lock_guard<std::mutex> _l(mMutex);
     return started_locked();
 }
 

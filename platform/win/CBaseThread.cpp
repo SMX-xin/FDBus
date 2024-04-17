@@ -20,7 +20,6 @@
 namespace ipc {
 namespace fdbus {
 #define started_locked()      (mThreadId != mInvalidTid)
-
 CBaseThread::CBaseThread(const char* thread_name)
     : mThread(0)
     , mPriority(THREAD_PRIORITY_NORMAL)
@@ -37,7 +36,7 @@ CBaseThread::~CBaseThread()
 
 ThreadStatus CBaseThread::start(uint32_t flag)
 {
-    if (started())
+    if (start_locked())
     {
         return THREAD_STARTED;
     }
@@ -84,7 +83,6 @@ ThreadStatus CBaseThread::start(uint32_t flag)
 
 bool CBaseThread::started()
 {
-    std::lock_guard<std::mutex> _l(mMutex);
     return start_locked();
 }
 
