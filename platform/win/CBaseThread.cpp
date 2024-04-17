@@ -85,7 +85,7 @@ ThreadStatus CBaseThread::start(uint32_t flag)
 bool CBaseThread::started()
 {
     std::lock_guard<std::mutex> _l(mMutex);
-    return mThreadId != mInvalidTid;
+    return start_locked();
 }
 
 bool CBaseThread::join(uint32_t milliseconds)
