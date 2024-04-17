@@ -43,7 +43,30 @@ CFdbContext::CFdbContext()
 #endif
 }
 
-bool CFdbContext::start(uint32_t flag)
+ThreadStatus CFdbContext::start(uint32_t flag)
+{
+    if (flag & FDB_WORKER_EXE_IN_PLACE)
+    {
+        enableNameProxy();
+        enablelogger();
+        return CFdbBaseContext::start(flag);
+    }
+
+    auto ret = CFdbBaseContext::start(flag);
+    if (ret == THREAD_SUCCESS)
+    {
+        enableNameProxy();
+        enablelogger();
+    }
+    else if (ret == THREAD_FAILURE)
+    {
+        LOG_E("CFdbContext thread started fail\n");
+    }
+
+    return ret;
+}
+
+void CFdbContext::enableNameProxy()
 {
     if (mEnableNameProxy)
     {
@@ -51,6 +74,10 @@ bool CFdbContext::start(uint32_t flag)
         name_proxy->connectToNameServer();
         mNameProxy = name_proxy;
     }
+}
+
+void CFdbContext::enablelogger()
+{
     if (mEnableLogger)
     {
         int32_t cache_size = 0;
@@ -64,8 +91,6 @@ bool CFdbContext::start(uint32_t flag)
         logger->doConnect(svc_url.c_str());
         mLogger = logger;
     }
-
-    return CFdbBaseContext::start(flag);
 }
 
 CFdbContext *CFdbContext::getInstance()

@@ -38,7 +38,7 @@ CFdbBaseContext *CFdbBaseContext::create(const char *worker_name, uint32_t flag)
 
 bool CFdbBaseContext::startHouseKeeping(uint32_t flag, int32_t housekeeping_interval)
 {
-    auto ret = start(flag);
+    auto ret = (start(flag) != THREAD_FAILURE);
     if (ret)
     {
         enableHosekeeping(housekeeping_interval);

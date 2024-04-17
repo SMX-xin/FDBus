@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2015   Jeremy Chen jeremy_cz@yahoo.com
+ * Copyright (C) 2015   Jeremy Chen jeremyczhen@163.com
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -27,6 +27,7 @@ namespace fdbus {
  *  * Default starting flag: create thread; doesn't supoort watch
  *   */
 #define FDB_WORKER_DEFAULT            0
+
 /*
  *  * If set, no worker thread will be created; the main loop is running at
  *   * the thread calling start()
@@ -37,13 +38,20 @@ namespace fdbus {
 
 #define FDB_WAIT_SELF_READY           2
 
+enum ThreadStatus
+{
+    THREAD_FAILURE,
+    THREAD_SUCCESS,
+    THREAD_STARTED
+};
+
 class CBaseThread
 {
 public:
     CBaseThread(const char* thread_name = "");
     virtual ~CBaseThread();
 
-    virtual bool start(uint32_t flag = FDB_WORKER_DEFAULT);
+    virtual ThreadStatus start(uint32_t flag = FDB_WORKER_DEFAULT);
     bool started();
     bool join(uint32_t milliseconds = 0);
     bool isSelf() const;
@@ -57,7 +65,7 @@ public:
     {
         return mThreadName;
     }
-    static CBASE_tProcId getPid(); 
+    static CBASE_tProcId getPid();
 
 protected:
     bool applyPriority(int32_t level);
@@ -69,6 +77,11 @@ protected:
      */
     virtual void run()
     {}
+
+    std::mutex &getThreadLock()
+    {
+        return mMutex;
+    }
 
     CBASE_tThreadHnd mThread;
     std::mutex mMutex;

@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2015   Jeremy Chen jeremy_cz@yahoo.com
+ * Copyright (C) 2015   Jeremy Chen jeremyczhen@163.com
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -21,6 +21,7 @@
 
 namespace ipc {
 namespace fdbus {
+#define started_locked()      !pthread_equal(mInvalidTid, mThread)
 // Min/max thread priority range for QNX
 static const int32_t MIN_THREAD_PRIORITY = 8;
 static const int32_t MAX_THREAD_PRIORITY = 22;
@@ -45,34 +46,34 @@ CBaseThread::~CBaseThread()
 }
 
 
-bool CBaseThread::start(uint32_t flag)
+ThreadStatus CBaseThread::start(uint32_t flag)
 {
     if (started())
     {
-        return false;
+        return THREAD_STARTED;
     }
 
     if (flag & FDB_WORKER_EXE_IN_PLACE)
     {
         {
             std::lock_guard<std::mutex> _l(mMutex);
-            if (started())
+            if (started_locked())
             {
-                return false;
+                return THREAD_STARTED;
             }
             mThread = pthread_self();
         }
         threadFunc(this);
-        return true;
+        return THREAD_SUCCESS;
     }
     else
     {
         std::lock_guard<std::mutex> _l(mMutex);
-        if (started())
+        if (started_locked())
         {
-            return true;
+            return THREAD_STARTED;
         }
-        bool ret = false;
+        auto ret = THREAD_FAILURE;
         pthread_attr_t threadAttr;
         if (!pthread_attr_init(&threadAttr))
         {
@@ -82,7 +83,7 @@ bool CBaseThread::start(uint32_t flag)
                 {
                     applyPriority(mPriority);
                     name(mThreadName.c_str());
-                    ret = true;
+                    ret = THREAD_SUCCESS;
                 }
             }
             // We no longer need the attribute structure

@@ -48,7 +48,7 @@ public:
      * @iparam flag - can be none or FDB_WORKER_EXE_IN_PLACE
      * @return true - success; false - fail
      */
-    bool start(uint32_t flag = FDB_WORKER_DEFAULT);
+    ThreadStatus start(uint32_t flag = FDB_WORKER_DEFAULT) override;
 
     /*
      * factory creating a work thread and start it

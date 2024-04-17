@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2015   Jeremy Chen jeremy_cz@yahoo.com
+ * Copyright (C) 2015   Jeremy Chen jeremyczhen@163.com
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -19,6 +19,8 @@
 
 namespace ipc {
 namespace fdbus {
+#define started_locked()      (mThreadId != mInvalidTid)
+
 CBaseThread::CBaseThread(const char* thread_name)
     : mThread(0)
     , mPriority(THREAD_PRIORITY_NORMAL)
@@ -33,39 +35,39 @@ CBaseThread::~CBaseThread()
     //wait();
 }
 
-bool CBaseThread::start(uint32_t flag)
+ThreadStatus CBaseThread::start(uint32_t flag)
 {
     if (started())
     {
-        return false;
+        return THREAD_STARTED;
     }
 
     if (flag & FDB_WORKER_EXE_IN_PLACE)
     {
         {
             std::lock_guard<std::mutex> _l(mMutex);
-            if (started())
+            if (started_locked())
             {
-                return false;
+                return THREAD_STARTED;
             }
             mThreadId = GetCurrentThreadId();
         }
         threadFunc(this);
-        return true;
+        return THREAD_SUCCESS;
     }
     else
     {
         std::lock_guard<std::mutex> _l(mMutex);
-        if (started())
+        if (started_locked())
         {
-            return true;
+            return THREAD_STARTED;
         }
         mThread = reinterpret_cast<CBASE_tThreadHnd>(_beginthreadex(0, 0,
                   CBaseThread::threadFunc,
                   this, CREATE_SUSPENDED, 0));
         if ( 0 == mThread )
         {
-            return false;
+            return THREAD_FAILURE;
         }
         else
         {
@@ -73,15 +75,16 @@ bool CBaseThread::start(uint32_t flag)
             applyPriority(mPriority);
             if ( static_cast<DWORD>(-1) == ResumeThread(mThread) )
             {
-                return false;
+                return THREAD_FAILURE;
             }
         }
     }
-    return true;
+    return THREAD_SUCCESS;
 }
 
 bool CBaseThread::started()
 {
+    std::lock_guard<std::mutex> _l(mMutex);
     return mThreadId != mInvalidTid;
 }
 

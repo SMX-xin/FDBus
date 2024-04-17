@@ -679,7 +679,7 @@ bool CBaseWorker::init(uint32_t flag)
     return true;
 }
 
-bool CBaseWorker::start(uint32_t flag)
+ThreadStatus CBaseWorker::start(uint32_t flag)
 {
     return CBaseThread::start(flag);
 }

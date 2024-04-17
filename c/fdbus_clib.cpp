@@ -28,7 +28,7 @@ using namespace ipc::fdbus;
 
 fdb_bool_t fdb_start()
 {
-    return FDB_CONTEXT->start();
+    return FDB_CONTEXT->start() != THREAD_FAILURE;
 }
 
 /* for python only; for c, please refer to fdb_log_trace.h */

@@ -53,7 +53,7 @@ public:
     static CFdbContext *getInstance();
     bool destroy();
 
-    bool start(uint32_t flag = FDB_WORKER_DEFAULT);
+    ThreadStatus start(uint32_t flag = FDB_WORKER_DEFAULT) override;
 
     CIntraNameProxy *getNameProxy();
     static void enableNameProxy(bool enable)
@@ -88,6 +88,8 @@ private:
     void doRegisterContext(CFdbBaseContext *context);
     void doUnregisterContext(CFdbBaseContext *context);
     void callRegisterContext(CMethodJob<CFdbContext> *job, CBaseJob::Ptr &ref);
+    void enableNameProxy();
+    void enablelogger();
 
     CIntraNameProxy *mNameProxy;
     CLogProducer *mLogger;
