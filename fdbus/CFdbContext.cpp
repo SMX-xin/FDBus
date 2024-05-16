@@ -55,8 +55,10 @@ ThreadStatus CFdbContext::start(uint32_t flag)
     auto ret = CFdbBaseContext::start(flag);
     if (ret == THREAD_SUCCESS)
     {
-        enableNameProxy();
-        enablelogger();
+        sendSyncEndeavor([this](CBaseJob::Ptr &){
+                this->enableNameProxy();
+                this->enablelogger();
+            });
     }
     else if (ret == THREAD_FAILURE)
     {
