@@ -20,6 +20,7 @@
 #include <stdint.h>
 #include <fdbus/common_defs.h>
 #include <list>
+#include <string>
 
 namespace ipc {
 namespace fdbus {
@@ -33,7 +34,7 @@ public:
 #endif
 
 #define NS_CFG_NR_HB_RETRIES            5
-#define NS_CFG_HB_INTERVAL              1000
+#define NS_CFG_HB_INTERVAL              2000
 #define NS_CFG_HB_TIMEOUT               (NS_CFG_NR_HB_RETRIES * NS_CFG_HB_INTERVAL)
 #define NS_CFG_HS_RECONNECT_INTERVAL    1500
 #define NS_CFG_NS_RECONNECT_INTERVAL    500
@@ -75,30 +76,26 @@ public:
         return FDB_URL_IPC NS_CFG_UDS_ADDRESS_PREFIX FDB_CFG_SOCKET_PATH "/" "fdb-hs";
     }
 
-    static const char *getNameServerTCPUrl(bool secure)
-    {
-        return secure ? FDB_URL_TCPS FDB_LOCAL_HOST ":60003" :
-                        FDB_URL_TCP FDB_LOCAL_HOST ":60002";
-    }
+    static const char *getNameServerTCPUrl(bool secure);
 
     static const char *getNameServerTCPPort(bool secure)
     {
-        return secure ? "60003" : "60002";
+        return secure ? std::to_string((mMinPort + 3)).c_str() : std::to_string((mMinPort + 2)).c_str();
     }
 
     static int32_t getIntNameServerTCPPort(bool secure)
     {
-        return secure ? 60003 : 60002;
+        return secure ? (mMinPort + 3) : (mMinPort + 2);
     }
 
     static const char *getHostServerTCPPort(bool secure)
     {
-        return secure ? "60001" : "60000";
+        return secure ? std::to_string((mMinPort + 1)).c_str() : std::to_string(mMinPort).c_str();
     }
 
     static int32_t getIntHostServerTCPPort(bool secure)
     {
-        return secure ? 60001 : 60000;
+        return secure ? (mMinPort + 1) : mMinPort;
     }
 
     static const char *getIPCPathBase()
@@ -113,12 +110,27 @@ public:
 
     static int32_t getTCPPortMin()
     {
-        return 60005;
+        return (mMinPort + 5);
     }
 
     static int32_t getTCPPortMax()
     {
-        return 65000;
+        return mMaxPort;
+    }
+
+    static void setPortMin(int32_t port)
+    {
+        mMinPort = port;
+    }
+
+    static void setPortMax(int32_t port)
+    {
+        mMaxPort = port;
+    }
+
+    static void setAddrBindRetryCnt(int32_t cnt)
+    {
+        mAddressBindRetryCnt = cnt;
     }
 
     /* Number of un-acknowledged heartbeats before lose is detected */
@@ -156,8 +168,14 @@ public:
 
     static int32_t getAddressBindRetryCnt()
     {
-        return NS_CFG_ADDRESS_BIND_RETRY_CNT;
+        return mAddressBindRetryCnt;
     }
+
+private:
+    static int32_t mMinPort;
+    static int32_t mMaxPort;
+    static int32_t mAddressBindRetryCnt;
+
 };
 }
 }

@@ -21,6 +21,7 @@
 
 namespace ipc {
 namespace fdbus {
+class CBaseConditionVariable;
 class CBaseMutexLock
 {
 public:
@@ -34,6 +35,8 @@ public:
 private:
     bool mInitialized;
     CBASE_tMutexHnd   mMutex;
+
+    friend CBaseConditionVariable;
 };
 
 class CAutoLock {

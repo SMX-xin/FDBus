@@ -61,6 +61,7 @@ using namespace ipc::fdbus;
 
 #define M_INVALID_SOCKET INVALID_SOCKET
 #define M_SOCKET_ERROR SOCKET_ERROR
+#define M_SOCKET_NO_ERROR NO_ERROR
 #define M_EINTR WSAEINTR
 #define M_FD_SETSIZE FD_SETSIZE
 #define MSG_NOSIGNAL 0
@@ -91,6 +92,7 @@ typedef int socklen_t;
 
 #define M_INVALID_SOCKET (-1)
 #define M_SOCKET_ERROR (-1)
+#define M_SOCKET_NO_ERROR (0)
 #define M_EINTR EINTR
 #define M_FD_SETSIZE FD_SETSIZE
 typedef int T_Socket;
@@ -447,6 +449,97 @@ void TCPServerSocket::Open(const IPAddress& ip, bool disableNaggle){
 #endif
 };
 
+#ifndef __WIN32__
+/*
+   Connect with timeout.
+*/
+int ConnectWait (int sockfd, struct sockaddr * addr, size_t addrlen, struct timespec * timeout)
+{
+    int ret = M_SOCKET_ERROR;
+    int res = -1, opt = -1;
+
+    // get socket flags
+    if (-1 == (opt = fcntl(sockfd, F_GETFL, NULL))) {
+        return ret;
+    }
+
+    // set socket non-blocking
+    if (-1 == fcntl(sockfd, F_SETFL, opt | O_NONBLOCK)) {
+        return ret;
+    }
+
+    // try to connect
+    res = connect (sockfd, addr, addrlen);
+    if ((res != 0) && ((EINPROGRESS == errno) || (EAGAIN == errno) || (EWOULDBLOCK == errno))) {
+        fd_set read_fdset, write_fdset;
+        // make file descriptor set with socket
+        FD_ZERO(&read_fdset);
+        FD_SET(sockfd, &read_fdset);
+        FD_ZERO(&write_fdset);
+        FD_SET(sockfd, &write_fdset);
+        // wait for socket to be writable; return after given timeout
+        do {
+            res = pselect (sockfd + 1, &read_fdset, &write_fdset, NULL, timeout,NULL);
+        } while((res < 0) && (EINTR == errno));
+
+        if((0 == res) || (-1 == res))
+        {
+            // select : 0 if the timeout expired, or -1 if an error occurs
+            ret = M_SOCKET_ERROR;
+        }
+        else
+        {
+            int optval = 0;
+            socklen_t optlen = sizeof(optval);
+            int optret = getsockopt(sockfd, SOL_SOCKET, SO_ERROR, &optval, &optlen);
+            if(0 != optret)
+            {
+                ret = M_SOCKET_ERROR;
+            }
+            else
+            {
+                /*
+                 * ret returns as 1, there may be two situations,
+                 * one is that the connection is established successfully,
+                 * the other is that the socket generates an pending error.
+                 * At this time, the error information will not be
+                 * saved in the errno variable (select has no error),
+                 * so you need to call getsockopt to get
+                 *
+                 * The pending error on a socket typically represents
+                 * an error that occurred
+                 * during the asynchronous connection attempt on a non-blocking socket
+                */
+                if((0 == optval) && (FD_ISSET(sockfd, &read_fdset) || FD_ISSET(sockfd, &write_fdset)))
+                {
+                    ret = M_SOCKET_NO_ERROR;
+                }
+                else
+                {
+                    ret = M_SOCKET_ERROR;
+                }
+            }
+        }
+    }
+    else if(0 == res)
+    {
+        // connection was successful immediately
+        ret = M_SOCKET_NO_ERROR;
+    }
+    else {
+        //evenif EISCONN == errno || EALREADY == errno
+        ret = M_SOCKET_ERROR;
+    }
+
+    // reset socket flags
+    if (fcntl (sockfd, F_SETFL, opt) < 0) {
+        ret = M_SOCKET_ERROR;
+    }
+   return ret;
+}
+
+#endif
+
 /* Open a TCP network socket.
    A TCP connection to the remote host and port is attempted.
 */
@@ -483,20 +576,30 @@ void TCPSocket::Open(const IPAddress& ip, Options *options, bool disableNaggle){
         // Connect to the remote host
         if (CONFIG_SOCKET_CONNECT_TIMEOUT)
         {
-            struct timeval tv;
-            
+            struct timespec tv;
+
             tv.tv_sec = CONFIG_SOCKET_CONNECT_TIMEOUT / 1000;
-            tv.tv_usec = (CONFIG_SOCKET_CONNECT_TIMEOUT % 1000) * 1000;
-            if (setsockopt (CastToSocket(this->socket), SOL_SOCKET, SO_SNDTIMEO, (char *)&tv,
-                    sizeof(tv)) < 0)
-            
+            tv.tv_nsec = (CONFIG_SOCKET_CONNECT_TIMEOUT % 1000) * 1000000;
+#ifndef __WIN32__
+            if( ConnectWait(CastToSocket(this->socket), reinterpret_cast<sockaddr *>(&sockAddr), sizeof(sockAddr),&tv) == M_SOCKET_ERROR ){
+                this->Close();
+                throw sckt::Exc("TCPSocket::Open(): Couldn't connect to remote host");
+            }
+#else
+            if (setsockopt (CastToSocket(this->socket), SOL_SOCKET, SO_SNDTIMEO, (char *)&tv, sizeof(tv)) < 0)
             {
                 throw sckt::Exc("TCPServerSocket::Open(): unable to set connect timeout");
             }
-        }
-        if( connect(CastToSocket(this->socket), reinterpret_cast<sockaddr *>(&sockAddr), sizeof(sockAddr)) == M_SOCKET_ERROR ){
-            this->Close();
-            throw sckt::Exc("TCPSocket::Open(): Couldn't connect to remote host");
+            if( connect(CastToSocket(this->socket), reinterpret_cast<sockaddr *>(&sockAddr), sizeof(sockAddr)) == M_SOCKET_ERROR ){
+                this->Close();
+                throw sckt::Exc("TCPSocket::Open(): Couldn't connect to remote host");
+            }
+#endif
+        } else {
+            if( connect(CastToSocket(this->socket), reinterpret_cast<sockaddr *>(&sockAddr), sizeof(sockAddr)) == M_SOCKET_ERROR ){
+                this->Close();
+                throw sckt::Exc("TCPSocket::Open(): Couldn't connect to remote host");
+            }
         }
 #ifndef __WIN32__
     }

@@ -42,7 +42,7 @@ public:
      * @return: none
      */
     typedef C classType;
-    typedef void (C::*M_normal)(CMethodFdWatch *watch, bool &internal);
+    typedef void (C::*M_normal)(CMethodFdWatch *watch);
     typedef void (C::*M_exception)(CMethodFdWatch *watch);
 
     /*

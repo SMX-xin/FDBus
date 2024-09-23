@@ -2099,7 +2099,7 @@ void CNameServer::forwardServiceSubscription(CInterNameProxy *proxy)
         }
     }
     tFdbSubscribeMsgTbl monitored_service_tbl;
-    mIntraMonitorPublisher.getSubscribeTable(registered_service_tbl);
+    mIntraMonitorPublisher.getSubscribeTable(monitored_service_tbl);
     for (auto it_inst = monitored_service_tbl.begin(); it_inst != monitored_service_tbl.end(); ++it_inst)
     {
         for (auto it_name = it_inst->second.begin(); it_name != it_inst->second.end(); ++it_name)

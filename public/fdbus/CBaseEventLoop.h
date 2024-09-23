@@ -19,7 +19,8 @@
 
 #include <list>
 #include <set>
-#include <mutex>
+#include <fdbus/CBaseMutexLock.h>
+
 
 namespace ipc {
 namespace fdbus {
@@ -62,7 +63,7 @@ public:
     void unlock();
 
 protected:
-    std::mutex mMutex;
+    CBaseMutexLock mMutex;
     int32_t getMostRecentTime();
     void processTimers();
     bool hasRunningTimer() const

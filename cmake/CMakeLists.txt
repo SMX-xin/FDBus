@@ -120,6 +120,7 @@ set(SECURITY_SOURCES
 set(OTHER_SOURCES
     ${PACKAGE_SOURCE_ROOT}/utils/cJSON/cJSON.c
     ${PACKAGE_SOURCE_ROOT}/utils/CBaseNameProxy.cpp
+    ${PACKAGE_SOURCE_ROOT}/utils/CNsConfig.cpp
     ${PACKAGE_SOURCE_ROOT}/log/CLogProducer.cpp
     ${PACKAGE_SOURCE_ROOT}/log/CLogPrinter.cpp
     ${PACKAGE_SOURCE_ROOT}/log/CFdbLogCache.cpp
